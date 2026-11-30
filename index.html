@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>PARKOUR LAB</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#10141a;--panel:#171d26;--tx:#e8eef5;--ac:#8be02a;--cy:#35e0e8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#10141a;--panel:#171d26;--tx:#e8eef5}}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;font-variant-numeric:tabular-nums}
+.box{background:rgba(16,20,26,.78);border:1px solid #2a3442;border-radius:8px;padding:8px 12px;font-size:14px;line-height:1.5}
+#timer{font-size:28px;font-weight:700;color:var(--ac)}#info{max-width:360px}
+#toast{position:fixed;top:30%;left:50%;transform:translateX(-50%);font-size:26px;font-weight:700;color:var(--cy);text-shadow:0 2px 8px #000;opacity:0;transition:opacity .3s;pointer-events:none}
+#prompt{position:fixed;bottom:22%;left:50%;transform:translateX(-50%);font-size:18px;font-weight:600;color:var(--tx);background:rgba(16,20,26,.78);border:1px solid #2a3442;border-radius:8px;padding:6px 14px;opacity:0;transition:opacity .15s;pointer-events:none}
+#xh{position:fixed;top:50%;left:50%;width:20px;height:20px;transform:translate(-50%,-50%);pointer-events:none;mix-blend-mode:difference;display:none}
+#xh::before,#xh::after{content:"";position:absolute;background:#fff}
+#xh::before{left:9px;top:0;width:2px;height:20px}
+#xh::after{top:9px;left:0;height:2px;width:20px}
+#ov{position:fixed;inset:0;background:rgba(10,13,18,.88);display:flex;align-items:flex-start;justify-content:center;overflow:auto}
+.pn{background:var(--panel);border:1px solid #2a3442;border-radius:12px;padding:24px;max-width:720px;width:calc(100% - 32px);margin:16px}
+h1{margin:0 0 4px;letter-spacing:3px;color:var(--ac)}h2{margin:0 0 12px}.sub{color:#8b98a8;font-size:14px;margin-bottom:16px}
+button{background:#232c38;color:var(--tx);border:1px solid #34414f;border-radius:8px;padding:10px 16px;font-size:15px;cursor:pointer;margin:4px 4px 4px 0}
+button:hover:not(:disabled){border-color:var(--ac)}button.pri{background:var(--ac);color:#10141a;border-color:var(--ac);font-weight:700}button:disabled{opacity:.4;cursor:not-allowed}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:12px}
+.card{background:#1d2530;border:1px solid #2a3442;border-radius:10px;padding:12px;cursor:pointer}.card.lock{opacity:.45;cursor:not-allowed}.card:hover:not(.lock){border-color:var(--ac)}
+.card b{display:block;margin-bottom:4px}.card small{color:#8b98a8;display:block}
+.pn.wide{max-width:980px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{background:#232c38;color:var(--tx);border:1px solid #34414f;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer;margin:0}
+.tabs button.on{background:var(--ac);color:#10141a;border-color:var(--ac);font-weight:700}
+.filters{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:0 0 14px}
+.filters label{display:flex;gap:6px;align-items:center;margin:0;font-size:13px;color:#aab7c7}
+select{background:#232c38;color:var(--tx);border:1px solid #34414f;border-radius:6px;padding:6px 8px;font-size:13px}
+.cardtop{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.badge{font-size:11px;padding:2px 7px;border-radius:999px;background:#2a3442;color:#b9c6d6;white-space:nowrap}
+.badge.Beginner{background:#1f3a2b;color:#9ee6b8}.badge.Intermediate{background:#3a331f;color:#f0d58c}.badge.Advanced{background:#3a1f25;color:#f0a0ad}
+.card .obj{color:#c9d5e2;margin:6px 0;font-size:12px}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.tags span{font-size:10px;background:#232c38;border:1px solid #34414f;border-radius:999px;padding:1px 6px;color:#aab7c7}
+.card .meta{color:#8b98a8;font-size:12px;margin-top:6px}
+label{display:block;margin:8px 0;font-size:14px}input[type=range]{width:100%}
+kbd{background:#232c38;border:1px solid #34414f;border-radius:4px;padding:1px 6px;font-size:12px}
+</style></head><body>
+<div id="hud" style="display:none"><div class="box"><div id="timer">0.00</div><div id="info"></div></div><div class="box" id="right"></div></div>
+<div id="toast"></div><div id="prompt"></div>
+<div id="xh"></div>
+<div id="ov"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module">
+// Physics and course data live in src/ (single source of truth, covered by tests/physics-tests.js).
+import {PROFILE,createState,tick as phTick,wallJumpAvailable} from './src/physics.js';
+import {COURSES as CAMPAIGN,LIBRARY_COURSES,buildCourse} from './src/courses.js';
+import {normalizeCourse} from './src/course-builder.js';
+import {DEV_COURSES} from './src/dev-courses.js';
+import {TRAINING_COURSES,TRAINING_DIFFICULTIES} from './src/training-courses.js';
+import {techniqueById} from './src/techniques.js';
+import {createRuntime,ladderPanelBox} from './src/mechanics.js';
+// Dev courses (Mechanics Lab) appear only with ?dev; the campaign list and progression are unchanged.
+// The 15 training courses are always available from the Training tab.
+const COURSES=new URLSearchParams(location.search).has('dev')?[...CAMPAIGN,...DEV_COURSES]:CAMPAIGN;
+// Course Builder: published courses (localStorage pl_published) form the 'My courses' tab; ?playtest runs the editor's draft.
+const QS=new URLSearchParams(location.search),PLAYTEST=QS.has('playtest');
+const readCustom=k=>{try{return Object.values(JSON.parse(localStorage.getItem(k)||'{}')).flatMap(c=>{try{const n=normalizeCourse(c);buildCourse(n);return[n]}catch(e){return[]}})}catch(e){return[]}};
+const CUSTOM=readCustom(PLAYTEST?'pl_playtest':'pl_published'),LIBRARY=LIBRARY_COURSES;
+const listFor=t=>t==='training'?TRAINING_COURSES:t==='library'?LIBRARY:t==='custom'?CUSTOM:COURSES;
+const tabOf=l=>l===TRAINING_COURSES?'training':l===LIBRARY?'library':l===CUSTOM?'custom':'campaign';
+let ACTIVE=PLAYTEST?CUSTOM:COURSES; // the list the current menu/run is using: campaign or training
+(()=>{
+// ---------- Config ----------
+// Minecraft-style tick physics (20 TPS). Units: blocks, blocks per tick.
+const TICK=.05;
+const MAT={wall:0x4b5560,ice:0xa8e6ff,n:0x7a8794,cp:0x35e0e8,start:0x8be02a,finish:0xffd23f,slime:0x59d86b,wood:0xa9783f,wj:0xb07be8,ladder:0xc89a5c,trapdoor:0x8a5d2e};
+// ---------- Storage ----------
+const L={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?{...d,...v}:d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let S=L.get('pl_set',{sens:1,fov:75,tp:false,vol:.5,shake:true,xh:true,fovk:true,jbuf:false,slide:false});
+const BD={f:'KeyW',b:'KeyS',l:'KeyA',r:'KeyD',jump:'Space',sneak:'ShiftLeft',sprint:'ControlLeft',view:'KeyV',resp:'KeyR',restart:'KeyT',use:'KeyE'};
+let B={...BD,...L.get('pl_keys',BD)},bindCap=null;
+const kn=c=>String(c).replace(/^(Key|Digit)/,'').replace(/(Left|Right)$/,' $1');
+let PR=L.get('pl_prog',{best:{},done:{},falls:0,attempts:0});
+const save=()=>{L.set('pl_set',S);L.set('pl_prog',PR)};
+// ---------- Three ----------
+const ov=document.getElementById('ov'),hud=document.getElementById('hud');
+let R;try{R=new THREE.WebGLRenderer({antialias:true});}catch(e){R=null}
+if(!R){ov.innerHTML='<div class="pn"><h2>WebGL unavailable</h2><p>Parkour Lab needs WebGL. Try Chrome or Edge with hardware acceleration enabled.</p></div>';return}
+R.shadowMap.enabled=true;document.body.prepend(R.domElement);
+const scene=new THREE.Scene();{const k=document.createElement('canvas');k.width=2;k.height=256;const x=k.getContext('2d'),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#3f86d6');g.addColorStop(1,'#c4e3f7');x.fillStyle=g;x.fillRect(0,0,2,256);scene.background=new THREE.CanvasTexture(k)}scene.fog=new THREE.Fog(0x7fb8e8,40,160);
+const cam=new THREE.PerspectiveCamera(S.fov,1,.1,300);
+scene.add(new THREE.HemisphereLight(0xdfefff,0x44505c,.9));
+const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(20,40,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,far:150});scene.add(sun,sun.target);
+const player=new THREE.Group();[[.5,.7,.3,0,-.55,0x3b4cc0],[.5,.6,.3,0,.1,0xe8523b],[.5,.5,.5,0,.65,0xe0a97a],[.15,.6,.3,.325,.1,0xe0a97a],[.15,.6,.3,-.325,.1,0xe0a97a]].forEach(([w,h,d,x,y,c])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,0);m.castShadow=true;player.add(m)});player.castShadow=true;scene.add(player);
+function mkArm(x){const g=new THREE.Group(),sk=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,.5),new THREE.MeshLambertMaterial({color:0xe0a97a,depthTest:false})),sl=new THREE.Mesh(new THREE.BoxGeometry(.18,.18,.3),new THREE.MeshLambertMaterial({color:0xe8523b,depthTest:false}));sk.position.z=-.1;sl.position.z=.22;sk.renderOrder=sl.renderOrder=999;g.add(sk,sl);g.position.set(x,-.38,-.55);g.rotation.x=.15;cam.add(g);return g}
+const arms=[mkArm(.3)];scene.add(cam);
+const PT=[],pg=new THREE.BoxGeometry(.12,.12,.12),pm=new THREE.MeshBasicMaterial({color:0xe6e6e6});
+for(let i=0;i<30;i++){const m=new THREE.Mesh(pg,pm);m.visible=false;m.life=0;m.vel=new THREE.Vector3();scene.add(m);PT.push(m)}
+function burst(x,y,z){let k=0;for(const m of PT){if(m.life<=0&&k<12){k++;m.life=.5;m.position.set(x,y+.05,z);m.vel.set((Math.random()-.5)*2.5,Math.random()*2+.5,(Math.random()-.5)*2.5);m.visible=true}}}
+let AC=null;function sfx(k){if(!S.vol)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const P={jump:[[330,.09,'square',.05,520]],land:[[110,.08,'triangle',.08,60]],cp:[[660,.1,'sine',.1,880],[880,.15,'sine',.1,1100]],win:[[523,.15,'sine',.12,0],[659,.15,'sine',.12,0],[784,.3,'sine',.12,0]],fall:[[300,.3,'sawtooth',.06,80]]}[k];let t=AC.currentTime;for(const[f,du,ty,vo,sl]of P){const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f,t);if(sl)o.frequency.exponentialRampToValueAtTime(sl,t+du);g.gain.setValueAtTime(vo*S.vol*2,t);g.gain.exponentialRampToValueAtTime(.001,t+du);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+du);if(k==='win'||k==='cp')t+=du*.8}}catch(e){}}
+const cloudGeo=new THREE.BoxGeometry(14,2,8),cloudMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.7});
+for(let i=0;i<14;i++){const m=new THREE.Mesh(cloudGeo,cloudMat);m.position.set((Math.random()-.5)*300,40+Math.random()*20,-Math.random()*250);scene.add(m)}
+const geo=new THREE.BoxGeometry(1,1,1),edge=new THREE.LineBasicMaterial({color:0x10141a}),mats={};
+function boxGeo(w,h,d){const g=new THREE.BoxGeometry(w,h,d),uv=g.attributes.uv,D=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];for(let f=0;f<6;f++)for(let i=0;i<4;i++){const k=f*4+i;uv.setXY(k,uv.getX(k)*D[f][0],uv.getY(k)*D[f][1])}return g}
+const mat=t=>mats[t]||(mats[t]=new THREE.MeshLambertMaterial({color:MAT[t]}));
+const cmat=c=>mats['#'+c]||(mats['#'+c]=new THREE.MeshLambertMaterial({color:c}));
+const wjEdge=new THREE.LineBasicMaterial({color:0xf2e6ff});
+const zoneMat=new THREE.MeshBasicMaterial({color:0xc89a5c,transparent:true,opacity:.1,depthWrite:false});
+let world=[],plats=[],rt=null;
+function load(c){world.forEach(o=>{scene.remove(o);o.traverse(c=>c.geometry&&c.geometry.dispose())});world=[];const comp=buildCourse(c);plats=comp.solids;rt=createRuntime(comp);
+ for(const p of plats){const m=new THREE.Mesh(boxGeo(p.w,p.th||1,p.d),p.wallJump?mat('wj'):p.color!==undefined?cmat(p.color):mat(p.t));m.position.set(p.x,p.y-(p.th||1)/2,p.z);m.receiveShadow=m.castShadow=true;
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),p.wallJump?wjEdge:edge);m.add(e);scene.add(m);world.push(m);
+  if(p.t==='cp'||p.t==='finish'){const b=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,6,12,1,true),new THREE.MeshBasicMaterial({color:MAT[p.t],transparent:true,opacity:.25,side:2}));b.position.set(p.x,p.y+3,p.z);scene.add(b);world.push(b)}}
+ addMechanics(comp)}
+// Ladders (panel on the wall side + faint climb zone) and trapdoors (closed slab / flipped-up open plate; visuals only, collision lives in rt.world)
+function addMechanics(comp){
+ const add=(geo,m,x,y,z,edges)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(edges)o.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),edge));scene.add(o);world.push(o);return o};
+ for(const l of rt.ladders){const q=ladderPanelBox(l);add(new THREE.BoxGeometry(q.sx,q.sy,q.sz),mat('ladder'),q.cx,q.cy,q.cz,true);
+  if(l.enabled)add(new THREE.BoxGeometry(l.w,l.th,l.d),zoneMat,l.x,l.y-l.th/2,l.z,false)}
+ for(const td of rt.trapdoors){const c=td.closedBox,o=td.openBox; // drawn from the very boxes used for collision
+  td.mClosed=add(new THREE.BoxGeometry(c.w,c.th,c.d),mat('trapdoor'),c.x,c.y-c.th/2,c.z,true);
+  td.mOpen=add(new THREE.BoxGeometry(o.w,o.th,o.d),mat('trapdoor'),o.x,o.y-o.th/2,o.z,true);
+  td.mClosed.visible=!td.open;td.mOpen.visible=td.open}
+ for(const dc of comp.decor)dc.kind==='sign'?addSign(dc,add):addArrow(dc,add);
+ rt.onTrapdoor=td=>{td.mClosed.visible=!td.open;td.mOpen.visible=td.open}}
+// Decor: instruction signs (canvas text on a plane) and direction arrows (shaft + cone). Visual only, never collide.
+function addSign(s,add){
+ const W=1024,H=Math.round(W*s.height/s.width),cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+ g.fillStyle='rgba(18,22,30,.9)';g.fillRect(0,0,W,H);g.strokeStyle='#b07be8';g.lineWidth=14;g.strokeRect(7,7,W-14,H-14);g.textAlign='center';
+ let y=H*.1;if(s.title){g.fillStyle='#d7b8ff';g.font=`bold ${H*.2}px system-ui,sans-serif`;g.fillText(s.title,W/2,y+H*.17);y+=H*.27}
+ let fs=Math.min(H*.13,(H-y-H*.08)/s.lines.length*.78);g.font=`600 ${fs}px system-ui,sans-serif`;
+ while(fs>10&&Math.max(...s.lines.map(l=>g.measureText(l).width))>W*.9){fs-=2;g.font=`600 ${fs}px system-ui,sans-serif`}
+ g.fillStyle='#fff';s.lines.forEach((l,i)=>g.fillText(l,W/2,y+fs*(i+1)*1.18));
+ const m=add(new THREE.PlaneGeometry(s.width,s.height),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true}),s.x,s.y,s.z,false);
+ m.rotation.y={S:0,E:Math.PI/2,N:Math.PI,W:-Math.PI/2}[s.facing]}
+function addArrow(a,add){
+ const dx=a.to.x-a.from.x,dy=a.to.y-a.from.y,dz=a.to.z-a.from.z,L=Math.hypot(dx,dy,dz),u=[dx/L,dy/L,dz/L],hl=Math.min(.9,L*.35),m=new THREE.MeshBasicMaterial({color:a.color?parseInt(a.color.slice(1),16):0xffffff});
+ const place=(geo,t)=>{const o=add(geo,m,a.from.x+u[0]*t,a.from.y+u[1]*t,a.from.z+u[2]*t,false);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(u[0],u[1],u[2]))};
+ place(new THREE.CylinderGeometry(.09,.09,L-hl,8),(L-hl)/2);place(new THREE.ConeGeometry(.3,hl,12),L-hl/2)}
+// ---------- Game state ----------
+const G={course:null,idx:0,list:null,tab:'campaign',run:false,paused:true,started:false,t:0,falls:0,cp:0,rp:null,coy:0,buf:0,yaw:0,pitch:0,keys:{},splits:[],done:false,camP:new THREE.Vector3()};
+const PS=createState(); // the single physics state (x,y,z,vx,vy,vz,ground,on,sprint,jcd,jumpBuffer)
+const keys=G.keys;
+function toast(s){const t=document.getElementById('toast');t.textContent=s;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,1400)}
+function respawn(count){const p=G.rp;Object.assign(PS,{x:p.x,y:p.y+.01,z:p.z,vx:0,vy:0,vz:0,ground:false,jcd:0,jumpBuffer:0,sprint:false,ladder:null,ladderCd:0,wjCd:0,wjLast:null,jumpPrev:false});G.pp={x:PS.x,y:PS.y,z:PS.z};if(count){G.falls++;PR.falls++;save()}}
+function start(i){G.idx=i;G.course=ACTIVE[i];G.list=ACTIVE;G.tab=tabOf(ACTIVE);load(G.course);G.rp=plats[0];G.cp=0;G.t=0;G.falls=0;G.run=false;G.done=false;G.splits=[];G.yaw=0;G.pitch=0;respawn(false);G.s0={x:PS.x,y:PS.y,z:PS.z};PR.attempts++;save();
+ ov.style.display='none';hud.style.display='flex';G.paused=false;G.started=true;R.domElement.requestPointerLock&&R.domElement.requestPointerLock()}
+// ---------- Game tick (physics: src/physics.js) ----------
+function tick(){G.pp={x:PS.x,y:PS.y,z:PS.z};
+ const P=Object.assign({},PROFILE,{jumpBufferTicks:S.jbuf?3:0,sprintCancelAny:!S.slide});
+ const ev=phTick(PS,{f:!!keys[B.f],b:!!keys[B.b],l:!!keys[B.l],r:!!keys[B.r],jump:!!keys[B.jump],jumpPressed:!!G.jp,sneak:!!keys[B.sneak],sprintKey:!!keys[B.sprint],yaw:G.yaw},rt.world,P,rt.env);G.jp=false;rt.tick();
+ // actual horizontal speed: the engine stores post-drag velocity, so measure the tick's displacement
+ G.speed=Math.hypot(PS.x-G.pp.x,PS.z-G.pp.z)*20;
+ if(ev.jumped)sfx('jump');if(ev.landed){sfx('land');burst(PS.x,PS.y,PS.z)}
+ // timer starts on real displacement (leaving the spawn point), not on a key press
+ if(!G.run&&!G.done&&(Math.hypot(PS.x-G.s0.x,PS.z-G.s0.z)>.02||PS.y>G.s0.y+.01))G.run=true;
+ if(PS.ground&&PS.on){const i=plats.indexOf(PS.on);
+  if(PS.on.t==='cp'&&G.cp<i){G.cp=i;G.rp=PS.on;G.splits.push(G.t);toast('Checkpoint');sfx('cp');burst(PS.x,PS.y,PS.z)}
+  if(PS.on.t==='finish'&&!G.done)finish()}
+ const bd=G.course.boundary,out=bd&&(PS.x<bd.min[0]||PS.x>bd.max[0]||PS.y<bd.min[1]||PS.y>bd.max[1]||PS.z<bd.min[2]||PS.z>bd.max[2]);
+ if((ev.fell||out)&&!G.done){respawn(true);toast('Fell!');sfx('fall')}
+ if(G.run&&!G.done)G.t+=TICK}
+
+function progress(p){const a=plats[0],b=plats[plats.length-1],dx=b.x-a.x,dz=b.z-a.z;return Math.max(0,Math.min(100,Math.round(((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz)*100)))}
+function finish(){sfx('win');G.done=true;G.run=false;const c=G.course,t=G.t,b=PR.best[c.id];const pb=b===undefined||t<b;if(pb)PR.best[c.id]=t;PR.done[c.id]=true;save();
+ const medal=t<=c.medals[2]?'Gold':t<=c.medals[1]?'Silver':t<=c.medals[0]?'Bronze':'None';
+ if(document.pointerLockElement)document.exitPointerLock();G.paused=true;
+ const list=G.list||COURSES,nxt=G.idx+1<list.length;
+ ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>Course Complete</h2><div class="sub">${c.name}</div>
+ <p style="font-size:32px;margin:0;color:var(--ac)">${t.toFixed(2)}s ${pb?'<small style="color:var(--cy)">NEW PERSONAL BEST</small>':''}</p>
+ <p>Falls: ${G.falls} · Checkpoints: ${G.cp?G.splits.length:0} · Medal: ${medal}</p>
+ <button class="pri" id="b1">Retry</button>${nxt?'<button id="b2">Next course</button>':''}<button id="b3">Course select</button></div>`;
+ b1.onclick=()=>start(G.idx);if(nxt)b2.onclick=()=>start(G.idx+1);b3.onclick=()=>menu(G.tab||'campaign')}
+// ---------- UI ----------
+const fmt=t=>t===undefined?'—':t.toFixed(2)+'s';
+const medalOf=(c,t)=>t===undefined?'':t<=c.medals[2]?'🥇 Gold':t<=c.medals[1]?'🥈 Silver':t<=c.medals[0]?'🥉 Bronze':'Finished';
+let MENU_TAB='campaign',TFILTER={diff:'All',tech:'All'};
+const TABS=[['campaign','Campaign'],['training','Training'],['library','Library'],['custom','My courses']];
+const tabBar=()=>`<div class="tabs">${TABS.map(([k,n])=>`<button class="${MENU_TAB===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}<a href="editor.html" style="margin-left:auto;align-self:center;color:var(--ac);font-weight:700">🛠 Course Builder</a></div>`;
+const TAB_SUB={campaign:'Block-based parkour training · local personal bests',library:'15 block-grid courses · Beginner, Intermediate, Advanced · unlock in order',custom:'Courses you built and published in the Course Builder'};
+function menu(tab=MENU_TAB){if(typeof tab!=='string')tab=MENU_TAB;MENU_TAB=tab;ACTIVE=listFor(tab);G.paused=true;hud.style.display='none';if(document.pointerLockElement)document.exitPointerLock();ov.style.display='flex';
+ if(tab==='training')return trainingMenu();
+ ov.innerHTML=`<div class="pn wide"><h1>PARKOUR LAB</h1><div class="sub">${TAB_SUB[tab]||''}</div>${tabBar()}<div class="cards">`+
+ (ACTIVE.length?'':'<div class="sub">No courses yet. Open the Course Builder, build one, and press Publish.</div>')+ACTIVE.map((c,i)=>{const lk=!c.requires.every(r=>PR.done[r])&&!PR.done[c.id];return `<div class="card ${lk?'lock':''}" data-i="${i}"><b>${c.name}</b><small>${c.diff} · ~${c.est}</small><small>Best: ${fmt(PR.best[c.id])} ${medalOf(c,PR.best[c.id])}</small><small>${lk?'🔒 Finish previous course':PR.done[c.id]?'✔ Completed':'Unlocked'}</small></div>`}).join('')+
+ `</div><button id="st">Statistics</button><button id="se">Settings</button><button id="co">Controls</button></div>`;
+ ov.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>menu(e.dataset.tab));
+ ov.querySelectorAll('.card:not(.lock)').forEach(e=>e.onclick=()=>start(+e.dataset.i));st.onclick=stats;se.onclick=()=>settings(menu);co.onclick=()=>controlsPanel(menu)}
+function trainingMenu(){
+ const techs=[...new Set(TRAINING_COURSES.flatMap(c=>c.techniques))].sort((a,b)=>techniqueById(a).name.localeCompare(techniqueById(b).name));
+ const list=TRAINING_COURSES.map((c,i)=>({c,i})).filter(({c})=>(TFILTER.diff==='All'||c.difficulty===TFILTER.diff)&&(TFILTER.tech==='All'||c.techniques.includes(TFILTER.tech)));
+ const done=TRAINING_COURSES.filter(c=>PR.done[c.id]).length;
+ ov.innerHTML=`<div class="pn wide"><h1>PARKOUR LAB</h1><div class="sub">15 focused drills · ${done}/15 completed · filter by difficulty or technique</div>${tabBar()}
+ <div class="filters"><label>Difficulty <select id="fd">${['All',...TRAINING_DIFFICULTIES].map(d=>`<option ${TFILTER.diff===d?'selected':''}>${d}</option>`).join('')}</select></label>
+ <label>Technique <select id="ft"><option value="All" ${TFILTER.tech==='All'?'selected':''}>All</option>${techs.map(t=>`<option value="${t}" ${TFILTER.tech===t?'selected':''}>${techniqueById(t).name}</option>`).join('')}</select></label>
+ <span class="sub" style="margin:0">${list.length} shown</span></div>
+ <div class="cards">${list.map(({c,i})=>{const tags=c.techniques.map(t=>`<span>${techniqueById(t).name}</span>`).join('');return `<div class="card" data-i="${i}"><div class="cardtop"><b>${c.name}</b><span class="badge ${c.difficulty}">${c.difficulty}</span></div><div class="obj">${c.drill.objective}</div><div class="tags">${tags}</div><div class="meta">Best: ${fmt(PR.best[c.id])} ${medalOf(c,PR.best[c.id])} · ${PR.done[c.id]?'✔ Completed':'Not completed'} · ~${c.est}</div></div>`}).join('')||'<div class="sub">No courses match these filters.</div>'}</div>
+ <button id="st">Statistics</button><button id="se">Settings</button><button id="co">Controls</button></div>`;
+ ov.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>menu(e.dataset.tab));
+ ov.querySelectorAll('.card[data-i]').forEach(e=>e.onclick=()=>start(+e.dataset.i));
+ const fd=document.getElementById('fd'),ft=document.getElementById('ft');
+ fd.onchange=()=>{TFILTER.diff=fd.value;trainingMenu()};ft.onchange=()=>{TFILTER.tech=ft.value;trainingMenu()};
+ document.getElementById('st').onclick=stats;document.getElementById('se').onclick=()=>settings(menu);document.getElementById('co').onclick=()=>controlsPanel(menu)}
+function stats(){const c=COURSES.filter(x=>PR.done[x.id]).length,t=TRAINING_COURSES.filter(x=>PR.done[x.id]).length;
+ ov.innerHTML=`<div class="pn"><h2>Statistics</h2><p>Campaign: ${c}/${COURSES.length}<br>Training drills: ${t}/${TRAINING_COURSES.length}<br>Total attempts: ${PR.attempts}<br>Total falls: ${PR.falls}</p><button class="pri" id="bk">Back</button><button id="rs">Reset progress</button></div>`;
+ document.getElementById('bk').onclick=()=>menu(MENU_TAB);document.getElementById('rs').onclick=()=>{if(confirm('Erase all progress?')){PR={best:{},done:{},falls:0,attempts:0};save();menu(MENU_TAB)}}}
+const BL=[['f','Forward'],['b','Back'],['l','Left'],['r','Right'],['jump','Jump'],['sneak','Sneak'],['sprint','Sprint'],['view','Camera view'],['resp','Respawn at checkpoint'],['restart','Restart course'],['use','Interact (trapdoors)']];
+let ctrlBack=menu;
+function controlsPanel(b){if(b)ctrlBack=b;ov.style.display='flex';
+ ov.innerHTML=`<div class="pn"><h2>Controls</h2><div class="sub">Click an action, then press its new key (Esc cancels). Ladders: face the wall and hold Forward to climb, release to slide down, Sneak to hold, Jump to leap off. Wall jumps: in mid-air next to a purple wall-jump surface, tap Jump. Trapdoors: press Interact near one to open or close it. Sneak slows you and stops you falling off edges. Sprint with the Sprint key or double-tap Forward; it stops when you let go of Forward, sneak, or hit a wall. Respawn returns to the last checkpoint; Restart resets the whole course. Ctrl+W closes the browser tab, so double-tap W is safer.</div>`+BL.map(([k,n])=>`<label style="display:flex;justify-content:space-between;align-items:center">${n}<button data-k="${k}" style="min-width:140px">${bindCap===k?'Press a key\u2026':kn(B[k])}</button></label>`).join('')+`<button class="pri" id="bk">Back</button><button id="rs">Reset defaults</button></div>`;
+ ov.querySelectorAll('[data-k]').forEach(e=>e.onclick=()=>{bindCap=e.dataset.k;controlsPanel()});bk.onclick=()=>{bindCap=null;ctrlBack()};rs.onclick=()=>{B={...BD};L.set('pl_keys',B);controlsPanel()}}
+function settings(back){const row=(k,l,mn,mx,st)=>`<label>${l}: <b id="v_${k}">${S[k]}</b><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${S[k]}"></label>`;
+ ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>Settings</h2>${row('sens','Mouse sensitivity',.2,3,.1)}${row('fov','Field of view',60,110,1)}${row('vol','Sound volume',0,1,.1)}<label><input type="checkbox" id="jb" ${S.jbuf?'checked':''}> Jump buffer assist (not vanilla)</label><label><input type="checkbox" id="sl" ${S.slide?'checked':''}> Keep sprint when scraping walls (not vanilla)</label><label><input type="checkbox" id="tp" ${S.tp?'checked':''}> Default to third-person camera</label><label><input type="checkbox" id="xh2" ${S.xh?'checked':''}> Show crosshair</label><label><input type="checkbox" id="fk" ${S.fovk?'checked':''}> Sprint FOV effect</label><button id="kb">Key bindings</button><button class="pri" id="bk">Back</button></div>`;
+ ov.querySelectorAll('input[type=range]').forEach(e=>e.oninput=()=>{S[e.dataset.k]=+e.value;document.getElementById('v_'+e.dataset.k).textContent=e.value;save()});jb.onchange=()=>{S.jbuf=jb.checked;save()};sl.onchange=()=>{S.slide=sl.checked;save()};kb.onclick=()=>controlsPanel(()=>settings(back));tp.onchange=()=>{S.tp=tp.checked;save()};xh2.onchange=()=>{S.xh=xh2.checked;save()};fk.onchange=()=>{S.fovk=fk.checked;save()};bk.onclick=back}
+function pause(){if(!G.started||G.done)return;G.paused=true;ov.style.display='flex';
+ ov.innerHTML=`<div class="pn"><h2>Paused</h2><button class="pri" id="a">Resume</button><button id="b">Return to checkpoint</button><button id="c">Restart course</button><button id="d">Settings</button><button id="e">${PLAYTEST?'Back to editor':'Exit to menu'}</button></div>`;
+ a.onclick=resume;b.onclick=()=>{respawn(false);resume()};c.onclick=()=>start(G.idx);d.onclick=()=>settings(pause);e.onclick=PLAYTEST?()=>parent.postMessage({type:'pl-exit'},'*'):()=>menu(G.tab||MENU_TAB)}
+function resume(){ov.style.display='none';G.paused=false;R.domElement.requestPointerLock()}
+// ---------- Input ----------
+let tpv=S.tp;
+addEventListener('keydown',e=>{if(bindCap){e.preventDefault();if(e.code!=='Escape'){B[bindCap]=e.code;L.set('pl_keys',B)}bindCap=null;controlsPanel();return}keys[e.code]=true;if(e.code===B.f&&!e.repeat){const n=performance.now();if(n-(G.tap||0)<300&&!keys[B.sneak])PS.sprint=true;G.tap=n}if(G.paused)return;
+ if(e.code===B.jump){G.jp=true;e.preventDefault()}
+ if(e.code===B.view)tpv=!tpv;if(e.code===B.resp){respawn(false);toast('Respawn')}
+ if(e.code===B.restart&&!e.repeat){start(G.idx);return}
+ if(e.code===B.use&&!e.repeat&&rt){const r=rt.interact(PS,G.yaw,G.pitch);if(r.ok)toast(r.open?'Trapdoor opened':'Trapdoor closed');else if(r.reason==='blocked')toast("You're in the way");else if(r.reason==='locked')toast('Locked')}});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+addEventListener('mousemove',e=>{if(document.pointerLockElement!==R.domElement||G.paused)return;const k=.0022*S.sens;G.yaw-=e.movementX*k;G.pitch=Math.max(-1.5,Math.min(1.5,G.pitch-e.movementY*k))});
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&!G.paused&&G.started&&!G.done)pause()});
+function resize(){R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,2));cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+// ---------- Loop ----------
+let last=performance.now(),acc=0,bobT=0;
+function frame(now){requestAnimationFrame(frame);let d=Math.min((now-last)/1000,.5);last=now;
+ if(!G.paused&&G.course){acc+=d;let n=0;while(acc>=TICK&&n++<10){tick();acc-=TICK}if(acc>=TICK)acc=0}
+ const al=!G.paused&&G.course?acc/TICK:1,q=G.pp||PS,p={x:q.x+(PS.x-q.x)*al,y:q.y+(PS.y-q.y)*al,z:q.z+(PS.z-q.z)*al};player.position.set(p.x,p.y+.9,p.z);player.rotation.y=G.yaw;player.visible=tpv;
+ const tf=S.fov+(S.fovk&&!G.paused&&PS.sprint?6:0);if(Math.abs(cam.fov-tf)>.01){cam.fov+=(tf-cam.fov)*Math.min(1,d*8);cam.updateProjectionMatrix()}
+ document.getElementById('xh').style.display=(G.course&&!G.paused&&S.xh)?'block':'none';
+ G.eye=G.eye||1.62;G.eye+=((keys[B.sneak]&&!G.paused?1.27:1.62)-G.eye)*Math.min(1,d*14);
+ const dir=new THREE.Vector3(-Math.sin(G.yaw)*Math.cos(G.pitch),Math.sin(G.pitch),-Math.cos(G.yaw)*Math.cos(G.pitch));
+ if(tpv){const tg=new THREE.Vector3(p.x,p.y+G.eye,p.z).addScaledVector(dir,-5);G.camP.lerp(tg,Math.min(1,d*14));cam.position.copy(G.camP);cam.lookAt(p.x,p.y+1.4,p.z)}
+ else{G.camP.set(p.x,p.y+G.eye,p.z);cam.position.copy(G.camP);cam.lookAt(G.camP.clone().add(dir))}
+ {const hs=PS.ground?(G.speed||0):0,k=Math.min(hs/5,1),spr=!!PS.sprint,air=!PS.ground;bobT+=d*hs*1.6;
+  arms.forEach((a,i)=>{const ph=i*Math.PI;a.visible=!tpv&&!G.paused&&!!G.course;a.position.y=-.38+Math.sin(bobT*2+ph)*.025*k+(air?.04:0);a.position.z=-.55+Math.cos(bobT+ph)*.03*k-(spr?.05:0);a.rotation.x=.15+(spr?.35:0)-(air?.25:0)+Math.sin(bobT+ph)*.12*k})}
+ sun.position.set(p.x+20,p.y+40,p.z+10);sun.target.position.set(p.x,p.y,p.z);
+ if(G.course){document.getElementById('timer').textContent=G.t.toFixed(2);const c=G.course,b=PR.best[c.id];
+  document.getElementById('info').innerHTML=`${c.name}<br>Falls: ${G.falls}${c.drill?`<br><span style="color:#8b98a8;font-size:12px">${c.drill.objective}</span>`:''}`;
+  document.getElementById('right').innerHTML=`Checkpoint: ${G.splits.length}/${plats.filter(q=>q.t==='cp').length}<br>PB: ${fmt(b)}<br>Speed: ${(G.speed||0).toFixed(1)} b/s${PS.sprint?' (sprinting)':keys[B.sneak]?' (sneaking)':''}<br>Progress: ${progress(p)}%`;
+  {const pr=rt&&rt.prompt(PS,G.yaw,G.pitch),el=document.getElementById('prompt');let msg='';
+   if(PS.ladder)msg=`LADDER · ${kn(B.f)} climb · release to slide · ${kn(B.sneak)} hold · ${kn(B.jump)} jump off`;
+   else if(!PS.ground&&wallJumpAvailable(PS,rt.world,PROFILE))msg=`[${kn(B.jump)}] WALL JUMP`;
+   else if(pr)msg=pr.blocked?'Something is in the way':`[${kn(B.use)}] ${pr.action==='open'?'Open':'Close'} trapdoor`;
+   el.textContent=msg;el.style.opacity=msg&&!G.paused?1:0}}
+ PT.forEach(m=>{if(m.life>0){m.life-=d;m.vel.y-=9*d;m.position.addScaledVector(m.vel,d);m.scale.setScalar(Math.max(m.life*2,.01));if(m.life<=0)m.visible=false}});R.render(scene,cam)}
+if(PLAYTEST){load(CUSTOM[0]);G.camP.set(0,3,6);start(0);pause()}else{load(COURSES[0]);G.camP.set(0,3,6);menu()}requestAnimationFrame(frame);
+})();
+</script></body></html>

@@ -1,0 +1,1 @@
+{"name": "parkour-lab", "version": "0.1.0", "type": "module", "scripts": {"test": "node tests/physics-tests.js && node tests/course-tests.js && node tests/mechanics-tests.js && node tests/training-tests.js && node tests/library-tests.js && node tests/editor-tests.js", "probes": "node tests/technique-probes.js", "start": "node scripts/serve.js"}}
