@@ -1,0 +1,148 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Parkour Lab — Course Builder</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#10141a;--pn:#171d26;--ln:#2a3442;--tx:#e8eef5;--mu:#8b98a8;--ac:#ffb02e}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font:13px system-ui,sans-serif;overflow:hidden}
+#top{height:44px;display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--pn);border-bottom:1px solid var(--ln)}
+#main{display:flex;height:calc(100% - 44px - 24px)}#left,#right{width:230px;background:var(--pn);overflow:auto;padding:8px}#right{width:260px}
+#view{flex:1;position:relative}#cv{width:100%;height:100%;display:block}
+#bar{height:24px;padding:4px 10px;background:var(--pn);border-top:1px solid var(--ln);color:var(--mu)}
+button,select,input,textarea{background:#232c38;color:var(--tx);border:1px solid #34414f;border-radius:6px;padding:5px 9px;font:inherit}
+button{cursor:pointer}button:hover{border-color:var(--ac)}button.on{background:var(--ac);color:#10141a;font-weight:700}
+.sp{flex:1}h4{margin:12px 0 6px;color:var(--ac);font-size:12px;letter-spacing:1px;text-transform:uppercase}
+#pal{display:grid;grid-template-columns:1fr 1fr;gap:4px}#pal button{display:flex;align-items:center;gap:6px;text-align:left;padding:4px 6px}
+#pal i{width:16px;height:16px;border:1px solid #000;flex:none}.f{display:block;margin:6px 0;color:var(--mu)}.f input,.f select,.f textarea{width:100%;margin-top:2px}
+.row{display:flex;gap:4px;flex-wrap:wrap}.row input{width:56px}#msg{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#000b;padding:6px 12px;border-radius:8px;display:none;max-width:70%}
+#hint{position:absolute;left:8px;bottom:8px;color:var(--mu);font-size:12px;background:#0008;padding:4px 8px;border-radius:6px;pointer-events:none}
+#pt{position:fixed;inset:44px 0 0 0;display:none;background:#000;z-index:5}#pt iframe{width:100%;height:100%;border:0}
+</style></head><body>
+<div id="top"><b style="color:var(--ac);letter-spacing:2px">COURSE BUILDER</b>
+<button id="bNew">New</button><button id="bSave">Save draft</button><button id="bUndo">Undo</button><button id="bRedo">Redo</button>
+<button id="mBuild" class="on">Build</button><button id="mSel">Select</button>
+<button id="bPlay">▶ Playtest</button><button id="bPub">Publish</button><span class="sp"></span>
+<button id="bExp">Export</button><button id="bImp">Import</button><input id="file" type="file" accept=".json" hidden><a href="index.html" style="color:var(--mu)">← Game</a></div>
+<div id="main"><div id="left"><input id="q" placeholder="Search blocks…" style="width:100%"><div id="pal"></div></div>
+<div id="view"><canvas id="cv"></canvas><div id="msg"></div><div id="hint">Right-drag: look · WASD/Space/Shift: fly · Wheel: dolly · Click: place · Right-click: remove</div></div>
+<div id="right"></div></div><div id="bar"></div>
+<div id="pt"><iframe id="fr" allow="fullscreen"></iframe></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module">
+import {BLOCKS,CATEGORIES,DIFFICULTIES,key,unkey,newCourse,compile,fromCourse} from './src/editor-model.js';
+const $=id=>document.getElementById(id),LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+let M=newCourse(),cur='stone',mode='build',sel=new Set(),clip=[],hist=[],fut=[],dirty=false,sec=M.sections[0].id,mk=null;
+// ---- scene ----
+const R=new THREE.WebGLRenderer({canvas:$('cv'),antialias:true}),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(70,1,.1,500);
+scene.background=new THREE.Color(0x9fd0ff);scene.add(new THREE.HemisphereLight(0xffffff,0x556677,1.1));const dl=new THREE.DirectionalLight(0xffffff,.5);dl.position.set(5,10,3);scene.add(dl);
+const grid=new THREE.GridHelper(64,64,0x335,0x99b);grid.position.set(.0,0,.0);scene.add(grid);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(512,512).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({visible:false}));scene.add(ground);
+const geo=new THREE.BoxGeometry(1,1,1),egeo=new THREE.EdgesGeometry(geo),em=new THREE.LineBasicMaterial({color:0x10141a}),mats={};
+const mat=c=>mats[c]||(mats[c]=new THREE.MeshLambertMaterial({color:c}));
+const meshes=new Map(),ghost=new THREE.LineSegments(egeo,new THREE.LineBasicMaterial({color:0xffb02e}));scene.add(ghost);
+const selMat=new THREE.LineBasicMaterial({color:0xff3b3b}),bnd=new THREE.Box3Helper(new THREE.Box3(),0xff55aa);bnd.visible=false;scene.add(bnd);
+const markers=new THREE.Group();scene.add(markers);
+cam.position.set(4,6,10);let yaw=0,pitch=-.4;
+// ---- model <-> scene ----
+function setMesh(k){const old=meshes.get(k);if(old){scene.remove(old);meshes.delete(k)}const v=M.blocks.get(k);if(!v)return;
+  const m=new THREE.Mesh(geo,mat(BLOCKS[v.b].color)),[x,y,z]=unkey(k);m.position.set(x+.5,y+.5,z+.5);m.userData.k=k;
+  m.add(new THREE.LineSegments(egeo,sel.has(k)?selMat:em));scene.add(m);meshes.set(k,m)}
+function rebuild(){for(const m of meshes.values())scene.remove(m);meshes.clear();for(const k of M.blocks.keys())setMesh(k);drawMarkers();drawBoundary();panel()}
+function drawMarkers(){markers.clear();M.markers.forEach(k=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.8,.8,.1),new THREE.MeshBasicMaterial({color:k.kind==='section'?0xb07be8:0xff8a3b}));m.position.set(k.x+.5,k.y+.5,k.z+.5);markers.add(m)})}
+function drawBoundary(){const b=M.boundary;bnd.visible=!!b;if(b)bnd.box.set(new THREE.Vector3(...b.min),new THREE.Vector3(...b.max))}
+const snap=()=>JSON.stringify([[...M.blocks],M.markers,M.boundary,M.sections]);
+function push(){hist.push(snap());if(hist.length>100)hist.shift();fut=[];dirty=true}
+function restore(s){const [b,mk2,bd,sc]=JSON.parse(s);M.blocks=new Map(b);M.markers=mk2;M.boundary=bd;M.sections=sc;sel.clear();rebuild()}
+function undo(){if(!hist.length)return;fut.push(snap());restore(hist.pop());dirty=true}
+function redo(){if(!fut.length)return;hist.push(snap());restore(fut.pop());dirty=true}
+const say=t=>{const e=$('msg');e.textContent=t;e.style.display='block';clearTimeout(say.h);say.h=setTimeout(()=>e.style.display='none',2600)};
+// ---- palette ----
+function pal(){const q=$('q').value.toLowerCase();$('pal').innerHTML='';
+  for(const c of CATEGORIES){const ids=Object.keys(BLOCKS).filter(i=>BLOCKS[i].cat===c&&(BLOCKS[i].name.toLowerCase().includes(q)||c.toLowerCase().includes(q)));if(!ids.length)continue;
+    const h=document.createElement('h4');h.style.gridColumn='1/3';h.textContent=c;$('pal').append(h);
+    for(const i of ids){const b=document.createElement('button');b.className=i===cur&&!mk?'on':'';b.innerHTML=`<i style="background:#${BLOCKS[i].color.toString(16).padStart(6,'0')}"></i>${BLOCKS[i].name}`;b.onclick=()=>{cur=i;mk=null;pal()};$('pal').append(b)}}
+  for(const t of ['section','technique']){const b=document.createElement('button');b.style.gridColumn='1/3';b.className=mk===t?'on':'';b.textContent='Marker: '+t;b.onclick=()=>{mk=mk===t?null:t;pal()};$('pal').append(b)}}
+// ---- picking / editing ----
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let hit=null;
+function pick(e){const r=$('cv').getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mouse,cam);
+  const h=ray.intersectObjects([...meshes.values(),ground])[0];if(!h)return hit=null;
+  if(h.object===ground){const p=h.point;hit={place:[Math.floor(p.x),0,Math.floor(p.z)],target:null}}
+  else{const k=h.object.userData.k,[x,y,z]=unkey(k),n=h.face.normal;hit={target:k,place:[x+Math.round(n.x),y+Math.round(n.y),z+Math.round(n.z)]}}
+  return hit}
+function put(k,b){M.blocks.set(k,{b,s:sec,...(b==='checkpoint'?{n:Math.max(0,...[...M.blocks.values()].map(v=>v.n||0))+1}:{})});setMesh(k)}
+function place(){if(!hit)return;const [x,y,z]=hit.place,k=key(x,y,z);
+  if(mk){push();M.markers.push({kind:mk,x,y,z,title:mk==='section'?'Section':'Technique',text:'',facing:'S'});drawMarkers();panel();return}
+  if(M.blocks.has(k))return;push();
+  if(cur==='spawn')for(const [kk,v] of M.blocks)if(v.b==='spawn'){M.blocks.delete(kk);setMesh(kk)}
+  put(k,cur);panel()}
+function remove(){if(!hit)return;
+  if(hit.target){push();const t=unkey(hit.target);M.blocks.delete(hit.target);setMesh(hit.target);sel.delete(hit.target);panel();return}
+  const i=M.markers.findIndex(m=>m.x===hit.place[0]&&m.y===hit.place[1]&&m.z===hit.place[2]);if(i>=0){push();M.markers.splice(i,1);drawMarkers();panel()}}
+function toggle(add){if(!hit||!hit.target)return;if(!add&&!sel.has(hit.target))sel.clear();sel.has(hit.target)?sel.delete(hit.target):sel.add(hit.target);for(const k of meshes.keys())setMesh(k);panel()}
+// selection ops (all go through the same integer grid)
+const cells=()=>[...sel].map(k=>({p:unkey(k),v:M.blocks.get(k)})).filter(c=>c.v);
+function copy(){const c=cells();if(!c.length)return;const mn=[0,1,2].map(i=>Math.min(...c.map(o=>o.p[i])));clip=c.map(o=>({d:o.p.map((n,i)=>n-mn[i]),v:o.v}));say('Copied '+c.length+' blocks')}
+function paste(){if(!clip.length||!hit)return;push();const o=hit.place;sel.clear();for(const c of clip){const k=key(o[0]+c.d[0],o[1]+c.d[1],o[2]+c.d[2]);if(c.v.b==='spawn')continue;M.blocks.set(k,{...c.v,s:sec});sel.add(k)}rebuild()}
+function shift(dx,dy,dz){const c=cells();if(!c.length)return;push();for(const o of c)M.blocks.delete(key(...o.p));sel.clear();
+  for(const o of c){const k=key(o.p[0]+dx,o.p[1]+dy,o.p[2]+dz);M.blocks.set(k,o.v);sel.add(k)}rebuild()}
+function rotate(){const c=cells();if(!c.length)return;push();const mn=[0,1,2].map(i=>Math.min(...c.map(o=>o.p[i])));for(const o of c)M.blocks.delete(key(...o.p));sel.clear();
+  for(const o of c){const dx=o.p[0]-mn[0],dz=o.p[2]-mn[2],k=key(mn[0]-dz,o.p[1],mn[2]+dx);M.blocks.set(k,o.v);sel.add(k)}rebuild()}
+function delSel(){if(!sel.size)return;push();for(const k of sel)M.blocks.delete(k);sel.clear();rebuild()}
+// ---- panel ----
+function panel(){const sp=[...M.blocks].find(([,v])=>v.b==='spawn'),drafts=LS.get('pl_drafts',{}),pub=LS.get('pl_published',{});
+  const opt=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('');
+  $('right').innerHTML=`<h4>Course</h4>
+  <select id="cs"><option value="">— open saved draft —</option>${Object.values(drafts).map(c=>`<option value="${c.id}">${c.name}${pub[c.id]?' ✓':''}</option>`).join('')}</select>
+  <div class="row" style="margin-top:4px"><button id="cDup">Duplicate</button><button id="cDel">Delete draft</button><button id="cUnp">Unpublish</button></div>
+  <label class="f">Name<input id="pn" value="${M.name.replace(/"/g,'&quot;')}"></label>
+  <label class="f">Description<textarea id="pd" rows="3">${M.description}</textarea></label>
+  <label class="f">Difficulty<select id="pf">${opt(DIFFICULTIES,M.difficulty)}</select></label>
+  <label class="f">Spawn heading<select id="ph">${opt(['N','E','S','W'],M.heading)}</select></label>
+  <h4>Sections</h4><select id="ps">${M.sections.map(s=>`<option value="${s.id}" ${s.id===sec?'selected':''}>${s.name}</option>`).join('')}</select>
+  <div class="row" style="margin-top:4px"><button id="sAdd">Add</button><button id="sRen">Rename</button></div><div class="f">New blocks join the selected section.</div>
+  <h4>Boundary</h4><div class="f">${M.boundary?`min ${M.boundary.min} · max ${M.boundary.max}`:'None — falling below the void respawns you.'}</div>
+  <div class="row"><button id="bSet">From course extents +8</button><button id="bClr">Clear</button></div>
+  <h4>Selection (${sel.size})</h4><div class="row"><button id="xCopy">Copy</button><button id="xPaste">Paste</button><button id="xDup">Duplicate</button><button id="xRot">Rotate</button><button id="xDel">Delete</button></div>
+  <div class="f">Arrow keys move X/Z · PageUp/Down move Y</div>
+  <h4>Markers (${M.markers.length})</h4>${M.markers.map((k,i)=>`<div class="f"><b>${k.kind}</b> @${k.x},${k.y},${k.z}<input data-m="${i}" data-f="title" value="${k.title}"><input data-m="${i}" data-f="text" placeholder="text" value="${k.text||''}"></div>`).join('')}
+  <h4>Info</h4><div class="f">${M.blocks.size} blocks · spawn ${sp?sp[0]:'missing'}</div>`;
+  const g=id=>$(id);g('cs').onchange=e=>{if(e.target.value)open(drafts[e.target.value])};
+  g('pn').oninput=e=>{M.name=e.target.value;dirty=true};g('pd').oninput=e=>{M.description=e.target.value;dirty=true};g('pf').onchange=e=>{M.difficulty=e.target.value;dirty=true};g('ph').onchange=e=>{M.heading=e.target.value;dirty=true};
+  g('ps').onchange=e=>sec=e.target.value;g('sAdd').onclick=()=>{const n=prompt('Section name');if(!n)return;const id='s'+Date.now().toString(36);M.sections.push({id,name:n});sec=id;dirty=true;panel()};
+  g('sRen').onclick=()=>{const s=M.sections.find(s=>s.id===sec),n=prompt('Rename section',s.name);if(n){s.name=n;dirty=true;panel()}};
+  g('bSet').onclick=()=>{if(!M.blocks.size)return;push();const a=[...M.blocks.keys()].map(unkey);M.boundary={min:[0,1,2].map(i=>Math.min(...a.map(p=>p[i]))-8),max:[0,1,2].map(i=>Math.max(...a.map(p=>p[i]))+9)};drawBoundary();panel()};
+  g('bClr').onclick=()=>{push();M.boundary=null;drawBoundary();panel()};
+  g('xCopy').onclick=copy;g('xPaste').onclick=paste;g('xDup').onclick=()=>{copy();shift(1,0,0);};g('xRot').onclick=rotate;g('xDel').onclick=delSel;
+  g('cDup').onclick=()=>{const c=compile(M);if(c.errors)return say(c.errors[0]);const d=fromCourse(JSON.parse(JSON.stringify(c.course)));d.id=newCourse().id;d.name=M.name+' (copy)';const dr=LS.get('pl_drafts',{});dr[d.id]=compile(d).course;LS.set('pl_drafts',dr);say('Duplicated');panel()};
+  g('cDel').onclick=()=>{if(!confirm('Delete this draft?'))return;const dr=LS.get('pl_drafts',{});delete dr[M.id];LS.set('pl_drafts',dr);M=newCourse();hist=[];fut=[];dirty=false;rebuild()};
+  g('cUnp').onclick=()=>{const p=LS.get('pl_published',{});delete p[M.id];LS.set('pl_published',p);say('Unpublished');panel()};
+  document.querySelectorAll('[data-m]').forEach(e=>e.oninput=()=>{M.markers[e.dataset.m][e.dataset.f]=e.value;dirty=true})}
+function open(c){if(dirty&&!confirm('Discard unsaved changes?'))return panel();try{M=fromCourse(c)}catch(e){return say(e.message)}sec=M.sections[0].id;hist=[];fut=[];dirty=false;rebuild();say('Opened '+M.name)}
+// ---- save / publish / export / playtest ----
+function build(){const r=compile(M);if(r.errors){say(r.errors[0]);return null}return r.course}
+function save(){const c=build();if(!c)return null;const d=LS.get('pl_drafts',{});d[M.id]=c;LS.set('pl_drafts',d);dirty=false;say('Draft saved');panel();return c}
+$('bSave').onclick=save;$('bUndo').onclick=undo;$('bRedo').onclick=redo;$('bNew').onclick=()=>{if(dirty&&!confirm('Discard unsaved changes?'))return;M=newCourse();sec=M.sections[0].id;hist=[];fut=[];dirty=false;rebuild()};
+$('bPub').onclick=()=>{const c=save();if(!c)return;const p=LS.get('pl_published',{});p[c.id]=c;LS.set('pl_published',p);say('Published — it now appears under "My courses" in the game');panel()};
+$('bExp').onclick=()=>{const c=build();if(!c)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,1)],{type:'application/json'}));a.download=(M.name||'course').replace(/\W+/g,'_')+'.json';a.click()};
+$('bImp').onclick=()=>$('file').click();$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const c=JSON.parse(await f.text());const m=fromCourse(c);if(dirty&&!confirm('Discard unsaved changes?'))return;M=m;M.id=newCourse().id;sec=M.sections[0].id;hist=[];fut=[];dirty=true;rebuild();say('Imported '+M.name)}catch(x){say('Import failed: '+x.message)}};
+$('bPlay').onclick=()=>{const c=build();if(!c)return;LS.set('pl_playtest',{[c.id]:c});$('fr').src='index.html?playtest=1&t='+Date.now();$('pt').style.display='block';document.exitPointerLock&&document.exitPointerLock()};
+addEventListener('message',e=>{if(e.data&&e.data.type==='pl-exit'){$('pt').style.display='none';$('fr').src='about:blank'}});
+$('mBuild').onclick=()=>setMode('build');$('mSel').onclick=()=>setMode('select');function setMode(m){mode=m;$('mBuild').className=m==='build'?'on':'';$('mSel').className=m==='select'?'on':''}
+$('q').oninput=pal;
+// ---- input ----
+const keys={};let look=false,moved=0;
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;keys[e.code]=true;const c=e.ctrlKey||e.metaKey;
+  if(c&&e.code==='KeyZ'){e.preventDefault();e.shiftKey?redo():undo()}else if(c&&e.code==='KeyY'){e.preventDefault();redo()}else if(c&&e.code==='KeyC')copy();else if(c&&e.code==='KeyV')paste();else if(c&&e.code==='KeyD'){e.preventDefault();copy();shift(1,0,0)}else if(c&&e.code==='KeyS'){e.preventDefault();save()}
+  else if(e.code==='KeyR'&&sel.size)rotate();else if(e.code==='Delete'||e.code==='Backspace')delSel();else if(e.code==='ArrowLeft')shift(-1,0,0);else if(e.code==='ArrowRight')shift(1,0,0);else if(e.code==='ArrowUp')shift(0,0,-1);else if(e.code==='ArrowDown')shift(0,0,1);else if(e.code==='PageUp')shift(0,1,0);else if(e.code==='PageDown')shift(0,-1,0);else if(e.code==='Escape'){sel.clear();for(const k of meshes.keys())setMesh(k);panel()}});
+addEventListener('keyup',e=>keys[e.code]=false);
+const cv=$('cv');cv.oncontextmenu=e=>e.preventDefault();
+cv.onmousedown=e=>{moved=0;if(e.button===2)look=true};
+addEventListener('mouseup',e=>{if(e.target===cv&&moved<4){pick(e);if(e.button===0)mode==='select'?toggle(e.shiftKey):place();else if(e.button===2)remove()}look=false});
+addEventListener('mousemove',e=>{if(look){moved+=Math.abs(e.movementX)+Math.abs(e.movementY);yaw-=e.movementX*.004;pitch=Math.max(-1.55,Math.min(1.55,pitch-e.movementY*.004))}else if(e.target===cv){pick(e);if(hit){ghost.visible=true;ghost.position.set(hit.place[0]+.5,hit.place[1]+.5,hit.place[2]+.5);$('bar').textContent=`Target cell: ${hit.place.join(', ')}   ·   block: ${BLOCKS[cur].name}   ·   mode: ${mode}${dirty?'   ·   unsaved changes':''}`}else ghost.visible=false}});
+cv.addEventListener('wheel',e=>{e.preventDefault();const d=new THREE.Vector3();cam.getWorldDirection(d);cam.position.addScaledVector(d,-e.deltaY*.01)},{passive:false});
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+let last=0;function frame(t){requestAnimationFrame(frame);const d=Math.min((t-last)/1000,.1);last=t;
+  const w=$('view').clientWidth,h=$('view').clientHeight;if(cv.width!==w||cv.height!==h){R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  cam.rotation.set(pitch,yaw,0,'YXZ');const s=(keys.ControlLeft?24:8)*d,f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  if(!(keys.ControlLeft&&false)){if(keys.KeyW)cam.position.addScaledVector(f,s);if(keys.KeyS)cam.position.addScaledVector(f,-s);if(keys.KeyD)cam.position.addScaledVector(r,s);if(keys.KeyA)cam.position.addScaledVector(r,-s);if(keys.Space)cam.position.y+=s;if(keys.ShiftLeft)cam.position.y-=s}
+  R.render(scene,cam)}
+pal();rebuild();requestAnimationFrame(frame);
+</script></body></html>

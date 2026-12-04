@@ -1,0 +1,662 @@
+diff -ruN -x node_modules -x .git parkour-lab.orig/README.md parkour-lab/README.md
+--- parkour-lab.orig/README.md	2026-12-02 05:25:00.032902874 +0000
++++ parkour-lab/README.md	2026-12-02 05:40:50.965283484 +0000
+@@ -35,7 +35,7 @@
+ 
+ - **Momentum Jumps (7):** the 3 + 1, the 4-block/1-block momentum pad, the 5 − 2 drop, a sub-block take-off pad, a wall-constrained line, a diagonal, and a narrow landing.
+ - **Head Hitters (4):** straight and diagonal 2-high ceilings, a no-jump step-up, and a side-by-side clearance comparison.
+-- **Neo Jumps (6):** Z- and X-facing single, double and triple wall neos. Each is a 2-high wall, 1 block wide, 1/2/3 blocks long, flush on a 1-wide line — the reference-video setup.
++- **Neo Jumps (6):** Z- and X-facing single, double and triple wall neos. Each is a 2-high wall, 1 block wide, 1/2/3 blocks long, flush on a 1-wide line — the reference-video setup. Single and double neos use the real 1-wide landing and a ~1.5-block run-up; triples keep a wider tray.
+ - **Recovery & Edge Control (4):** sneak edge guards, a backwards jump, a long landing and an ice stop.
+ 
+ Each lab has four stages. The first is a **Learn** briefing; the other three are playable:
+diff -ruN -x node_modules -x .git parkour-lab.orig/docs/mc-1.8.9-parity.md parkour-lab/docs/mc-1.8.9-parity.md
+--- parkour-lab.orig/docs/mc-1.8.9-parity.md	2026-12-02 05:25:00.032761595 +0000
++++ parkour-lab/docs/mc-1.8.9-parity.md	2026-12-02 05:40:50.964014112 +0000
+@@ -263,19 +263,20 @@
+   envelope as the rest of the game;
+ - each neo is a 2-high wall, 1 block wide across the line and 1/2/3 blocks long along it, flush on
+   a 1-wide line with the landing line collinear behind it;
+-- a deterministic edge-and-jam controller lands every neo base and mastery course: it runs in along
+-  the line, drifts to the block edge, jumps just before the wall face, holds the outward line while
+-  beside the wall, then steers back to the tray;
++- the single and double neos (Z- and X-facing) use the real layout from the tutorial and the hand-built
++  test course: a 1-wide landing behind the wall and a run-up of about 1.5 blocks. A small timing sweep
++  clears each of them from the tutorial's own offset (0.363 from the line centre) and angle (11.5° off the
++  line for Z-facing, 21.5° for X-facing), holding the angle through take-off and turning back afterwards;
++- the triple neos keep the older edge-and-jam controller and a wider landing tray (see below);
+ - the X-facing labs need a slightly wider edge start than the Z-facing ones, consistent with the
+   community-reported 1.8.9 corner asymmetry;
+ - the sneak edge guard and backwards jump behave as authored.
+ 
+-The neo geometry is exact to the reference, but the **landing tray is an explicit approximation**.
+-The reference lands back on the same 1-wide line; this engine samples the player centre on landing
+-and gives the body a 0.3 half-width, so a same-level 1-wide touchdown has no tested margin. The labs
+-therefore use a 3-wide tray in the base stage and a 2-wide tray in mastery. The 1-wide approach line,
+-the wall dimensions and the side route are unchanged. This is a fairness adaptation, not a different
+-technique, and it is the one place where the lab is deliberately easier than the video.
++The single and double neos now land on a 1-wide line, like the reference. The **triple neos remain an
++approximation**: a search with the same controller found no clear on a 1-wide triple, so they keep a 3-wide
++tray in the base stage and a 2-wide tray in mastery. That is the one place where a lab is deliberately easier
++than the video. Base and mastery are identical for the single and double neos; a harder mastery variant has
++not been designed yet.
+ 
+ Not proven by these tests: that each setup feels identical to a real 1.8.9 client, or that a human
+ input at 60 fps lands on the same tick. Real-client validation remains the separate step described
+diff -ruN -x node_modules -x .git parkour-lab.orig/docs/real-client-validation.md parkour-lab/docs/real-client-validation.md
+--- parkour-lab.orig/docs/real-client-validation.md	2026-12-02 05:25:00.032793652 +0000
++++ parkour-lab/docs/real-client-validation.md	2026-12-03 04:52:16.439441465 +0000
+@@ -245,3 +245,42 @@
+ 4. Any FAIL re-run once before it is written down.
+ 5. `docs/mc-1.8.9-parity.md` updated only for PASS rows with evidence.
+ 6. Technique work stays blocked while any P0 test is FAIL or INCONCLUSIVE.
++
++
++## Neo reference values (from the supplied 1.8.9 tutorial video)
++
++Read caption by caption (OCR plus frame review of the 160 s neo tutorial). These are claims from the video; the engine does not use them. An earlier version of this table put the triple neo's numbers on the single neo; this is the corrected mapping.
++
++| Neo | What the video says |
++|---|---|
++| Z-facing single | Go right up to the corner. Look almost straight ahead but slightly outward, then jump. HH timing is not necessary. After jumping you can start facing back inward. |
++| Z-facing double | Same first steps (very corner, face slightly outward). The difference: use headhitter (HH) timing when you jump. |
++| Z-facing triple | Start on the 3x3 platform. Go outward from the border between two blocks until X ends in .863 or .137. Look right next to the neo at F3 yaw ±168.5° or ±11.5°. Use HH timing; do not start turning before the third jump. |
++| X-facing single | Almost exactly like the Z-facing single; move slightly away from the corner so you do not hit it. |
++| X-facing double | Same as the Z-facing double, but move away from the corner before you jump. Use HH timing. |
++| X-facing triple | Go to the very corner of the 3x3 platform. Face F3 yaw ±68.5° or ±111.5°. The rest is the same as the Z-facing triple. |
++| All | Do not press A or D while you jump (it slows you down). Minecraft can register two presses within about 50 ms as simultaneous; that is luck. |
++
++Engine check (see tests/lab-tests.js):
++- With a 1-wide landing and a run-up of about 1.5 blocks, the engine clears the single and double neos from a short run-in: edge offset 0.363 from the line centre, camera 11.5° (Z) or 21.5° (X) off the line, jump at the wall, turn back after take-off. Those are engine-tested starting values, not the video's single/double numbers (the video gives numbers only for the triple).
++- **Open discrepancy:** a standing start pressed against the wall ("go right up to the corner") clears none of the six neos in the engine, in any timing from a Jam to HH 3, over a wide sweep of offsets and angles. If the real game clears a neo from a standing start, the engine's corner handling differs. Only a real-client trace can settle this.
++- The triples are not cleared on a 1-wide landing, and the lab triple is a simplified wall, not the tutorial's 3x3-platform setup.
++- HH timing cannot be tested from the run-in, because Forward is held throughout.
++
++Caveats:
++- Real F3 yaw 0 faces +Z; this engine's yaw 0 faces -Z. The listed yaws are symmetric, so they map to "degrees off the line".
++- OCR of 640x360 frames is noisy; where a caption was garbled it was cross-checked against the frames, but a missed caption is possible.
++- No 4-block jump data appears in either video, so the 4-block jump is still unproven.
++
++## Practice overlay (Technique Lab)
++
++Labs now show an F3-style overlay (toggle with G by default, rebindable in Controls as "Practice overlay (labs)"; the setting is remembered. F3 is not used because browsers reserve it for Find): X / Y / Z to 5 decimals, F3 yaw with the facing axis, the last jump timing, and the held keys.
++
++- Yaw is converted to the real F3 convention (F3 yaw = 180 - engine yaw), so numbers from tutorials can be compared directly.
++- In neo labs the across-line coordinate is shifted by 0.5 so block edges sit on whole numbers; a 0.363 offset from the line centre then reads as X ending in .863 (or .137), as in the tutorial.
++- Timing names implemented (definitions from the fundamentals video captions): `Jam` (movement key and Jump on the same tick), `HH n Ticks` (movement key n x 50 ms before Jump), `Pessi -n Ticks` and `Max Pessi` (Jump first, movement key n ticks later; Max Pessi is -1 tick), `FMM n Ticks` and `Max FMM` (sprint pressed n ticks after a Jam/HH jump made without sprint; Max FMM is 1 tick), and the `BW` prefix when the Back key is used (`BWJam`, `BWHH n`). Milliseconds are ticks x 50; real ms are not measured. `Unshift Tap` appears in the video but its definition was not confirmed, so it is not implemented.
++- The overlay is display-only and never feeds the physics. Logic and tests live in `src/practice-hud.js` and `tests/practice-hud-tests.js`.
++
++## Keystroke display (all modes)
++
++A W / A S D / Sneak Sprint / Space display sits bottom-right in every mode (campaign, training, library, labs, custom courses) while playing. Toggle with K by default (rebindable as "Keystroke display"). It reads the same key state the physics samples each tick.
+diff -ruN -x node_modules -x .git parkour-lab.orig/index.html parkour-lab/index.html
+--- parkour-lab.orig/index.html	2026-12-02 05:25:00.032853186 +0000
++++ parkour-lab/index.html	2026-12-03 04:51:38.292553878 +0000
+@@ -11,6 +11,14 @@
+ #timer{font-size:28px;font-weight:700;color:var(--ac)}#info{max-width:360px}
+ #toast{position:fixed;top:30%;left:50%;transform:translateX(-50%);font-size:26px;font-weight:700;color:var(--cy);text-shadow:0 2px 8px #000;opacity:0;transition:opacity .3s;pointer-events:none}
+ #guide{position:fixed;bottom:24%;left:50%;transform:translateX(-50%);font-size:13px;font-weight:600;color:#dff3c8;background:rgba(16,20,26,.72);border:1px solid #3a4a30;border-radius:8px;padding:5px 12px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
++#dbg{position:fixed;left:12px;bottom:16px;display:none;pointer-events:none;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#fff;text-shadow:1px 1px 0 #000;background:rgba(0,0,0,.4);padding:6px 9px;border-radius:6px;font-variant-numeric:tabular-nums}
++#dbg .kk{display:inline-block;min-width:16px;text-align:center;border:1px solid #6a7686;border-radius:3px;padding:0 4px;margin:3px 3px 0 0;opacity:.5;text-shadow:none}
++#dbg .kk.on{opacity:1;background:#e8ecf2;color:#10141a;border-color:#e8ecf2}
++#ks{position:fixed;right:14px;bottom:16px;display:none;pointer-events:none}
++#ks .kr{display:flex;gap:4px;justify-content:center;margin-top:4px}
++#ks .kk{min-width:38px;height:34px;padding:0 6px;line-height:32px;box-sizing:border-box;font:600 13px ui-monospace,Menlo,Consolas,monospace;text-align:center;color:#fff;background:rgba(0,0,0,.4);border:1px solid #6a7686;border-radius:5px}
++#ks .kk.wide{min-width:72px}
++#ks .kk.on{background:#e8ecf2;color:#10141a;border-color:#e8ecf2}
+ #guide.warn{color:#f0d58c;border-color:#4a3f22}
+ #prompt{position:fixed;bottom:22%;left:50%;transform:translateX(-50%);font-size:18px;font-weight:600;color:var(--tx);background:rgba(16,20,26,.78);border:1px solid #2a3442;border-radius:8px;padding:6px 14px;opacity:0;transition:opacity .15s;pointer-events:none}
+ #xh{position:fixed;top:50%;left:50%;width:20px;height:20px;transform:translate(-50%,-50%);pointer-events:none;mix-blend-mode:difference;display:none}
+@@ -74,6 +82,8 @@
+ .pill{font-size:10px;border:1px solid #34414f;border-radius:999px;padding:2px 8px;color:#aab7c7;background:#232c38}
+ .mastery-note{color:#8b98a8;font-size:11px;margin-top:6px;line-height:1.45}
+ </style></head><body>
++<div id="dbg"></div>
++<div id="ks"></div>
+ <div id="hud" style="display:none"><div class="box"><div id="timer">0.00</div><div id="info"></div></div><div class="box" id="right"></div></div>
+ <div id="toast"></div><div id="prompt"></div><div id="guide"></div>
+ <div id="xh"></div>
+@@ -89,6 +99,7 @@
+ import {TECHNIQUE_LABS,LAB_GROUPS,LAB_BY_ID,LAB_STAGES,labsInGroup} from './src/technique-labs.js';
+ import {techniqueById} from './src/techniques.js';
+ import {createRuntime,ladderPanelBox} from './src/mechanics.js';
++import {gridShift,createTimingTracker,overlayLines,keyRows} from './src/practice-hud.js';
+ // Dev courses (Mechanics Lab) appear only with ?dev; the campaign list and progression are unchanged.
+ // The 15 training courses are always available from the Training tab.
+ const COURSES=new URLSearchParams(location.search).has('dev')?[...CAMPAIGN,...DEV_COURSES]:CAMPAIGN;
+@@ -107,7 +118,7 @@
+ // ---------- Storage ----------
+ const L={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?{...d,...v}:d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+ let S=L.get('pl_set',{sens:1,fov:75,tp:false,vol:.5,shake:true,xh:true,fovk:true,jbuf:false,slide:false});
+-const BD={f:'KeyW',b:'KeyS',l:'KeyA',r:'KeyD',jump:'Space',sneak:'ShiftLeft',sprint:'ControlLeft',view:'KeyV',resp:'KeyR',restart:'KeyT',use:'KeyE'};
++const BD={f:'KeyW',b:'KeyS',l:'KeyA',r:'KeyD',jump:'Space',sneak:'ShiftLeft',sprint:'ControlLeft',view:'KeyV',resp:'KeyR',restart:'KeyT',use:'KeyE',dbg:'KeyG',keys:'KeyK'};
+ let B={...BD,...L.get('pl_keys',BD)},bindCap=null;
+ const kn=c=>String(c).replace(/^(Key|Digit)/,'').replace(/(Left|Right)$/,' $1');
+ let PR=L.get('pl_prog',{best:{},done:{},falls:0,attempts:0,labs:{}});PR.labs=PR.labs||{};
+@@ -219,8 +230,10 @@
+ const labRecord=(id,stage)=>{const l=PR.labs[id]||(PR.labs[id]={});return l[stage]||(l[stage]={attempts:0,successes:0,best:undefined})};
+ const labPct=r=>r&&r.attempts?Math.round((r.successes||0)/r.attempts*100):0;
+ // ---------- Game tick (physics: src/physics.js) ----------
++const TM=createTimingTracker();
+ function tick(){G.pp={x:PS.x,y:PS.y,z:PS.z};
+  const P=Object.assign({},PROFILE,{jumpBufferTicks:(!G.lab&&S.jbuf)?3:0,sprintCancelAny:G.lab?true:!S.slide});
++ TM.step({forward:!!keys[B.f],back:!!keys[B.b],sprint:!!keys[B.sprint],jump:!!keys[B.jump],ground:PS.ground,queued:!!G.jp});
+  const ev=phTick(PS,{f:!!keys[B.f],b:!!keys[B.b],l:!!keys[B.l],r:!!keys[B.r],jump:!!keys[B.jump],jumpPressed:!!G.jp,sneak:!!keys[B.sneak],sprintKey:!!keys[B.sprint],yaw:G.yaw},rt.world,P,rt.env);G.jp=false;rt.tick();
+  // actual horizontal speed: the engine stores post-drag velocity, so measure the tick's displacement
+  G.speed=Math.hypot(PS.x-G.pp.x,PS.z-G.pp.z)*20;
+@@ -333,12 +346,13 @@
+   <button class="backlink" id="bk">← ${lab.groupName}</button>
+   <div class="learnbox"><h3>1 · Learn</h3><p><b>Goal.</b> ${lab.learn.goal}</p><p class="why">${lab.learn.why}</p>
+    <div class="kv">${lab.learn.setup.map(x=>`<span>Setup</span><span>${x}</span>`).join('')}</div>
++   ${lab.learn.reference?`<p><b>Real 1.8.9 reference</b></p><ul>${lab.learn.reference.map(x=>`<li>${x}</li>`).join('')}</ul><p class="mastery-note">${lab.learn.referenceNote||''}</p>`:''}
+    <p><b>Input sequence</b></p><ul>${lab.learn.inputs.map(x=>`<li>${x}</li>`).join('')}</ul>
+    <p><b>Execution notes</b></p><ul>${lab.learn.tips.map(x=>`<li>${x}</li>`).join('')}</ul>
+    <p class="mastery-note">Variations: ${lab.learn.variations.join(' ')}</p></div>
+   <div class="stagegrid">${LAB_STAGES.map((s,i)=>{const r=labGet(lab.id,s)||{attempts:0,successes:0};return `<div class="stagecard"><span class="sn">${i+2} · ${s}</span><b>${stageName(s)}</b><p>${STAGE_DESC[s]}</p><div class="stat">Attempts ${r.attempts||0} · Success ${labPct(r)}% · Best ${fmt(r.best)}</div><button data-st="${s}">${s==='mastery'?'Start mastery':'Start '+s}</button></div>`}).join('')}</div>
+   <button class="pri" id="sg">Start guided practice →</button><button id="bk2">Technique Lab</button>
+-  <div class="mastery-note">Stage 1 is the briefing above. Stages 2–4 count attempts, clears, success rate and your best time separately. Press <kbd>R</kbd> to respawn at the checkpoint, <kbd>T</kbd> to restart the run, <kbd>Esc</kbd> to pause.</div></div>`);
++  <div class="mastery-note">Stage 1 is the briefing above. Stages 2–4 count attempts, clears, success rate and your best time separately. Press <kbd>${kn(B.dbg)}</kbd> to toggle the coordinates, yaw and timing overlay, <kbd>R</kbd> to respawn at the checkpoint, <kbd>T</kbd> to restart the run, <kbd>Esc</kbd> to pause.</div></div>`);
+  ov.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>menu(e.dataset.tab));
+  ov.querySelectorAll('[data-st]').forEach(e=>e.onclick=()=>startLab(lab,e.dataset.st));
+  bk.onclick=()=>labList(lab.group);bk2.onclick=()=>labHub();sg.onclick=()=>startLab(lab,'guided');
+@@ -346,7 +360,7 @@
+ function stats(){const c=COURSES.filter(x=>PR.done[x.id]).length,t=TRAINING_COURSES.filter(x=>PR.done[x.id]).length,lt=labTotals();
+  ov.innerHTML=`<div class="pn"><h2>Statistics</h2><p>Campaign: ${c}/${COURSES.length}<br>Training drills: ${t}/${TRAINING_COURSES.length}<br>Technique Lab: ${labOpened()}/${TECHNIQUE_LABS.length} labs opened · ${lt.c} clear${lt.c===1?'':'s'} / ${lt.a} attempts<br>Total attempts: ${PR.attempts}<br>Total falls: ${PR.falls}</p><button class="pri" id="bk">Back</button><button id="rs">Reset progress</button></div>`;
+  document.getElementById('bk').onclick=()=>menu(MENU_TAB);document.getElementById('rs').onclick=()=>{if(confirm('Erase all progress, including Technique Lab statistics?')){PR={best:{},done:{},falls:0,attempts:0,labs:{}};save();menu(MENU_TAB)}}}
+-const BL=[['f','Forward'],['b','Back'],['l','Left'],['r','Right'],['jump','Jump'],['sneak','Sneak'],['sprint','Sprint'],['view','Camera view'],['resp','Respawn at checkpoint'],['restart','Restart course'],['use','Interact (trapdoors)']];
++const BL=[['f','Forward'],['b','Back'],['l','Left'],['r','Right'],['jump','Jump'],['sneak','Sneak'],['sprint','Sprint'],['view','Camera view'],['resp','Respawn at checkpoint'],['restart','Restart course'],['use','Interact (trapdoors)'],['dbg','Practice overlay (labs)'],['keys','Keystroke display']];
+ let ctrlBack=menu;
+ function controlsPanel(b){if(b)ctrlBack=b;ov.style.display='flex';
+  ov.innerHTML=`<div class="pn"><h2>Controls</h2><div class="sub">Click an action, then press its new key (Esc cancels). Ladders: face the wall and hold Forward to climb, release to slide down, Sneak to hold, Jump to leap off. Wall jumps: in mid-air next to a purple wall-jump surface, tap Jump. Trapdoors: press Interact near one to open or close it. Sneak slows you and stops you falling off edges. Sprint with the Sprint key or double-tap Forward; it stops when you let go of Forward, sneak, or hit a wall. Respawn returns to the last checkpoint; Restart resets the whole course. Ctrl+W closes the browser tab, so double-tap W is safer.</div>`+BL.map(([k,n])=>`<label style="display:flex;justify-content:space-between;align-items:center">${n}<button data-k="${k}" style="min-width:140px">${bindCap===k?'Press a key\u2026':kn(B[k])}</button></label>`).join('')+`<button class="pri" id="bk">Back</button><button id="rs">Reset defaults</button></div>`;
+@@ -368,6 +382,7 @@
+  if(e.code===B.restart&&!e.repeat){if(G.lab)startLab(G.lab,G.stage);else start(G.idx);return}
+  if(e.code===B.use&&!e.repeat&&rt){const r=rt.interact(PS,G.yaw,G.pitch);if(r.ok)toast(r.open?'Trapdoor opened':'Trapdoor closed');else if(r.reason==='blocked')toast("You're in the way");else if(r.reason==='locked')toast('Locked')}});
+ addEventListener('keyup',e=>keys[e.code]=false);
++addEventListener('keydown',e=>{if(e.repeat||e.defaultPrevented)return;if(e.code===B.dbg){S.dbg=S.dbg===false;save();if(G.lab)toast(S.dbg===false?'Practice overlay off':'Practice overlay on')}else if(e.code===B.keys){S.keys=S.keys===false;save();if(G.course)toast(S.keys===false?'Keystrokes off':'Keystrokes on')}});
+ addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+ addEventListener('mousemove',e=>{if(document.pointerLockElement!==R.domElement||G.paused)return;const k=.0022*S.sens;G.yaw-=e.movementX*k;G.pitch=Math.max(-1.5,Math.min(1.5,G.pitch-e.movementY*k))});
+ document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&!G.paused&&G.started&&!G.done)pause()});
+@@ -404,6 +419,16 @@
+     ge.textContent=`GUIDED · recommended yaw ${rec}° · you ${y.toFixed(0)}° · ${G.lab.guided.note}`;
+     ge.classList.toggle('warn',diff>5)}}
+   ge.style.opacity=show?1:0;ge.style.display=show?'block':'none'}
++ // Practice overlay (labs only, display-only): F3-style coordinates and yaw, last jump timing, held keys.
++ {const el=document.getElementById('dbg'),on=!!(G.lab&&G.course&&!G.paused&&S.dbg!==false);
++  if(on){const rows=overlayLines({x:PS.x,y:PS.y,z:PS.z,yawRad:G.yaw,timing:TM.last,shift:gridShift(G.lab)});
++   el.innerHTML=rows.join('<br>')}
++  el.style.display=on?'block':'none'}
++ // Keystroke display: every mode (campaign, training, library, labs, custom courses), only while playing.
++ {const ks=document.getElementById('ks'),onK=!!(G.course&&!G.paused&&S.keys!==false);
++  if(onK){const rs=keyRows(c=>keys[c],B),sig=rs.map(r=>r.map(x=>x.on?1:0).join('')).join('|')+B.f+B.l+B.b+B.r+B.sneak+B.sprint+B.jump;
++   if(ks._sig!==sig){ks._sig=sig;ks.innerHTML=rs.map(r=>'<div class="kr">'+r.map(x=>`<span class="kk${x.wide?' wide':''}${x.on?' on':''}">${x.label}</span>`).join('')+'</div>').join('')}}
++  ks.style.display=onK?'block':'none'}
+  PT.forEach(m=>{if(m.life>0){m.life-=d;m.vel.y-=9*d;m.position.addScaledVector(m.vel,d);m.scale.setScalar(Math.max(m.life*2,.01));if(m.life<=0)m.visible=false}});R.render(scene,cam)}
+ if(PLAYTEST){load(CUSTOM[0]);G.camP.set(0,3,6);start(0);pause()}else{load(COURSES[0]);G.camP.set(0,3,6);menu()}requestAnimationFrame(frame);
+ })();
+diff -ruN -x node_modules -x .git parkour-lab.orig/package.json parkour-lab/package.json
+--- parkour-lab.orig/package.json	2026-12-02 05:25:00.032889110 +0000
++++ parkour-lab/package.json	2026-12-02 05:27:00.465452730 +0000
+@@ -1 +1 @@
+-{"name": "parkour-lab", "version": "0.1.0", "type": "module", "scripts": {"test": "node tests/physics-tests.js && node tests/course-tests.js && node tests/mechanics-tests.js && node tests/training-tests.js && node tests/library-tests.js && node tests/editor-tests.js && node tests/lab-tests.js", "probes": "node tests/technique-probes.js", "start": "node scripts/serve.js"}}
+\ No newline at end of file
++{"name": "parkour-lab", "version": "0.1.0", "type": "module", "scripts": {"test": "node tests/physics-tests.js && node tests/course-tests.js && node tests/mechanics-tests.js && node tests/training-tests.js && node tests/library-tests.js && node tests/editor-tests.js && node tests/lab-tests.js && node tests/practice-hud-tests.js", "probes": "node tests/technique-probes.js", "start": "node scripts/serve.js"}}
+\ No newline at end of file
+diff -ruN -x node_modules -x .git parkour-lab.orig/src/practice-hud.js parkour-lab/src/practice-hud.js
+--- parkour-lab.orig/src/practice-hud.js	1970-01-01 00:00:00.000000000 +0000
++++ parkour-lab/src/practice-hud.js	2026-12-03 04:51:51.464193106 +0000
+@@ -0,0 +1,93 @@
++// Practice overlay helpers: F3-style coordinates, F3 yaw and a "Last Timing" readout.
++// Pure functions only (no DOM, no physics changes). The overlay is display-only.
++//
++// Yaw: the engine's yaw 0 faces -Z, real 1.8.9 F3 yaw 0 faces +Z. forward = (-sin, -cos) here and
++// (-sin, +cos) in the real game, so F3 yaw = 180 - engine yaw (normalised to [-180, 180)).
++// Timing: inputs are sampled once per 50 ms tick, like the real client. Names and definitions follow the
++// captions of the supplied fundamentals video:
++//   Jam        = movement key and Jump pressed on the same tick
++//   HH n       = movement key pressed n ticks (n x 50 ms) before Jump ("headhitter")
++//   Pessi -n   = Jump first, movement key n ticks later; Max Pessi is -1 tick
++//   FMM n      = sprint pressed n ticks after a Jam / HH jump made without sprint; Max FMM is 1 tick
++//   BW prefix  = the same timing with the Back key instead of Forward (BWJam, BWHH n)
++// "Unshift Tap" is shown in the video but its exact definition was not confirmed, so it is not implemented.
++// Real milliseconds are not measured; the readout shows ticks x 50 ms.
++
++const norm=v=>((v%360)+540)%360-180;
++
++export const f3Yaw=yawRad=>norm(180-yawRad*180/Math.PI);
++
++// Which axis the camera is closest to, as the F3 "Facing" readout shows it.
++export const facingAxis=yawRad=>Math.abs(Math.sin(yawRad))>Math.abs(Math.cos(yawRad))?'X':'Z';
++
++// Neo lab lines are 1 wide and centred on 0, so their block edges sit at ±0.5. Shifting the
++// across-line axis by 0.5 puts block edges on whole numbers, the way the tutorial's world does,
++// so a real "X ends in .863 / .137" instruction can be matched directly.
++export const gridShift=lab=>lab&&lab.neo
++  ?{x:lab.neo.axis==='Z'?.5:0,z:lab.neo.axis==='X'?.5:0}
++  :{x:0,z:0};
++
++export function createTimingTracker(){
++  let n=0,mAt=null,jPrev=false,sPrev=false,last='-',pessi=null,fmm=null;
++  const ms=d=>`${d*50}ms`;
++  return {
++    // Call once per physics tick with the inputs about to be applied. `ground` is the state before the
++    // tick; a jump only counts when it can actually leave the ground.
++    step({forward=false,back=false,sprint=false,jump=false,ground=false,queued=false}={}){
++      n++;
++      const move=forward||back,pre=forward?'':'BW';
++      if(move){if(mAt===null)mAt=n}else mAt=null;
++      const sEdge=sprint&&!sPrev;sPrev=sprint;
++      const edge=(jump&&!jPrev)||queued;jPrev=jump;
++      // Movement key pressed after a jump with no movement key: Pessi (-n ticks, Max Pessi at -1).
++      if(pessi){
++        const d=n-pessi.at;
++        if(d>12)pessi=null;
++        else if(move&&mAt===n){last=d===1?`${pre}Max Pessi (${ms(1)})`:`${pre}Pessi -${d} Ticks (${ms(d)})`;pessi=null}
++      }
++      // Sprint pressed after a Jam / HH jump made without sprint: FMM (Max FMM at 1 tick).
++      if(fmm){
++        const d=n-fmm.at;
++        if(d>8)fmm=null;
++        else if(sEdge){last=d===1?`Max FMM (${ms(1)})`:`FMM ${d} Ticks (${ms(d)})`;fmm=null}
++      }
++      if(edge&&ground){
++        pessi=null;fmm=null;
++        if(!move){last='Jump (no forward)';pessi={at:n}}
++        else{
++          const d=n-mAt;
++          last=d===0?`${pre}Jam`:d<=8?`${pre}HH ${d} Tick${d>1?'s':''} (${ms(d)})`:`${forward?'Forward':'Back'} held (no timing)`;
++          if(!sprint)fmm={at:n};
++        }
++      }
++      return last;
++    },
++    get last(){return last},
++    reset(){n=0;mAt=null;jPrev=false;sPrev=false;last='-';pessi=null;fmm=null}
++  };
++}
++
++export function overlayLines({x,y,z,yawRad,timing='-',shift={x:0,z:0}}){
++  const f=f3Yaw(yawRad);
++  const lines=[
++    `X: ${(x+shift.x).toFixed(5)}`,
++    `Y: ${y.toFixed(5)}`,
++    `Z: ${(z+shift.z).toFixed(5)}`,
++    `F: ${f.toFixed(3)}° → ${facingAxis(yawRad)}`,
++    `Last Timing: ${timing}`
++  ];
++  if(shift.x||shift.z)lines.push('(block edges on whole numbers)');
++  return lines;
++}
++
++// Keystroke display (all modes): W on top, A S D below, then Sneak / Sprint / Space, like the tutorial footage.
++// `down` is a predicate on key codes, `B` the active key bindings. Returns rows of {label, on, wide}.
++export function keyRows(down,B){
++  const k=(label,code,wide=false)=>({label,on:!!down(code),wide});
++  return [
++    [k('W',B.f)],
++    [k('A',B.l),k('S',B.b),k('D',B.r)],
++    [k('Sneak',B.sneak,true),k('Sprint',B.sprint,true)],
++    [k('Space',B.jump,true)]
++  ];
++}
+diff -ruN -x node_modules -x .git parkour-lab.orig/src/technique-labs.js parkour-lab/src/technique-labs.js
+--- parkour-lab.orig/src/technique-labs.js	2026-12-02 05:25:00.033129778 +0000
++++ parkour-lab/src/technique-labs.js	2026-12-03 04:51:01.508166164 +0000
+@@ -41,11 +41,10 @@
+ // along travel, so it cannot be jumped over (the 1.8.9 apex is 1.249) and cannot be bypassed
+ // sideways on the ground. The only route is around its side, using per-axis airborne collision.
+ //
+-// `landWidth` is the width of the landing tray behind the wall. The reference lands on the same
+-// 1-wide line it took off from; a same-level 1-wide touchdown is outside this engine's verified
+-// envelope (the centre-sampled landing and 0.3 half-width leave no margin), so the labs widen the
+-// tray to 3 blocks in the base stage and 2 blocks in mastery. The 1-wide approach line and the wall
+-// itself are exact.
++// `landWidth` is the width of the landing behind the wall. The single and double neos use the real
++// layout (1-wide landing, `runDepth` 3 so the spawn is 1.5 blocks from the wall), which the engine
++// clears from the tutorial's offset and angle (tests/lab-tests.js). The triple neos still use a wider
++// tray (3 base / 2 mastery) because a 1-wide triple was not clearable in testing.
+ // `drop` lowers the landing (0 = same level, as in the reference video).
+ function lineNeo({axis='Z',wall=1,landWidth=1,drop=0,runDepth=10,landDepth=10,id='neo'}={}){
+   const zAxis=axis==='Z';
+@@ -81,6 +80,42 @@
+ // A flat ceiling over an explicit world-Z range (used by the multi-height head-hitter lab).
+ const ceilingZ=(id,x,z0,z1,y,width)=>({kind:'ceiling',id,x,y,z:(z0+z1)/2,width,depth:Math.abs(z0-z1),height:1});
+ 
++// Real-game neo reference. Source: the 1.8.9 neo tutorial video supplied with the project (captions read
++// frame by frame). Yaw numbers are F3 readout values (real 1.8.9 convention, where yaw 0 faces +Z); the
++// engine's own yaw 0 faces -Z, so the lab setup lines use "degrees off the line". Nothing below feeds the
++// physics. The tutorial covers a Z-facing and an X-facing single, double and triple neo.
++const NEO_REF_NOTE='Reference lines come from a real 1.8.9 tutorial. The setup and input lines are the starting values this engine clears in its tests (from a short run-in). The engine does not yet clear a neo from a standing start at the wall, so the real corner technique may still differ.';
++const NEO_REF_NOTE_UNCONFIRMED='Reference lines come from a real 1.8.9 tutorial. The tutorial triple starts from a 3x3 platform; this lab is a simplified wall on a line with a wider landing, and the engine could not clear a 1-wide triple in testing.';
++const NEO_REF={
++  z1:[
++    'Go right up to the corner of the neo. Look almost straight ahead, but slightly outward, then jump.',
++    'HH timing is not necessary for this jump. After you jump you can start facing back inward.',
++    'Do not press A or D while you jump; it slows you down.'
++  ],
++  z2:[
++    'The first steps are the same as the single: go up to the very corner and face slightly outward.',
++    'The difference: use headhitter (HH) timing when you jump, meaning W is pressed one tick (50 ms) before Jump.',
++    'Do not press A or D while you jump.'
++  ],
++  z3:[
++    'Start on the 3x3 platform and go outward from the border between two blocks until your X coordinate ends in .863 or .137.',
++    'Look right next to the neo at F3 yaw ±168.5° or ±11.5°.',
++    'Use HH timing. Make sure not to start turning before the third jump. Do not press A or D while you jump.'
++  ],
++  x1:[
++    'Do it almost exactly like the Z-facing single. The only difference: move slightly away from the corner so you do not hit it.',
++    'Do not press A or D while you jump.'
++  ],
++  x2:[
++    'Same as the Z-facing double, except you have to move away from the corner before you jump.',
++    'Remember to use HH timing for this one (W one tick, 50 ms, before Jump).'
++  ],
++  x3:[
++    'This time go to the very corner of the 3x3 platform and face F3 yaw ±68.5° or ±111.5°.',
++    'The rest is exactly the same as the Z-facing triple: HH timing, do not turn before the third jump, no A or D while you jump.'
++  ]
++};
++
+ // ─────────────────────────────────────────────────────────────────────────────
+ // Lab catalogue. Each entry carries the learn brief, the guided hints, a base
+ // environment, and a harder mastery environment.
+@@ -286,36 +321,38 @@
+   {
+     id:'lab-neo-z1', group:'neo', order:1, name:'Z-Facing Single Neo',
+     difficulty:'Intermediate', estimate:'1 min', techniques:['neo-1','diagonal','sprint'],
+-    neo:{axis:'Z',wall:1,landWidth:3,masteryLandWidth:2,drop:0},
++    neo:{axis:'Z',wall:1,landWidth:1,masteryLandWidth:1,drop:0,runDepth:3,videoSetup:true},
+     summary:'A 2-high, one-block wall sits on a 1-wide line. Round its side and land behind it.',
+     learn:{
++      reference:NEO_REF.z1,referenceNote:NEO_REF_NOTE,
+       goal:'Clear a 1-block-long, 2-high wall on a 1-wide line.',
+       why:'A 1.8.9 jump peaks at 1.249 blocks, so a 2-high wall cannot be jumped over. It is only one block wide, so the route is around its side. Per-axis collision lets the wall stop one axis while the other keeps carrying you forward.',
+-      setup:['Run-up: 5 blocks on the 1-wide line.','Facing: straight down the line (yaw 0°).','Position: walk into the wall, then strafe until you stand on the edge of the block.'],
+-      inputs:['Hold Sprint and Forward.','At the wall face, strafe to the edge so your shoulder is on the corner.','Jam — press Sprint, Forward and Jump on the same tick — with the view already angled about 40° outward.','Keep the diagonal while the wall is beside you, then strafe back onto the line.'],
++      setup:['Run-up: 1.5 blocks on the 1-wide line.','Camera: about 11.5° off the line, toward the side you will pass on (yaw 0° is straight down the line).','Position: strafe to the block edge first. The overlay X should end in .863 or .137.'],
++      inputs:['Strafe to the block edge until X ends in .863 or .137, then stop strafing.','Set the camera slightly off the line (11.5° clears in this engine), toward the side you are standing on.','Sprint + Forward into the corner and press Jump at the wall. HH timing is not needed. No A or D from here.','Keep the angle until you leave the ground, then turn back past the line toward the landing.'],
+       tips:['Starting centred leaves 0.8 blocks to clear; the edge setup turns that into about 0.3.','The sprint jump adds +0.2 toward your facing on the take-off tick, so aim before you leave the ground.','Touching the wall cancels sprint but not the jump; one axis of contact is survivable.'],
+-      variations:['Mastery narrows the landing tray to 2 blocks.']
++      variations:['Base and mastery use the same layout: a 1-wide landing and a 1.5-block run-up, like a hand-built neo.']
+     },
+-    guided:{yaw:0,freeYaw:true,note:'Hug the wall, strafe to the block edge, then jam diagonally around the corner.'},
+-    base:lineNeo({axis:'Z',wall:1,landWidth:3,runDepth:10,id:'neo-z1'}),
+-    mastery:lineNeo({axis:'Z',wall:1,landWidth:2,runDepth:10,id:'neo-z1'})
++    guided:{yaw:0,freeYaw:true,note:'Strafe to X .863/.137, aim slightly off the line, sprint into the corner and jump (no HH needed), then turn back toward the line. No A/D while jumping.'},
++    base:lineNeo({axis:'Z',wall:1,landWidth:1,runDepth:3,id:'neo-z1'}),
++    mastery:lineNeo({axis:'Z',wall:1,landWidth:1,runDepth:3,id:'neo-z1'})
+   },
+   {
+     id:'lab-neo-z2', group:'neo', order:2, name:'Z-Facing Double Neo',
+     difficulty:'Advanced', estimate:'1 min', techniques:['neo-2','neo-1','diagonal','sprint'],
+-    neo:{axis:'Z',wall:2,landWidth:3,masteryLandWidth:2,drop:0},
++    neo:{axis:'Z',wall:2,landWidth:1,masteryLandWidth:1,drop:0,runDepth:3,videoSetup:true},
+     summary:'A two-block-long wall on a 1-wide line: the corner is the same, but you stay beside it longer.',
+     learn:{
++      reference:NEO_REF.z2,referenceNote:NEO_REF_NOTE,
+       goal:'Clear a 2-block-long, 2-high wall on a 1-wide line.',
+       why:'The wall now takes two blocks of your airtime. The take-off and the return both get tighter, so the line has to be committed before the edge instead of corrected at the corner.',
+-      setup:['Run-up: 5 blocks on the line.','Facing: yaw 0° until the wall is one jump away.','Position: arrive at the edge with speed; a short setup jump is fine.'],
+-      inputs:['Sprint + Forward with the jump aimed diagonally outward.','Jam at the edge; keep the wall on one side of your body.','After the wall ends, counter-strafe at once — do not wait to see the landing.'],
++      setup:['Run-up: 1.5 blocks on the 1-wide line.','Camera: 11.5° off the line, toward the side you will pass on.','Position: strafe to the block edge first (overlay X ending in .863 or .137).'],
++      inputs:['Strafe to the block edge, then stop strafing.','Set the camera slightly off the line (11.5° clears in this engine).','Sprint + Forward into the corner with HH timing (W one tick before Jump). No A or D.','Hold the angle until the wall is mostly past, then turn back toward the landing.'],
+       tips:['A centred take-off cannot reach both ends of a 2-block wall. Start on the edge.','The wall is a rail, not a wall to clear: let it hold your lateral position while forward motion continues.','Release Forward only after the finish registers.'],
+-      variations:['Mastery narrows the landing tray to 2 blocks; a same-level 1-wide 2b neo is outside this engine’s tested envelope.']
++      variations:['A 1-wide landing and a 1.5-block run-up. Cleared by this engine; not checked against the real game.']
+     },
+-    guided:{yaw:0,freeYaw:true,note:'Same corner as the single, but hold the diagonal for one extra block before returning.'},
+-    base:lineNeo({axis:'Z',wall:2,landWidth:3,runDepth:10,id:'neo-z2'}),
+-    mastery:lineNeo({axis:'Z',wall:2,landWidth:2,runDepth:10,id:'neo-z2'})
++    guided:{yaw:0,freeYaw:true,note:'Same corner and angle as the single, but use HH timing, and hold the angle longer before turning back. No A/D while jumping.'},
++    base:lineNeo({axis:'Z',wall:2,landWidth:1,runDepth:3,id:'neo-z2'}),
++    mastery:lineNeo({axis:'Z',wall:2,landWidth:1,runDepth:3,id:'neo-z2'})
+   },
+   {
+     id:'lab-neo-z3', group:'neo', order:3, name:'Z-Facing Triple Neo',
+@@ -323,6 +360,7 @@
+     neo:{axis:'Z',wall:3,landWidth:3,masteryLandWidth:2,drop:0},
+     summary:'Three blocks of wall on a 1-wide line. The edge setup and the return are the whole jump.',
+     learn:{
++      reference:NEO_REF.z3,referenceNote:NEO_REF_NOTE_UNCONFIRMED,
+       goal:'Clear a 3-block-long, 2-high wall on a 1-wide line.',
+       why:'Three blocks is the edge of the 1.8.9 jump envelope. A centred jump runs out of airtime beside the wall; the line must start at the edge and the return must be planned before take-off.',
+       setup:['Run-up: 5 blocks on the line.','Facing: yaw 0° on the approach.','Position: use the run-up to reach the edge with full speed.'],
+@@ -337,36 +375,38 @@
+   {
+     id:'lab-neo-x1', group:'neo', order:4, name:'X-Facing Single Neo',
+     difficulty:'Intermediate', estimate:'1 min', techniques:['neo-1','diagonal','sprint'],
+-    neo:{axis:'X',wall:1,landWidth:3,masteryLandWidth:2,drop:0},
++    neo:{axis:'X',wall:1,landWidth:1,masteryLandWidth:1,drop:0,runDepth:3,videoSetup:true},
+     summary:'The same one-block wall, faced along X. The corner is mirrored; the technique is not.',
+     learn:{
++      reference:NEO_REF.x1,referenceNote:NEO_REF_NOTE,
+       goal:'Clear a 1-block-long, 2-high wall on an X-facing 1-wide line.',
+       why:'X-facing neos use the same per-axis collision but a different corner. The wall is 1 wide along Z, so the approach line runs along X and the lateral clearance is on the Z axis.',
+-      setup:['Run-up: 5 blocks on the line, travelling west.','Facing: yaw 90° (west).','Position: walk into the wall, then strafe to the edge of the block.'],
+-      inputs:['Hold Sprint and Forward.','Strafe to the edge at the wall face.','Jam with the view angled about 40° outward, then counter-strafe back onto the line.'],
++      setup:['Run-up: 1.5 blocks on the 1-wide line, travelling west.','Camera: about 21.5° off the line (yaw 90° is straight west), toward the side you will pass on.','Position: strafe to the block edge first, slightly away from the corner. The overlay Z should end in .863 or .137.'],
++      inputs:['Strafe to the block edge, slightly away from the corner, then stop strafing.','Set the camera slightly off the line (21.5° clears in this engine) toward the side you are standing on.','Sprint + Forward into the corner and press Jump at the wall. No A or D from here.','Keep the angle until you leave the ground, then turn back past the line toward the landing.'],
+       tips:['Do not reuse a Z-facing mouse line: the camera yaw is rotated 90°.','The sprint boost follows your facing, not the strafe key; aim the jump first.','The wall still cancels only one axis at a time.'],
+-      variations:['Mastery narrows the landing tray to 2 blocks.']
++      variations:['Base and mastery use the same layout: a 1-wide landing and a 1.5-block run-up, like a hand-built neo.']
+     },
+-    guided:{yaw:90,freeYaw:true,note:'Travel west (yaw 90°). Hug the wall, edge up, jam around the Z-side corner.'},
+-    base:lineNeo({axis:'X',wall:1,landWidth:3,runDepth:10,id:'neo-x1'}),
+-    mastery:lineNeo({axis:'X',wall:1,landWidth:2,runDepth:10,id:'neo-x1'})
++    guided:{yaw:90,freeYaw:true,note:'Travel west. Strafe to the block edge, slightly away from the corner, aim slightly off the line, sprint into the corner and jump, then turn back toward the line. No A/D while jumping.'},
++    base:lineNeo({axis:'X',wall:1,landWidth:1,runDepth:3,id:'neo-x1'}),
++    mastery:lineNeo({axis:'X',wall:1,landWidth:1,runDepth:3,id:'neo-x1'})
+   },
+   {
+     id:'lab-neo-x2', group:'neo', order:5, name:'X-Facing Double Neo',
+     difficulty:'Advanced', estimate:'1 min', techniques:['neo-2','neo-1','diagonal','sprint'],
+-    neo:{axis:'X',wall:2,landWidth:3,masteryLandWidth:2,drop:0},
++    neo:{axis:'X',wall:2,landWidth:1,masteryLandWidth:1,drop:0,runDepth:3,videoSetup:true},
+     summary:'A two-block-long X-facing wall: the rail is longer, so the exit turn comes sooner.',
+     learn:{
++      reference:NEO_REF.x2,referenceNote:NEO_REF_NOTE,
+       goal:'Clear a 2-block-long, 2-high wall on an X-facing 1-wide line.',
+       why:'The X corner leaves less visual room than the Z corner. The wall length is two blocks, so the return turn has to start while the wall is still beside you.',
+-      setup:['Run-up: 5 blocks, travelling west.','Facing: yaw 90°.','Position: edge setup, full speed.'],
+-      inputs:['Sprint + Forward, jump aimed outward.','Hold the diagonal while the wall runs past.','Counter-strafe before the wall ends and land on the tray.'],
++      setup:['Run-up: 1.5 blocks on the 1-wide line, travelling west.','Camera: 21.5° off the line, toward the side you will pass on.','Position: strafe to the block edge first.'],
++      inputs:['Strafe to the block edge, away from the corner, then stop strafing.','Set the camera slightly off the line (21.5° clears in this engine).','Sprint + Forward into the corner with HH timing. No A or D.','Hold the angle until the wall is mostly past, then turn back toward the landing.'],
+       tips:['Watch the wall’s far corner, not the start of it.','A late jump hits the face; a centred jump hits the side and stalls.','The 2-wide mastery tray is the intended target.'],
+-      variations:['Mastery narrows the landing tray to 2 blocks.']
++      variations:['A 1-wide landing and a 1.5-block run-up. Cleared by this engine; not checked against the real game.']
+     },
+-    guided:{yaw:90,freeYaw:true,note:'West-facing line: edge, jam, hold the rail for two blocks, then turn back.'},
+-    base:lineNeo({axis:'X',wall:2,landWidth:3,runDepth:10,id:'neo-x2'}),
+-    mastery:lineNeo({axis:'X',wall:2,landWidth:2,runDepth:10,id:'neo-x2'})
++    guided:{yaw:90,freeYaw:true,note:'West-facing double: move away from the corner, use HH timing, hold the angle longer before turning back. No A/D while jumping.'},
++    base:lineNeo({axis:'X',wall:2,landWidth:1,runDepth:3,id:'neo-x2'}),
++    mastery:lineNeo({axis:'X',wall:2,landWidth:1,runDepth:3,id:'neo-x2'})
+   },
+   {
+     id:'lab-neo-x3', group:'neo', order:6, name:'X-Facing Triple Neo',
+@@ -374,6 +414,7 @@
+     neo:{axis:'X',wall:3,landWidth:3,masteryLandWidth:2,drop:0},
+     summary:'The full three-block X-facing wall. The hardest corner in the set.',
+     learn:{
++      reference:NEO_REF.x3,referenceNote:NEO_REF_NOTE_UNCONFIRMED,
+       goal:'Clear a 3-block-long, 2-high wall on an X-facing 1-wide line.',
+       why:'The X-facing triple combines the longest wall with the harder corner. The jump is decided at take-off: edge position, outward angle and the return line.',
+       setup:['Run-up: 5 blocks, travelling west.','Facing: yaw 90°.','Position: edge setup with full sprint speed.'],
+@@ -459,7 +500,7 @@
+   {id:'head-hitter',name:'Head Hitters',tagline:'Use the 2-high ceiling cap instead of fighting it.',
+    blurb:'Straight and diagonal caps, a no-jump step-up, and a side-by-side ceiling-height comparison. No sprint-crouch.'},
+   {id:'neo',name:'Neo Jumps',tagline:'Per-axis airborne collision and diagonal commitment.',
+-   blurb:'Six line neos from the reference tutorial: Z- and X-facing, single, double and triple walls. Each is a 2-high wall on a 1-wide line; guidance shows the line, physics decides.'},
++   blurb:'Six line neos from the reference tutorial: Z- and X-facing, single, double and triple walls. Each is a 2-high wall on a 1-wide line. Briefings now include the real 1.8.9 setup values from the tutorial video (position, yaw, HH timing); physics still decides.'},
+   {id:'recovery',name:'Recovery & Edge Control',tagline:'Sneak guards, backwards exits and landing long.',
+    blurb:'Practice the unglamorous skills that keep a long course alive: edge brakes, backwards jumps, long landings and ice stops.'}
+ ]);
+diff -ruN -x node_modules -x .git parkour-lab.orig/src/techniques.js parkour-lab/src/techniques.js
+--- parkour-lab.orig/src/techniques.js	2026-12-02 05:25:00.033155702 +0000
++++ parkour-lab/src/techniques.js	2026-12-03 04:52:32.359126061 +0000
+@@ -25,7 +25,7 @@
+   {id:'quad',        name:'Quad jump',         family:'jump',        difficulty:4, requires:['jump-4'],         needs:[],          status:'unproven',
+    note:'4-block jump under a constrained run-up. The exact definition must be pinned down before content.'},
+   {id:'neo-1',       name:'1-block neo',       family:'neo',         difficulty:2, requires:['diagonal'],       needs:[],          status:'unproven',
+-   note:'Round a wall 1 block long, 1 wide across the line and 2 tall (1b neo), on either the Z or X facing. The reference setup is a 1-wide line; the lab mastery narrows the landing tray to 2 blocks because a same-level 1-wide touchdown has no tested margin in this engine.'},
++   note:'Round a wall 1 block long, 1 wide across the line and 2 tall (1b neo), on either the Z or X facing. The lab uses the real layout: a 1-wide line, a 1-wide landing and a run-up of about 1.5 blocks, which this engine clears from the tutorial offset and angle. Real-game reference (tutorial video): go right up to the corner, face slightly outward, no HH timing needed for the Z single, face back inward after jumping, no A or D while jumping. The lab clears from a short run-in in this engine; a standing start at the wall is not cleared, so it stays unproven.'},
+   {id:'neo-2',       name:'2-block neo',       family:'neo',         difficulty:3, requires:['neo-1'],          needs:[],          status:'unproven',
+    note:'A 2-block-long wall (2b neo). The edge setup is mandatory: a centred jump runs out of airtime before the far corner.'},
+   {id:'neo-3',       name:'3-block neo',       family:'neo',         difficulty:4, requires:['neo-2'],          needs:[],          status:'unproven',
+diff -ruN -x node_modules -x .git parkour-lab.orig/tests/lab-tests.js parkour-lab/tests/lab-tests.js
+--- parkour-lab.orig/tests/lab-tests.js	2026-12-02 05:25:00.033347683 +0000
++++ parkour-lab/tests/lab-tests.js	2026-12-03 04:51:38.293113473 +0000
+@@ -137,6 +137,23 @@
+   }
+ }
+ 
++// Real-game reference (tutorial video): every neo briefing carries it, with the values the footage states.
++for(const l of neoLabs){
++  const ref=l.learn.reference||[],txt=ref.join(' ');
++  ok(`neo briefing has a real-game reference and a caveat: ${l.id}`,ref.length>=2&&!!l.learn.referenceNote);
++  ok(`neo briefing no longer quotes the unsupported 40° angle: ${l.id}`,!/about 40°/.test(JSON.stringify(l.learn)));
++}
++{const get=id=>neoLabs.find(l=>l.id===id).learn.reference.join(' ');
++ ok('Z single: no HH needed, may face back inward, no A/D',/not necessary/.test(get('lab-neo-z1'))&&/back inward/.test(get('lab-neo-z1'))&&/A or D/.test(get('lab-neo-z1')));
++ ok('Z double: HH timing is the difference',/headhitter \(HH\) timing/.test(get('lab-neo-z2')));
++ ok('Z triple: 3x3 start, .863/.137, ±168.5°/±11.5°, HH, third jump, no A/D',
++   /3x3/.test(get('lab-neo-z3'))&&/\.863/.test(get('lab-neo-z3'))&&/\.137/.test(get('lab-neo-z3'))&&/168\.5/.test(get('lab-neo-z3'))&&/11\.5/.test(get('lab-neo-z3'))&&/HH timing/.test(get('lab-neo-z3'))&&/third jump/.test(get('lab-neo-z3'))&&/A or D/.test(get('lab-neo-z3')));
++ ok('X single: move slightly away from the corner',/away from the corner/.test(get('lab-neo-x1')));
++ ok('X double: move away from the corner and use HH timing',/away from the corner/.test(get('lab-neo-x2'))&&/HH timing/.test(get('lab-neo-x2')));
++ ok('X triple: very corner of the 3x3 platform, ±68.5°/±111.5°, HH, third jump',
++   /3x3/.test(get('lab-neo-x3'))&&/68\.5/.test(get('lab-neo-x3'))&&/111\.5/.test(get('lab-neo-x3'))&&/HH timing/.test(get('lab-neo-x3'))&&/third jump/.test(get('lab-neo-x3')));
++ ok('single reference no longer claims the triple\'s numbers',!/\.863|11\.5|68\.5/.test(get('lab-neo-z1')+get('lab-neo-x1')));}
++
+ // Reachability: the reference setup is run diagonally along the line, reach the block edge at
+ // speed, jam just before the wall face, hold the outward line while beside the wall, then steer
+ // back to the tray. This controller is deterministic, so the check is reproducible rather than a
+@@ -184,9 +201,41 @@
+   }
+   return false;
+ }
+-for(const l of neoLabs)for(const course of [l.baseCourse,l.masteryCourse]){
+-  ok(`neo side route lands on the authored tray: ${course.id}`,neoClearsCorner(course,l.neo));
++// Real layout (tutorial / hand-built course): a 1-wide landing and a ~1.5-block run-up. For the single and
++// double neos the engine must clear it from the tutorial's own offset (0.363 from the line centre) and
++// angle (11.5° off the line for Z-facing, 21.5° for X-facing). A small controller sweeps only the timing
++// (when to jump, how long to hold the angle, how far to turn back) around those fixed values.
++function neoVideoClears(course,c){
++  const b=buildCourse(course),zAxis=c.axis==='Z',start=b.start;
++  const land=b.solids.find(p=>p.role==='finish'),wall=b.solids.find(s=>s.kind==='wall');
++  const along=s=>zAxis?start.z-s.z:start.x-s.x;
++  const wallFar=zAxis?start.z-(wall.z-wall.d/2):start.x-(wall.x-wall.w/2);
++  const deg=zAxis?11.5:21.5,D=Math.PI/180,base=zAxis?0:90*D;
++  for(const side of [1,-1])for(const hold of [4,6,8,10,12])for(const back of [-40,-30,-15,0])
++  for(let jumpAt=0;jumpAt<=16;jumpAt++){
++    const off=side*.363,out=zAxis?-side:side;
++    const s=createState(zAxis?off:start.x,start.y+.001,zAxis?start.z:off);s.ground=true;s.on=start;
++    for(let t=0;t<90;t++){
++      const yaw=base+out*(t<hold?deg:back)*D;
++      tick(s,{yaw,f:true,sprintKey:true,jump:t===jumpAt},b.solids);
++      if(s.y<-6)break;
++      if(s.ground&&s.on===land&&along(s)>wallFar-0.01)return true;
++    }
++  }
++  return false;
++}
++for(const l of neoLabs){
++  if(l.neo.videoSetup){
++    ok(`real neo layout (1-wide landing, 1.5-block run): ${l.id}`,l.neo.landWidth===1&&l.neo.masteryLandWidth===1&&l.neo.runDepth===3);
++    for(const course of [l.baseCourse,l.masteryCourse])
++      ok(`engine clears the tutorial offset and angle: ${course.id}`,neoVideoClears(course,l.neo));
++  }else{
++    for(const course of [l.baseCourse,l.masteryCourse])
++      ok(`neo side route lands on the authored tray: ${course.id}`,neoClearsCorner(course,l.neo));
++  }
+ }
++ok('single and double neos use the real layout; triples keep a wider tray',
++  neoLabs.filter(l=>l.neo.videoSetup).map(l=>l.id).sort().join(',')==='lab-neo-x1,lab-neo-x2,lab-neo-z1,lab-neo-z2');
+ 
+ // ── backwards jump: holding Back + Jump from the south edge lands on the target ──
+ {const l=TECHNIQUE_LABS.find(x=>x.id==='lab-back-jump');
+diff -ruN -x node_modules -x .git parkour-lab.orig/tests/practice-hud-tests.js parkour-lab/tests/practice-hud-tests.js
+--- parkour-lab.orig/tests/practice-hud-tests.js	1970-01-01 00:00:00.000000000 +0000
++++ parkour-lab/tests/practice-hud-tests.js	2026-12-03 04:51:45.531370002 +0000
+@@ -0,0 +1,82 @@
++// Practice overlay helpers: yaw convention, grid shift, timing labels.
++import {f3Yaw,facingAxis,gridShift,createTimingTracker,overlayLines,keyRows} from '../src/practice-hud.js';
++import {TECHNIQUE_LABS} from '../src/technique-labs.js';
++let pass=0,fail=0;
++const ok=(n,c,i='')=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+n+(i?'  '+i:''))};
++const near=(a,b,e=1e-6)=>Math.abs(a-b)<e;
++const D=Math.PI/180;
++
++// yaw: engine 0 faces -Z (real F3 180), engine 180 faces +Z (real F3 0), west is 90 in both
++ok('engine yaw 0 reads as F3 ±180',near(Math.abs(f3Yaw(0)),180));
++ok('engine yaw 180° reads as F3 0',near(f3Yaw(Math.PI),0));
++ok('engine yaw 90° (west) reads as F3 90',near(f3Yaw(90*D),90));
++ok('engine yaw -90° (east) reads as F3 -90',near(f3Yaw(-90*D),-90));
++ok('11.5° off -Z maps to the video\'s ±168.5',near(Math.abs(f3Yaw(11.5*D)),168.5)&&near(Math.abs(f3Yaw(-11.5*D)),168.5));
++ok('11.5° off +Z maps to ±11.5',near(Math.abs(f3Yaw((180-11.5)*D)),11.5));
++ok('21.5° off west maps to the video\'s 68.5 / 111.5',near(f3Yaw(111.5*D),68.5)&&near(f3Yaw(68.5*D),111.5));
++ok('facing axis follows the camera',facingAxis(0)==='Z'&&facingAxis(90*D)==='X'&&facingAxis(30*D)==='Z'&&facingAxis(60*D)==='X');
++
++// grid shift: neo lab line centre 0 → x edge at ±.363 reads as .863 / .137
++{const z1=TECHNIQUE_LABS.find(l=>l.id==='lab-neo-z1'),x1=TECHNIQUE_LABS.find(l=>l.id==='lab-neo-x1');
++ const a=gridShift(z1),b=gridShift(x1),c=gridShift(TECHNIQUE_LABS.find(l=>!l.neo));
++ ok('Z neo shifts X, X neo shifts Z, others none',a.x===.5&&a.z===0&&b.x===0&&b.z===.5&&c.x===0&&c.z===0);
++ const l1=overlayLines({x:.363,y:0,z:-4.7,yawRad:11.5*D,shift:a});
++ ok('overlay shows X ending in .863 for a .363 offset',/^X: 0\.86300$/.test(l1[0]),l1[0]);
++ const l2=overlayLines({x:-.363,y:0,z:-4.7,yawRad:11.5*D,shift:a});
++ ok('overlay shows X ending in .137 for a -.363 offset',/^X: 0\.13700$/.test(l2[0]),l2[0]);}
++
++// timing labels
++{const mk=()=>createTimingTracker();
++ let t=mk();t.step({forward:true,jump:true,ground:true});
++ ok('same-tick Forward + Jump is a Jam',t.last==='Jam',t.last);
++ t=mk();t.step({forward:true,ground:true});t.step({forward:true,jump:true,ground:true});
++ ok('Forward one tick before Jump is HH 1 Tick (50ms)',t.last==='HH 1 Tick (50ms)',t.last);
++ t=mk();t.step({forward:true,ground:true});t.step({forward:true,ground:true});t.step({forward:true,jump:true,ground:true});
++ ok('Forward two ticks before Jump is HH 2 Ticks (100ms)',t.last==='HH 2 Ticks (100ms)',t.last);
++ t=mk();for(let i=0;i<12;i++)t.step({forward:true,ground:true});t.step({forward:true,jump:true,ground:true});
++ ok('a long-held Forward is not labelled as HH',/held/.test(t.last),t.last);
++ t=mk();t.step({forward:false,jump:true,ground:true});
++ ok('jump without Forward is labelled',/no forward/.test(t.last),t.last);
++ t=mk();t.step({forward:true,jump:true,ground:false});
++ ok('a jump press in the air does not change the reading',t.last==='-',t.last);
++ t=mk();t.step({forward:true,ground:true});t.step({forward:false,ground:true});t.step({forward:true,jump:true,ground:true});
++ ok('releasing Forward restarts the count',t.last==='Jam',t.last);
++ t=mk();t.step({forward:true,jump:true,ground:true});t.step({forward:true,jump:true,ground:true});
++ ok('holding Jump is not a second press',t.last==='Jam');
++ t.reset();ok('reset clears the reading',t.last==='-');}
++
++
++// Pessi, FMM and BW names (definitions from the fundamentals video captions)
++{const mk=()=>createTimingTracker();
++ let t=mk();t.step({jump:true,ground:true});
++ ok('jump with no movement key waits for the key',t.last==='Jump (no forward)',t.last);
++ t.step({forward:true,ground:false});
++ ok('movement key one tick after Jump is Max Pessi',/^Max Pessi/.test(t.last),t.last);
++ t=mk();t.step({jump:true,ground:true});for(let i=0;i<4;i++)t.step({});t.step({forward:true});
++ ok('movement key five ticks after Jump is Pessi -5 Ticks (250ms)',t.last==='Pessi -5 Ticks (250ms)',t.last);
++ t=mk();t.step({jump:true,ground:true});for(let i=0;i<14;i++)t.step({});t.step({forward:true});
++ ok('a movement key far too late is not a Pessi',t.last==='Jump (no forward)',t.last);
++ t=mk();t.step({forward:true,jump:true,ground:true});t.step({forward:true,sprint:true});
++ ok('sprint one tick after a Jam is Max FMM',/^Max FMM/.test(t.last),t.last);
++ t=mk();t.step({forward:true,jump:true,ground:true});t.step({forward:true});t.step({forward:true});t.step({forward:true,sprint:true});
++ ok('sprint three ticks after a Jam is FMM 3 Ticks (150ms)',t.last==='FMM 3 Ticks (150ms)',t.last);
++ t=mk();t.step({forward:true,sprint:true,jump:true,ground:true});t.step({forward:true,sprint:true});
++ ok('a jump made while sprinting has no FMM',t.last==='Jam',t.last);
++ t=mk();t.step({back:true,jump:true,ground:true});
++ ok('Back + Jump on the same tick is BWJam',t.last==='BWJam',t.last);
++ t=mk();t.step({back:true,ground:true});t.step({back:true,jump:true,ground:true});
++ ok('Back one tick before Jump is BWHH 1 Tick (50ms)',t.last==='BWHH 1 Tick (50ms)',t.last);}
++
++// keystroke display
++{const B={f:'KeyW',b:'KeyS',l:'KeyA',r:'KeyD',jump:'Space',sneak:'ShiftLeft',sprint:'ControlLeft'};
++ const held=new Set(['KeyW','Space','ShiftLeft']);
++ const rows=keyRows(c=>held.has(c),B);
++ const flat=rows.flat();
++ ok('keystroke display has W, A, S, D, Sneak, Sprint and Space',['W','A','S','D','Sneak','Sprint','Space'].every(l=>flat.some(k=>k.label===l))&&flat.length===7);
++ ok('W is on its own row above A S D',rows[0].length===1&&rows[0][0].label==='W'&&rows[1].map(k=>k.label).join('')==='ASD');
++ ok('held keys are lit and others are not',flat.filter(k=>k.on).map(k=>k.label).sort().join(',')==='Sneak,Space,W');
++ const B2={...B,f:'ArrowUp'};
++ ok('follows rebinding',keyRows(c=>c==='ArrowUp',B2)[0][0].on===true&&keyRows(c=>c==='KeyW',B2)[0][0].on===false);}
++
++console.log(`\n${pass} passed, ${fail} failed (practice HUD tests)`);
++process.exit(fail?1:0);
