@@ -1,7 +1,7 @@
 // Practice overlay helpers: F3-style coordinates, F3 yaw and a "Last Timing" readout.
 // Pure functions only (no DOM, no physics changes). The overlay is display-only.
 //
-// Yaw: the engine's yaw 0 faces -Z, real 1.8.9 F3 yaw 0 faces +Z. forward = (-sin, -cos) here and
+// Yaw: the engine's yaw 0 faces -Z, Minecraft F3 yaw 0 faces +Z (unchanged in 1.18.1). forward = (-sin, -cos) here and
 // (-sin, +cos) in the real game, so F3 yaw = 180 - engine yaw (normalised to [-180, 180)).
 // Timing: inputs are sampled once per 50 ms tick, like the real client. Names and definitions follow the
 // captions of the supplied fundamentals video:

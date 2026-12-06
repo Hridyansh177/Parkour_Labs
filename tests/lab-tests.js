@@ -1,6 +1,6 @@
 // Technique-lab tests: structure, per-stage course validity, geometry sanity and honest
 // feasibility where the engine can prove it. These are regression checks for the simulator,
-// not proof of Minecraft parity (see docs/mc-1.8.9-parity.md).
+// not proof of Minecraft parity (see docs/mc-1.18.1-parity.md).
 // Run: npm test   (or: node tests/lab-tests.js)
 import {TECHNIQUE_LABS,LAB_GROUPS,LAB_STAGES,labsInGroup} from '../src/technique-labs.js';
 import {validateCourse,validateCourseSet,buildCourse} from '../src/course-builder.js';
@@ -128,7 +128,8 @@ for(const l of neoLabs){
     const landNear=zAxis?land.z+land.d/2:land.x+land.w/2;
     const lineAcross=zAxis?line.w:line.d;
     const landAcross=zAxis?land.w:land.d;
-    const collinear=near(zAxis?line.x:line.z,0)&&near(zAxis?land.x:land.z,0);
+    const startAcross=zAxis?start.x:start.z;
+    const collinear=near(zAxis?line.x:line.z,startAcross)&&near(zAxis?land.x:land.z,startAcross);
     const tray=course.id.endsWith('-mastery')?(c.masteryLandWidth??c.landWidth):c.landWidth;
     ok(`neo wall/landing are flush and collinear: ${course.id}`,
       near(startFar,wallNear)&&near(wallFar,landNear)&&collinear&&
@@ -167,7 +168,7 @@ function neoClearsCorner(course,c){
   const dNear=(zAxis?start.z:start.x)-(zAxis?wall.z+wall.d/2:wall.x+wall.w/2);
   const dFar=(zAxis?start.z:start.x)-(zAxis?wall.z-wall.d/2:wall.x-wall.w/2);
   const landMid=dFar+(zAxis?landing.d:landing.w)/2;
-  const at=(a,l)=>zAxis?{x:l,z:start.z-a}:{x:start.x-a,z:l};
+  const at=(a,l)=>zAxis?{x:start.x+l,z:start.z-a}:{x:start.x-a,z:start.z+l};
   const along=s=>zAxis?start.z-s.z:start.x-s.x;
   function attempt({startX,side,lead,preLat,outLat,aimAhead,aimLead}){
     const sp=at(0,startX);
@@ -214,7 +215,7 @@ function neoVideoClears(course,c){
   for(const side of [1,-1])for(const hold of [4,6,8,10,12])for(const back of [-40,-30,-15,0])
   for(let jumpAt=0;jumpAt<=16;jumpAt++){
     const off=side*.363,out=zAxis?-side:side;
-    const s=createState(zAxis?off:start.x,start.y+.001,zAxis?start.z:off);s.ground=true;s.on=start;
+    const s=createState(zAxis?start.x+off:start.x,start.y+.001,zAxis?start.z:start.z+off);s.ground=true;s.on=start;
     for(let t=0;t<90;t++){
       const yaw=base+out*(t<hold?deg:back)*D;
       tick(s,{yaw,f:true,sprintKey:true,jump:t===jumpAt},b.solids);

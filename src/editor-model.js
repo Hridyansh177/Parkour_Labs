@@ -5,7 +5,7 @@ import {buildCourse,validateCourse} from './course-builder.js';
 
 export const CATEGORIES=['Natural','Stone & building','Wood','Decorative','Ice & special','Parkour'];
 // surface = the engine surface (stone|ice|slime). Every other block is a full block with normal 0.6 friction (same as
-// vanilla 1.8.9 for these blocks); `color` is visual only. Blocks whose vanilla behaviour the engine lacks are NOT offered.
+// vanilla 1.18.1 for these full blocks); `color` is visual only. Blocks whose vanilla behaviour the engine lacks are NOT offered.
 const B=(name,cat,color,surface='stone',role='normal')=>({name,cat,color,surface,role});
 export const BLOCKS={
   grass:B('Grass','Natural',0x5d9c3c),dirt:B('Dirt','Natural',0x86603f),sand:B('Sand','Natural',0xdbcf9a),gravel:B('Gravel','Natural',0x857f7b),snow:B('Snow block','Natural',0xf4f8fa),

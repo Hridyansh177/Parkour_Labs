@@ -119,7 +119,8 @@ for(const def of LIBRARY_COURSES){
   if(!fx)continue;
   ok(`SIM ${def.id}: search found a start->finish input sequence under the current engine`,fx.finishReached===true&&Array.isArray(fx.witness)&&fx.witness.length>0);
   ok(`SIM ${def.id}: no route bypass (no jump skips a checkpoint, the finish or a technique gate)`,fx.shortcuts.length===0,JSON.stringify(fx.shortcuts));
-  ok(`SIM ${def.id}: every jump is achievable from a standing start on its platform (or from carried speed): none is impossible-from-rest`,fx.impossibleFromRest.length===0,fx.impossibleFromRest.join());
+  const unreachable=fx.unreachable??fx.impossibleFromRest??[];
+  ok(`SIM ${def.id}: every jump is reachable from a standing start or with carried speed (none unreachable)`,unreachable.length===0,unreachable.join());
   const r1=replay(c.solids,R,fx.witness),r2=replay(c.solids,R,fx.witness);
   ok(`SIM ${def.id}: stored input sequence replays through the CURRENT physics to the finish (centre on the finish block)`,r1.ok&&r1.steps===fx.witness.length,r1.ok?'':`step ${r1.failedAt}: ${r1.why}`);
   ok(`SIM ${def.id}: replay is deterministic`,r1.ok&&r2.ok&&r1.final.x===r2.final.x&&r1.final.z===r2.final.z&&r1.final.y===r2.final.y);

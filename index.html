@@ -91,11 +91,12 @@ kbd{background:#232c38;border:1px solid #34414f;border-radius:4px;padding:1px 6p
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="module">
 // Physics and course data live in src/ (single source of truth, covered by tests/physics-tests.js).
-import {PROFILE,createState,tick as phTick,wallJumpAvailable} from './src/physics.js';
+import {PROFILE,createState,tick as phTick} from './src/physics.js';
 import {COURSES as CAMPAIGN,LIBRARY_COURSES,buildCourse} from './src/courses.js';
 import {normalizeCourse} from './src/course-builder.js';
 import {DEV_COURSES} from './src/dev-courses.js';
 import {TRAINING_COURSES,TRAINING_DIFFICULTIES} from './src/training-courses.js';
+import {generateRemix,randomSeed,runRules,remixId,RANKS,MODIFIERS,MODIFIER_IDS} from './src/remix.js';
 import {TECHNIQUE_LABS,LAB_GROUPS,LAB_BY_ID,LAB_STAGES,labsInGroup} from './src/technique-labs.js';
 import {techniqueById} from './src/techniques.js';
 import {createRuntime,ladderPanelBox} from './src/mechanics.js';
@@ -107,29 +108,48 @@ const COURSES=new URLSearchParams(location.search).has('dev')?[...CAMPAIGN,...DE
 const QS=new URLSearchParams(location.search),PLAYTEST=QS.has('playtest');
 const readCustom=k=>{try{return Object.values(JSON.parse(localStorage.getItem(k)||'{}')).flatMap(c=>{try{const n=normalizeCourse(c);buildCourse(n);return[n]}catch(e){return[]}})}catch(e){return[]}};
 const CUSTOM=readCustom(PLAYTEST?'pl_playtest':'pl_published'),LIBRARY=LIBRARY_COURSES;
-const listFor=t=>t==='training'?TRAINING_COURSES:t==='library'?LIBRARY:t==='custom'?CUSTOM:COURSES;
-const tabOf=l=>l===TRAINING_COURSES?'training':l===LIBRARY?'library':l===CUSTOM?'custom':'campaign';
+const REMIX=[]; // the one generated course currently loaded in the Remix tab
+const listFor=t=>t==='training'?TRAINING_COURSES:t==='library'?LIBRARY:t==='custom'?CUSTOM:t==='remix'?REMIX:COURSES;
+const tabOf=l=>l===TRAINING_COURSES?'training':l===LIBRARY?'library':l===CUSTOM?'custom':l===REMIX?'remix':'campaign';
 let ACTIVE=PLAYTEST?CUSTOM:COURSES; // the list the current menu/run is using: campaign or training
 (()=>{
 // ---------- Config ----------
 // Minecraft-style tick physics (20 TPS). Units: blocks, blocks per tick.
 const TICK=.05;
-const MAT={wall:0x4b5560,ice:0xa8e6ff,n:0x7a8794,cp:0x35e0e8,start:0x8be02a,finish:0xffd23f,slime:0x59d86b,wood:0xa9783f,wj:0xb07be8,ladder:0xc89a5c,trapdoor:0x8a5d2e};
+const MAT={wall:0x4b5560,ice:0xa8e6ff,n:0x7a8794,cp:0x35e0e8,start:0x8be02a,finish:0xffd23f,slime:0x59d86b,wood:0xa9783f,ladder:0xc89a5c,trapdoor:0x8a5d2e};
 // ---------- Storage ----------
 const L={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?{...d,...v}:d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let S=L.get('pl_set',{sens:1,fov:75,tp:false,vol:.5,shake:true,xh:true,fovk:true,jbuf:false,slide:false});
+let S=L.get('pl_set',{sens:1,fov:75,tp:false,vol:.5,shake:true,xh:true,fovk:true});delete S.jbuf;delete S.slide;
 const BD={f:'KeyW',b:'KeyS',l:'KeyA',r:'KeyD',jump:'Space',sneak:'ShiftLeft',sprint:'ControlLeft',view:'KeyV',resp:'KeyR',restart:'KeyT',use:'KeyE',dbg:'KeyG',keys:'KeyK'};
 let B={...BD,...L.get('pl_keys',BD)},bindCap=null;
 const kn=c=>String(c).replace(/^(Key|Digit)/,'').replace(/(Left|Right)$/,' $1');
 let PR=L.get('pl_prog',{best:{},done:{},falls:0,attempts:0,labs:{}});PR.labs=PR.labs||{};
+let RX=L.get('pl_remix',{seed:randomSeed(),difficulty:'Intermediate',mods:{},mirror:true,slabs:true,jitter:true});RX.mods=RX.mods||{};
+const saveRX=()=>L.set('pl_remix',RX);
+// 1.18.1 migration (one-time): 1.8.9 times/medals are not comparable to 1.18.1 movement, so progress and
+// custom courses are reset. Key bindings and display settings are kept.
+try{
+  if(localStorage.getItem('pl_migrate')!=='1.18.1'){
+    PR={best:{},done:{},falls:0,attempts:0,labs:{}};
+    L.set('pl_prog',PR);L.set('pl_set',S);
+    localStorage.removeItem('pl_published');localStorage.removeItem('pl_playtest');
+    localStorage.setItem('pl_migrate','1.18.1');
+  }
+}catch(e){}
 const save=()=>{L.set('pl_set',S);L.set('pl_prog',PR)};
-// Technique Lab neo rebuild: retire the old pillar-based neo records; the six line neos start clean.
-for(const k of Object.keys(PR.labs))if(k.startsWith('lab-neo-')&&!LAB_BY_ID[k])delete PR.labs[k];
 // ---------- Three ----------
 const ov=document.getElementById('ov'),hud=document.getElementById('hud');
-let R;try{R=new THREE.WebGLRenderer({antialias:true});}catch(e){R=null}
+const UI={timer:document.getElementById('timer'),info:document.getElementById('info'),right:document.getElementById('right'),
+ prompt:document.getElementById('prompt'),guide:document.getElementById('guide'),dbg:document.getElementById('dbg'),
+ ks:document.getElementById('ks'),xh:document.getElementById('xh')};
+// Fill-rate guard: 2x DPR on a 1000x700 viewport is a 3.2 MP buffer; 1.5x keeps text
+// crisp while cutting fragment work by ~44% on integrated GPUs.
+const PIXEL_RATIO_CAP=1.5;
+const IDLE_FRAME_MS=66;        // paused/menu backdrop at ~15 fps instead of the display refresh
+const SHADOW_INTERVAL=.05;     // shadow map follows the 20 TPS simulation, not every render frame
+let R;try{R=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(e){R=null}
 if(!R){ov.innerHTML='<div class="pn"><h2>WebGL unavailable</h2><p>Parkour Lab needs WebGL. Try Chrome or Edge with hardware acceleration enabled.</p></div>';return}
-R.shadowMap.enabled=true;document.body.prepend(R.domElement);
+R.shadowMap.enabled=true;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;document.body.prepend(R.domElement);
 const scene=new THREE.Scene();{const k=document.createElement('canvas');k.width=2;k.height=256;const x=k.getContext('2d'),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#3f86d6');g.addColorStop(1,'#c4e3f7');x.fillStyle=g;x.fillRect(0,0,2,256);scene.background=new THREE.CanvasTexture(k)}scene.fog=new THREE.Fog(0x7fb8e8,40,160);
 const cam=new THREE.PerspectiveCamera(S.fov,1,.1,300);
 scene.add(new THREE.HemisphereLight(0xdfefff,0x44505c,.9));
@@ -148,9 +168,12 @@ const geo=new THREE.BoxGeometry(1,1,1),edge=new THREE.LineBasicMaterial({color:0
 function boxGeo(w,h,d){const g=new THREE.BoxGeometry(w,h,d),uv=g.attributes.uv,D=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];for(let f=0;f<6;f++)for(let i=0;i<4;i++){const k=f*4+i;uv.setXY(k,uv.getX(k)*D[f][0],uv.getY(k)*D[f][1])}return g}
 const mat=t=>mats[t]||(mats[t]=new THREE.MeshLambertMaterial({color:MAT[t]}));
 const cmat=c=>mats['#'+c]||(mats['#'+c]=new THREE.MeshLambertMaterial({color:c}));
-const wjEdge=new THREE.LineBasicMaterial({color:0xf2e6ff});
 const zoneMat=new THREE.MeshBasicMaterial({color:0xc89a5c,transparent:true,opacity:.1,depthWrite:false});
+const beamMats={};
+const beamMat=t=>beamMats[t]||(beamMats[t]=new THREE.MeshBasicMaterial({color:MAT[t],transparent:true,opacity:.25,side:2}));
 let world=[],plats=[],rt=null;
+// Per-course route cache: progress() and the HUD used to filter plats every frame.
+let routeA=null,routeB=null,routeDx=0,routeDz=0,routeDen=1,cpTotal=0;
 // Guidance markers are display-only. They are never part of `plats` or the physics world.
 const guideGroup=new THREE.Group();guideGroup.visible=false;scene.add(guideGroup);
 function clearGuidance(){
@@ -174,11 +197,21 @@ function setGuidance(show,lab){
  }
  guideGroup.visible=true;
 }
-function load(c){clearGuidance();world.forEach(o=>{scene.remove(o);o.traverse(c=>c.geometry&&c.geometry.dispose())});world=[];const comp=buildCourse(c);plats=comp.solids;rt=createRuntime(comp);
- for(const p of plats){const m=new THREE.Mesh(boxGeo(p.w,p.th||1,p.d),p.wallJump?mat('wj'):p.color!==undefined?cmat(p.color):mat(p.t));m.position.set(p.x,p.y-(p.th||1)/2,p.z);m.receiveShadow=m.castShadow=true;
-  const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),p.wallJump?wjEdge:edge);m.add(e);scene.add(m);world.push(m);
-  if(p.t==='cp'||p.t==='finish'){const b=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,6,12,1,true),new THREE.MeshBasicMaterial({color:MAT[p.t],transparent:true,opacity:.25,side:2}));b.position.set(p.x,p.y+3,p.z);scene.add(b);world.push(b)}}
- addMechanics(comp)}
+function disposeWorld(){
+ for(const o of world){scene.remove(o);o.traverse(c=>{c.geometry&&c.geometry.dispose();
+  const m=c.material;if(m&&m.userData&&m.userData.owned){if(m.map)m.map.dispose();m.dispose()}})}
+ world=[]
+}
+function load(c){clearGuidance();disposeWorld();const comp=buildCourse(c);plats=comp.solids;rt=createRuntime(comp);
+ const route=plats.filter(q=>q.kind==='platform');
+ routeA=route[0]||plats[0]||null;routeB=route[route.length-1]||routeA;
+ const rdx=routeB&&routeA?routeB.x-routeA.x:0,rdz=routeB&&routeA?routeB.z-routeA.z:0;
+ routeDx=rdx;routeDz=rdz;routeDen=Math.max(1,rdx*rdx+rdz*rdz);
+ cpTotal=plats.filter(q=>q.t==='cp').length;
+ for(const p of plats){const m=new THREE.Mesh(boxGeo(p.w,p.th||1,p.d),p.color!==undefined?cmat(p.color):mat(p.t));m.position.set(p.x,p.y-(p.th||1)/2,p.z);m.receiveShadow=m.castShadow=true;
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),edge);m.add(e);scene.add(m);world.push(m);
+  if(p.t==='cp'||p.t==='finish'){const b=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,6,12,1,true),beamMat(p.t));b.position.set(p.x,p.y+3,p.z);scene.add(b);world.push(b)}}
+ addMechanics(comp);R.shadowMap.needsUpdate=true}
 // Ladders (panel on the wall side + faint climb zone) and trapdoors (closed slab / flipped-up open plate; visuals only, collision lives in rt.world)
 function addMechanics(comp){
  const add=(geo,m,x,y,z,edges)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(edges)o.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),edge));scene.add(o);world.push(o);return o};
@@ -198,24 +231,25 @@ function addSign(s,add){
  let fs=Math.min(H*.13,(H-y-H*.08)/s.lines.length*.78);g.font=`600 ${fs}px system-ui,sans-serif`;
  while(fs>10&&Math.max(...s.lines.map(l=>g.measureText(l).width))>W*.9){fs-=2;g.font=`600 ${fs}px system-ui,sans-serif`}
  g.fillStyle='#fff';s.lines.forEach((l,i)=>g.fillText(l,W/2,y+fs*(i+1)*1.18));
- const m=add(new THREE.PlaneGeometry(s.width,s.height),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true}),s.x,s.y,s.z,false);
+ const sm=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true});sm.userData.owned=true;
+ const m=add(new THREE.PlaneGeometry(s.width,s.height),sm,s.x,s.y,s.z,false);
  m.rotation.y={S:0,E:Math.PI/2,N:Math.PI,W:-Math.PI/2}[s.facing]}
 function addArrow(a,add){
- const dx=a.to.x-a.from.x,dy=a.to.y-a.from.y,dz=a.to.z-a.from.z,L=Math.hypot(dx,dy,dz),u=[dx/L,dy/L,dz/L],hl=Math.min(.9,L*.35),m=new THREE.MeshBasicMaterial({color:a.color?parseInt(a.color.slice(1),16):0xffffff});
+ const dx=a.to.x-a.from.x,dy=a.to.y-a.from.y,dz=a.to.z-a.from.z,L=Math.hypot(dx,dy,dz),u=[dx/L,dy/L,dz/L],hl=Math.min(.9,L*.35),m=new THREE.MeshBasicMaterial({color:a.color?parseInt(a.color.slice(1),16):0xffffff});m.userData.owned=true;
  const place=(geo,t)=>{const o=add(geo,m,a.from.x+u[0]*t,a.from.y+u[1]*t,a.from.z+u[2]*t,false);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(u[0],u[1],u[2]))};
  place(new THREE.CylinderGeometry(.09,.09,L-hl,8),(L-hl)/2);place(new THREE.ConeGeometry(.3,hl,12),L-hl/2)}
 // ---------- Game state ----------
 const G={course:null,idx:0,list:null,tab:'campaign',run:false,paused:true,started:false,t:0,falls:0,cp:0,rp:null,coy:0,buf:0,yaw:0,pitch:0,keys:{},splits:[],done:false,camP:new THREE.Vector3(),lab:null,stage:null};
-const PS=createState(); // the single physics state (x,y,z,vx,vy,vz,ground,on,sprint,jcd,jumpBuffer)
+const PS=createState(); // the single physics state (x,y,z,vx,vy,vz,ground,on,sprint,jcd,pose,fallDistance,ladder)
 const keys=G.keys;
 function toast(s){const t=document.getElementById('toast');t.textContent=s;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,1400)}
-function respawn(count){const p=G.rp;Object.assign(PS,{x:p.x,y:p.y+.01,z:p.z,vx:0,vy:0,vz:0,ground:false,jcd:0,jumpBuffer:0,sprint:false,ladder:null,ladderCd:0,wjCd:0,wjLast:null,jumpPrev:false});G.pp={x:PS.x,y:PS.y,z:PS.z};if(count){G.falls++;PR.falls++;save()}}
+function respawn(count){const p=G.rp;Object.assign(PS,{x:p.x,y:p.y+.01,z:p.z,vx:0,vy:0,vz:0,ground:false,jcd:0,sprint:false,pose:'stand',fallDistance:0,ladder:null});G.pp={x:PS.x,y:PS.y,z:PS.z};if(count){G.falls++;PR.falls++;save()}}
 function start(i){beginCourse(ACTIVE[i],{list:ACTIVE,idx:i})}
 // Shared entry point for campaign/training and Technique Lab runs. Lab runs pass their own course
 // (base or mastery), lab metadata and stage; everything below still uses the same controller,
 // collision and course schema as the rest of the game.
 function beginCourse(c,{list=ACTIVE,idx=0,lab=null,stage=null}={}){
- G.idx=idx;G.course=c;G.list=list;G.tab=lab?'labs':tabOf(list);G.lab=lab;G.stage=stage;
+ G.idx=idx;G.course=c;G.list=list;G.tab=lab?'labs':tabOf(list);G.lab=lab;G.stage=stage;G.rules=runRules(c.remix?c.remix.mods:{},c);
  load(c);G.rp=plats[0];G.cp=0;G.t=0;G.falls=0;G.run=false;G.done=false;G.splits=[];
  G.yaw=lab?(Number(lab.guided.yaw)||0)*Math.PI/180:0;G.pitch=0;respawn(false);G.s0={x:PS.x,y:PS.y,z:PS.z};
  PR.attempts++;if(lab&&stage){const r=labRecord(lab.id,stage);r.attempts=(r.attempts||0)+1}save();
@@ -232,22 +266,28 @@ const labPct=r=>r&&r.attempts?Math.round((r.successes||0)/r.attempts*100):0;
 // ---------- Game tick (physics: src/physics.js) ----------
 const TM=createTimingTracker();
 function tick(){G.pp={x:PS.x,y:PS.y,z:PS.z};
- const P=Object.assign({},PROFILE,{jumpBufferTicks:(!G.lab&&S.jbuf)?3:0,sprintCancelAny:G.lab?true:!S.slide});
- TM.step({forward:!!keys[B.f],back:!!keys[B.b],sprint:!!keys[B.sprint],jump:!!keys[B.jump],ground:PS.ground,queued:!!G.jp});
- const ev=phTick(PS,{f:!!keys[B.f],b:!!keys[B.b],l:!!keys[B.l],r:!!keys[B.r],jump:!!keys[B.jump],jumpPressed:!!G.jp,sneak:!!keys[B.sneak],sprintKey:!!keys[B.sprint],yaw:G.yaw},rt.world,P,rt.env);G.jp=false;rt.tick();
+ const RU=G.rules||(G.rules=runRules({})),spK=!!keys[B.sprint]&&RU.sprintAllowed,snK=!!keys[B.sneak]&&RU.sneakAllowed;
+ TM.step({forward:!!keys[B.f],back:!!keys[B.b],sprint:spK,jump:!!keys[B.jump],ground:PS.ground});
+ const ev=phTick(PS,{f:!!keys[B.f],b:!!keys[B.b],l:!!keys[B.l],r:!!keys[B.r],jump:!!keys[B.jump],sneak:snK,sprintKey:spK,yaw:G.yaw},rt.world,PROFILE,rt.env);rt.tick();
  // actual horizontal speed: the engine stores post-drag velocity, so measure the tick's displacement
  G.speed=Math.hypot(PS.x-G.pp.x,PS.z-G.pp.z)*20;
  if(ev.jumped)sfx('jump');if(ev.landed){sfx('land');burst(PS.x,PS.y,PS.z)}
  // timer starts on real displacement (leaving the spawn point), not on a key press
  if(!G.run&&!G.done&&(Math.hypot(PS.x-G.s0.x,PS.z-G.s0.z)>.02||PS.y>G.s0.y+.01))G.run=true;
  if(PS.ground&&PS.on){const i=plats.indexOf(PS.on);
-  if(PS.on.t==='cp'&&G.cp<i){G.cp=i;G.rp=PS.on;G.splits.push(G.t);toast('Checkpoint');sfx('cp');burst(PS.x,PS.y,PS.z)}
+  if(PS.on.t==='cp'&&G.cp<i&&G.rules.checkpointsActive){G.cp=i;G.rp=PS.on;G.splits.push(G.t);toast('Checkpoint');sfx('cp');burst(PS.x,PS.y,PS.z)}
   if(PS.on.t==='finish'&&!G.done)finish()}
  const bd=G.course.boundary,out=bd&&(PS.x<bd.min[0]||PS.x>bd.max[0]||PS.y<bd.min[1]||PS.y>bd.max[1]||PS.z<bd.min[2]||PS.z>bd.max[2]);
- if((ev.fell||out)&&!G.done){respawn(true);toast('Fell!');sfx('fall')}
- if(G.run&&!G.done)G.t+=TICK}
+ if((ev.fell||out)&&!G.done){respawn(true);toast('Fell!');sfx('fall');if(G.falls>=G.rules.lives)return failRun('Out of lives')}
+ if(G.run&&!G.done){G.t+=TICK;if(G.t>G.rules.timeLimit)return failRun("Time's up")}}
 
-function progress(p){const route=plats.filter(q=>q.kind==='platform'),a=route[0],b=route[route.length-1],dx=b.x-a.x,dz=b.z-a.z;return Math.max(0,Math.min(100,Math.round(((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz)*100)))}
+function progress(p){if(!routeA)return 0;return Math.max(0,Math.min(100,Math.round(((p.x-routeA.x)*routeDx+(p.z-routeA.z)*routeDz)/routeDen*100)))}
+// A modifier ended the run (out of lives / time attack). Remix only: offers the same seed again, a new seed, or the menu.
+function failRun(msg){G.done=true;G.run=false;sfx('fall');if(document.pointerLockElement)document.exitPointerLock();G.paused=true;
+ ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>${msg}</h2><div class="sub">${G.course.name}</div>
+ <p>Time: ${G.t.toFixed(2)}s · Falls: ${G.falls}</p>
+ <button class="pri" id="f1">Retry same seed</button><button id="f2">New seed</button><button id="f3">Course select</button></div>`;
+ f1.onclick=()=>start(G.idx);f2.onclick=()=>remixPlay(true);f3.onclick=()=>menu('remix')}
 function finish(){if(G.lab)return labFinish();
  sfx('win');G.done=true;G.run=false;const c=G.course,t=G.t,b=PR.best[c.id];const pb=b===undefined||t<b;if(pb)PR.best[c.id]=t;PR.done[c.id]=true;save();
  const medal=t<=c.medals[2]?'Gold':t<=c.medals[1]?'Silver':t<=c.medals[0]?'Bronze':'None';
@@ -256,8 +296,8 @@ function finish(){if(G.lab)return labFinish();
  ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>Course Complete</h2><div class="sub">${c.name}</div>
  <p style="font-size:32px;margin:0;color:var(--ac)">${t.toFixed(2)}s ${pb?'<small style="color:var(--cy)">NEW PERSONAL BEST</small>':''}</p>
  <p>Falls: ${G.falls} · Checkpoints: ${G.cp?G.splits.length:0} · Medal: ${medal}</p>
- <button class="pri" id="b1">Retry</button>${nxt?'<button id="b2">Next course</button>':''}<button id="b3">Course select</button></div>`;
- b1.onclick=()=>start(G.idx);if(nxt)b2.onclick=()=>start(G.idx+1);b3.onclick=()=>menu(G.tab||'campaign')}
+ <button class="pri" id="b1">Retry</button>${nxt?'<button id="b2">Next course</button>':G.tab==='remix'?'<button id="b2">New seed</button>':''}<button id="b3">Course select</button></div>`;
+ b1.onclick=()=>start(G.idx);if(nxt)b2.onclick=()=>start(G.idx+1);else if(G.tab==='remix')b2.onclick=()=>remixPlay(true);b3.onclick=()=>menu(G.tab||'campaign')}
 // Technique-lab clear screen: records only the run being played, shows per-stage statistics, and
 // offers an instant retry without leaving the environment.
 function labFinish(){
@@ -269,7 +309,7 @@ function labFinish(){
  ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>Lab Cleared</h2><div class="sub">${lab.name} · ${stageName(stage)}</div>
  <p style="font-size:32px;margin:0;color:var(--ac)">${t.toFixed(2)}s ${pb?'<small style="color:var(--cy)">NEW BEST</small>':''}</p>
  <p>Attempts: ${r.attempts} · Clears: ${r.successes} · Success: ${labPct(r)}% · Best: ${fmt(r.best)}</p>
- <p class="mastery-note">Lab runs use vanilla input: no jump buffer and sprint cancels on any wall contact.</p>
+ <p class="mastery-note">Lab runs use vanilla input: no jump buffer, and a hard wall hit cancels sprint (glancing hits under 8° keep it).</p>
  <div class="stagegrid">${LAB_STAGES.map(s=>{const x=labGet(lab.id,s)||{attempts:0,successes:0};return `<div class="stagecard ${s===stage?'active':''}"><span class="sn">${s===stage?'This run':'Stage'}</span><b>${stageName(s)}</b><p>${STAGE_DESC[s]}</p><div class="stat">Attempts ${x.attempts||0} · ${labPct(x)}% · Best ${fmt(x.best)}</div><button data-st="${s}">Play</button></div>`}).join('')}</div>
  <button class="pri" id="b1">Retry</button>${nxt?`<button id="b2">Next: ${stageName(nxt)}</button>`:''}<button id="b3">Back to lab</button><button id="b4">Technique Lab</button></div>`;
  ov.querySelectorAll('[data-st]').forEach(e=>e.onclick=()=>startLab(lab,e.dataset.st));
@@ -284,17 +324,46 @@ const stageName=s=>STAGE_LABEL[s]||s;
 const fmt=t=>t===undefined?'—':t.toFixed(2)+'s';
 const medalOf=(c,t)=>t===undefined?'':t<=c.medals[2]?'🥇 Gold':t<=c.medals[1]?'🥈 Silver':t<=c.medals[0]?'🥉 Bronze':'Finished';
 let MENU_TAB='campaign',TFILTER={diff:'All',tech:'All'};
-const TABS=[['campaign','Campaign'],['training','Training'],['library','Library'],['labs','Technique Lab'],['custom','My courses']];
+const TABS=[['campaign','Campaign'],['training','Training'],['library','Library'],['remix','Remix'],['labs','Technique Lab'],['custom','My courses']];
 const tabBar=()=>`<div class="tabs">${TABS.map(([k,n])=>`<button class="${MENU_TAB===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}<a href="editor.html" style="margin-left:auto;align-self:center;color:var(--ac);font-weight:700">🛠 Course Builder</a></div>`;
-const TAB_SUB={campaign:'Block-based parkour training · local personal bests',library:'15 block-grid courses · Beginner, Intermediate, Advanced · unlock in order',custom:'Courses you built and published in the Course Builder'};
+const TAB_SUB={campaign:'Block-based parkour training · local personal bests',remix:'Endless seeded courses remixed from the hand-made ones · same seed, same course · optional rule modifiers',library:'15 block-grid courses · Beginner, Intermediate, Advanced · unlock in order',custom:'Courses you built and published in the Course Builder'};
 function menu(tab=MENU_TAB){if(typeof tab!=='string')tab=MENU_TAB;MENU_TAB=tab;ACTIVE=listFor(tab);G.paused=true;hud.style.display='none';if(document.pointerLockElement)document.exitPointerLock();ov.style.display='flex';
  if(tab==='labs')return labHub();
  if(tab==='training')return trainingMenu();
+ if(tab==='remix')return remixMenu();
  ov.innerHTML=`<div class="pn wide"><h1>PARKOUR LAB</h1><div class="sub">${TAB_SUB[tab]||''}</div>${tabBar()}<div class="cards">`+
  (ACTIVE.length?'':'<div class="sub">No courses yet. Open the Course Builder, build one, and press Publish.</div>')+ACTIVE.map((c,i)=>{const lk=!c.requires.every(r=>PR.done[r])&&!PR.done[c.id];return `<div class="card ${lk?'lock':''}" data-i="${i}"><b>${c.name}</b><small>${c.diff} · ~${c.est}</small><small>Best: ${fmt(PR.best[c.id])} ${medalOf(c,PR.best[c.id])}</small><small>${lk?'🔒 Finish previous course':PR.done[c.id]?'✔ Completed':'Unlocked'}</small></div>`}).join('')+
  `</div><button id="st">Statistics</button><button id="se">Settings</button><button id="co">Controls</button></div>`;
  ov.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>menu(e.dataset.tab));
  ov.querySelectorAll('.card:not(.lock)').forEach(e=>e.onclick=()=>start(+e.dataset.i));st.onclick=stats;se.onclick=()=>settings(menu);co.onclick=()=>controlsPanel(menu)}
+// ---------- Remix tab ----------
+// Generating validates the whole course against the physics engine (about a fifth of a second), so it runs on demand.
+function remixPlay(fresh){
+ if(fresh){RX.seed=randomSeed();saveRX()}
+ let r;try{r=generateRemix({seed:RX.seed,difficulty:RX.difficulty,mods:RX.mods,mirror:RX.mirror,slabs:RX.slabs,jitter:RX.jitter})}
+ catch(e){toast(e.message);return remixMenu()}
+ r.course.remix={seed:RX.seed,difficulty:RX.difficulty,mods:{...RX.mods}};
+ REMIX.length=0;REMIX.push(r.course);ACTIVE=REMIX;MENU_TAB='remix';start(0)}
+function remixMenu(){
+ ACTIVE=REMIX;MENU_TAB='remix';
+ const id=remixId(RX.seed||'0',RX.difficulty,RX.mods,{mirror:RX.mirror,slabs:RX.slabs,jitter:RX.jitter}),pb=PR.best[id];
+ const chk=(k,label,desc,on)=>`<label title="${desc}" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" data-k="${k}" ${on?'checked':''} style="margin-top:3px"><span><b>${label}</b><br><small style="color:#8b98a8">${desc}</small></span></label>`;
+ ov.innerHTML=`<div class="pn wide"><h1>PARKOUR LAB</h1><div class="sub">${TAB_SUB.remix}</div>${tabBar()}
+ <div class="filters"><label>Difficulty <select id="rxd">${RANKS.map(d=>`<option ${RX.difficulty===d?'selected':''}>${d}</option>`).join('')}</select></label>
+ <label>Seed <input id="rxs" value="${String(RX.seed).replace(/"/g,'')}" maxlength="24" style="width:120px;background:#232c38;color:var(--tx);border:1px solid #34414f;border-radius:6px;padding:6px 8px"></label>
+ <button id="rxn" style="margin:0">🎲 New seed</button></div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 24px;margin-bottom:10px">
+ <div><b>Rule modifiers</b>${MODIFIER_IDS.map(k=>chk('m:'+k,MODIFIERS[k].label,MODIFIERS[k].desc,RX.mods[k])).join('')}</div>
+ <div><b>Generation</b>${chk('o:mirror','Mirror segments','Randomly flips pieces left/right.',RX.mirror)}${chk('o:slabs','Slabs','Adds half-block slab platforms and slab segments.',RX.slabs)}${chk('o:jitter','Nudge pieces','Small seeded changes to gaps, widths and offsets (always re-checked against the physics).',RX.jitter)}</div></div>
+ <div class="sub" style="margin:0 0 10px">Course id <code>${id}</code> · Best: ${fmt(pb)}${pb!==undefined?'':' (not played)'} · same seed + settings = same course</div>
+ <button class="pri" id="rxp">Generate &amp; play</button><button id="se">Settings</button><button id="co">Controls</button></div>`;
+ ov.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>menu(e.dataset.tab));
+ const sync=()=>{RX.difficulty=rxd.value;RX.seed=(rxs.value.trim()||randomSeed());saveRX()};
+ rxd.onchange=()=>{sync();remixMenu()};rxs.onchange=()=>{sync();remixMenu()};
+ rxn.onclick=()=>{RX.seed=randomSeed();saveRX();remixMenu()};
+ ov.querySelectorAll('input[data-k]').forEach(e=>e.onchange=()=>{const [t,k]=e.dataset.k.split(':');if(t==='m'){if(e.checked)RX.mods[k]=true;else delete RX.mods[k]}else RX[k]=e.checked;sync();remixMenu()});
+ rxp.onclick=()=>{sync();rxp.textContent='Generating…';setTimeout(()=>remixPlay(false),30)};
+ se.onclick=()=>settings(menu);co.onclick=()=>controlsPanel(menu)}
 function trainingMenu(){
  const techs=[...new Set(TRAINING_COURSES.flatMap(c=>c.techniques))].sort((a,b)=>techniqueById(a).name.localeCompare(techniqueById(b).name));
  const list=TRAINING_COURSES.map((c,i)=>({c,i})).filter(({c})=>(TFILTER.diff==='All'||c.difficulty===TFILTER.diff)&&(TFILTER.tech==='All'||c.techniques.includes(TFILTER.tech)));
@@ -324,7 +393,7 @@ function labHub(groupId=null){
  MENU_TAB='labs';const {a,c}=labTotals();
  labShell(`<div class="pn wide"><h1>PARKOUR LAB</h1><div class="sub">Technique Lab · ${TECHNIQUE_LABS.length} drills in four families · ${labOpened()}/${TECHNIQUE_LABS.length} opened · ${c} clear${c===1?'':'s'} / ${a} attempts</div>${tabBar()}
   <div class="labgroups">${LAB_GROUPS.map(g=>{const ls=labsInGroup(g.id),n=ls.map(labClears).reduce((x,y)=>x+y,0);return `<div class="labgroup" data-g="${g.id}"><div class="num">${String(ls.length).padStart(2,'0')} drills</div><b>${g.name}</b><span class="tagline">${g.tagline}</span><div class="blurb">${g.blurb}</div><div class="count">${n} clear${n===1?'':'s'} · ${ls.filter(l=>labAttempts(l)>0).length}/${ls.length} practised</div></div>`}).join('')}</div>
-  <div class="mastery-note">Every stage starts in one click and retries instantly. Guided markers are visual only; lab runs always use vanilla 1.8.9 input with the jump-buffer and sprint-slide assists disabled.</div>
+  <div class="mastery-note">Every stage starts in one click and retries instantly. Guided markers are visual only; lab runs always use vanilla 1.18.1 input; there are no assists.</div>
   <div style="margin-top:12px"><button id="st">Statistics</button><button id="se">Settings</button><button id="co">Controls</button></div></div>`);
  ov.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>menu(e.dataset.tab));
  ov.querySelectorAll('.labgroup').forEach(e=>e.onclick=()=>labList(e.dataset.g));
@@ -346,7 +415,7 @@ function labDetail(lab){
   <button class="backlink" id="bk">← ${lab.groupName}</button>
   <div class="learnbox"><h3>1 · Learn</h3><p><b>Goal.</b> ${lab.learn.goal}</p><p class="why">${lab.learn.why}</p>
    <div class="kv">${lab.learn.setup.map(x=>`<span>Setup</span><span>${x}</span>`).join('')}</div>
-   ${lab.learn.reference?`<p><b>Real 1.8.9 reference</b></p><ul>${lab.learn.reference.map(x=>`<li>${x}</li>`).join('')}</ul><p class="mastery-note">${lab.learn.referenceNote||''}</p>`:''}
+   ${lab.learn.reference?`<p><b>Real 1.18.1 reference</b></p><ul>${lab.learn.reference.map(x=>`<li>${x}</li>`).join('')}</ul><p class="mastery-note">${lab.learn.referenceNote||''}</p>`:''}
    <p><b>Input sequence</b></p><ul>${lab.learn.inputs.map(x=>`<li>${x}</li>`).join('')}</ul>
    <p><b>Execution notes</b></p><ul>${lab.learn.tips.map(x=>`<li>${x}</li>`).join('')}</ul>
    <p class="mastery-note">Variations: ${lab.learn.variations.join(' ')}</p></div>
@@ -363,11 +432,11 @@ function stats(){const c=COURSES.filter(x=>PR.done[x.id]).length,t=TRAINING_COUR
 const BL=[['f','Forward'],['b','Back'],['l','Left'],['r','Right'],['jump','Jump'],['sneak','Sneak'],['sprint','Sprint'],['view','Camera view'],['resp','Respawn at checkpoint'],['restart','Restart course'],['use','Interact (trapdoors)'],['dbg','Practice overlay (labs)'],['keys','Keystroke display']];
 let ctrlBack=menu;
 function controlsPanel(b){if(b)ctrlBack=b;ov.style.display='flex';
- ov.innerHTML=`<div class="pn"><h2>Controls</h2><div class="sub">Click an action, then press its new key (Esc cancels). Ladders: face the wall and hold Forward to climb, release to slide down, Sneak to hold, Jump to leap off. Wall jumps: in mid-air next to a purple wall-jump surface, tap Jump. Trapdoors: press Interact near one to open or close it. Sneak slows you and stops you falling off edges. Sprint with the Sprint key or double-tap Forward; it stops when you let go of Forward, sneak, or hit a wall. Respawn returns to the last checkpoint; Restart resets the whole course. Ctrl+W closes the browser tab, so double-tap W is safer.</div>`+BL.map(([k,n])=>`<label style="display:flex;justify-content:space-between;align-items:center">${n}<button data-k="${k}" style="min-width:140px">${bindCap===k?'Press a key\u2026':kn(B[k])}</button></label>`).join('')+`<button class="pri" id="bk">Back</button><button id="rs">Reset defaults</button></div>`;
+ ov.innerHTML=`<div class="pn"><h2>Controls</h2><div class="sub">Click an action, then press its new key (Esc cancels). Ladders: face the wall and hold Forward or Jump to climb, release to slide down, Sneak to hold position. There is no ladder jump-off in 1.18.1. Trapdoors: press Interact near one to open or close it. Sneak slows you and stops you falling off edges; a 1.5-high crouch also fits under low ceilings. Sprint with the Sprint key or double-tap Forward; it stops when you let go of Forward or hit a wall head-on (glancing hits under 8 degrees keep it). Respawn returns to the last checkpoint; Restart resets the whole course. Ctrl+W closes the browser tab, so double-tap W is safer.</div>`+BL.map(([k,n])=>`<label style="display:flex;justify-content:space-between;align-items:center">${n}<button data-k="${k}" style="min-width:140px">${bindCap===k?'Press a key\u2026':kn(B[k])}</button></label>`).join('')+`<button class="pri" id="bk">Back</button><button id="rs">Reset defaults</button></div>`;
  ov.querySelectorAll('[data-k]').forEach(e=>e.onclick=()=>{bindCap=e.dataset.k;controlsPanel()});bk.onclick=()=>{bindCap=null;ctrlBack()};rs.onclick=()=>{B={...BD};L.set('pl_keys',B);controlsPanel()}}
 function settings(back){const row=(k,l,mn,mx,st)=>`<label>${l}: <b id="v_${k}">${S[k]}</b><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${S[k]}"></label>`;
- ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>Settings</h2>${row('sens','Mouse sensitivity',.2,3,.1)}${row('fov','Field of view',60,110,1)}${row('vol','Sound volume',0,1,.1)}<label><input type="checkbox" id="jb" ${S.jbuf?'checked':''}> Jump buffer assist (not vanilla)</label><label><input type="checkbox" id="sl" ${S.slide?'checked':''}> Keep sprint when scraping walls (not vanilla)</label><label><input type="checkbox" id="tp" ${S.tp?'checked':''}> Default to third-person camera</label><label><input type="checkbox" id="xh2" ${S.xh?'checked':''}> Show crosshair</label><label><input type="checkbox" id="fk" ${S.fovk?'checked':''}> Sprint FOV effect</label><button id="kb">Key bindings</button><button class="pri" id="bk">Back</button></div>`;
- ov.querySelectorAll('input[type=range]').forEach(e=>e.oninput=()=>{S[e.dataset.k]=+e.value;document.getElementById('v_'+e.dataset.k).textContent=e.value;save()});jb.onchange=()=>{S.jbuf=jb.checked;save()};sl.onchange=()=>{S.slide=sl.checked;save()};kb.onclick=()=>controlsPanel(()=>settings(back));tp.onchange=()=>{S.tp=tp.checked;save()};xh2.onchange=()=>{S.xh=xh2.checked;save()};fk.onchange=()=>{S.fovk=fk.checked;save()};bk.onclick=back}
+ ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>Settings</h2>${row('sens','Mouse sensitivity',.2,3,.1)}${row('fov','Field of view',60,110,1)}${row('vol','Sound volume',0,1,.1)}<label><input type="checkbox" id="tp" ${S.tp?'checked':''}> Default to third-person camera</label><label><input type="checkbox" id="xh2" ${S.xh?'checked':''}> Show crosshair</label><label><input type="checkbox" id="fk" ${S.fovk?'checked':''}> Sprint FOV effect</label><button id="kb">Key bindings</button><button class="pri" id="bk">Back</button></div>`;
+ ov.querySelectorAll('input[type=range]').forEach(e=>e.oninput=()=>{S[e.dataset.k]=+e.value;document.getElementById('v_'+e.dataset.k).textContent=e.value;save()});kb.onclick=()=>controlsPanel(()=>settings(back));tp.onchange=()=>{S.tp=tp.checked;save()};xh2.onchange=()=>{S.xh=xh2.checked;save()};fk.onchange=()=>{S.fovk=fk.checked;save()};bk.onclick=back}
 function pause(){if(!G.started||G.done)return;G.paused=true;ov.style.display='flex';
  const lab=G.lab;
  ov.innerHTML=`<div class="pn"><h2>Paused</h2>${lab?`<div class="sub">${lab.name} · ${stageName(G.stage)}</div>`:''}<button class="pri" id="a">Resume</button><button id="b">Return to checkpoint</button><button id="c">${lab?'Restart lab':'Restart course'}</button><button id="d">Settings</button><button id="e">${lab?'Back to lab':PLAYTEST?'Back to editor':'Exit to menu'}</button></div>`;
@@ -377,7 +446,7 @@ function resume(){ov.style.display='none';G.paused=false;R.domElement.requestPoi
 // ---------- Input ----------
 let tpv=S.tp;
 addEventListener('keydown',e=>{if(bindCap){e.preventDefault();if(e.code!=='Escape'){B[bindCap]=e.code;L.set('pl_keys',B)}bindCap=null;controlsPanel();return}keys[e.code]=true;if(e.code==='Escape'&&G.started&&!G.paused&&!G.done){pause();return}if(e.code===B.f&&!e.repeat){const n=performance.now();if(n-(G.tap||0)<300&&!keys[B.sneak])PS.sprint=true;G.tap=n}if(G.paused)return;
- if(e.code===B.jump){G.jp=true;e.preventDefault()}
+ if(e.code===B.jump)e.preventDefault()
  if(e.code===B.view)tpv=!tpv;if(e.code===B.resp){respawn(false);toast('Respawn')}
  if(e.code===B.restart&&!e.repeat){if(G.lab)startLab(G.lab,G.stage);else start(G.idx);return}
  if(e.code===B.use&&!e.repeat&&rt){const r=rt.interact(PS,G.yaw,G.pitch);if(r.ok)toast(r.open?'Trapdoor opened':'Trapdoor closed');else if(r.reason==='blocked')toast("You're in the way");else if(r.reason==='locked')toast('Locked')}});
@@ -386,50 +455,65 @@ addEventListener('keydown',e=>{if(e.repeat||e.defaultPrevented)return;if(e.code=
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 addEventListener('mousemove',e=>{if(document.pointerLockElement!==R.domElement||G.paused)return;const k=.0022*S.sens;G.yaw-=e.movementX*k;G.pitch=Math.max(-1.5,Math.min(1.5,G.pitch-e.movementY*k))});
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&!G.paused&&G.started&&!G.done)pause()});
-function resize(){R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,2));cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+function resize(){R.setPixelRatio(Math.min(devicePixelRatio||1,PIXEL_RATIO_CAP));R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.shadowMap.needsUpdate=true}
 addEventListener('resize',resize);resize();
 // ---------- Loop ----------
-let last=performance.now(),acc=0,bobT=0;
-function frame(now){requestAnimationFrame(frame);let d=Math.min((now-last)/1000,.5);last=now;
- if(!G.paused&&G.course){acc+=d;let n=0;while(acc>=TICK&&n++<10){tick();acc-=TICK}if(acc>=TICK)acc=0}
- const al=!G.paused&&G.course?acc/TICK:1,q=G.pp||PS,p={x:q.x+(PS.x-q.x)*al,y:q.y+(PS.y-q.y)*al,z:q.z+(PS.z-q.z)*al};player.position.set(p.x,p.y+.9,p.z);player.rotation.y=G.yaw;player.visible=tpv;
- const tf=S.fov+(S.fovk&&!G.paused&&PS.sprint?6:0);if(Math.abs(cam.fov-tf)>.01){cam.fov+=(tf-cam.fov)*Math.min(1,d*8);cam.updateProjectionMatrix()}
- document.getElementById('xh').style.display=(G.course&&!G.paused&&S.xh)?'block':'none';
- G.eye=G.eye||1.62;G.eye+=((keys[B.sneak]&&!G.paused?1.27:1.62)-G.eye)*Math.min(1,d*14);
- const dir=new THREE.Vector3(-Math.sin(G.yaw)*Math.cos(G.pitch),Math.sin(G.pitch),-Math.cos(G.yaw)*Math.cos(G.pitch));
- if(tpv){const tg=new THREE.Vector3(p.x,p.y+G.eye,p.z).addScaledVector(dir,-5);G.camP.lerp(tg,Math.min(1,d*14));cam.position.copy(G.camP);cam.lookAt(p.x,p.y+1.4,p.z)}
- else{G.camP.set(p.x,p.y+G.eye,p.z);cam.position.copy(G.camP);cam.lookAt(G.camP.clone().add(dir))}
- {const hs=PS.ground?(G.speed||0):0,k=Math.min(hs/5,1),spr=!!PS.sprint,air=!PS.ground;bobT+=d*hs*1.6;
-  arms.forEach((a,i)=>{const ph=i*Math.PI;a.visible=!tpv&&!G.paused&&!!G.course;a.position.y=-.38+Math.sin(bobT*2+ph)*.025*k+(air?.04:0);a.position.z=-.55+Math.cos(bobT+ph)*.03*k-(spr?.05:0);a.rotation.x=.15+(spr?.35:0)-(air?.25:0)+Math.sin(bobT+ph)*.12*k})}
+let last=performance.now(),acc=0,bobT=0,lastPaint=0,shadowClock=0,hudAt=0,timerAt=0,keysAt=0;
+const _dir=new THREE.Vector3(),_camA=new THREE.Vector3(),_camB=new THREE.Vector3();
+function show(el,on){if(el._on!==on){el._on=on;el.style.display=on?'block':'none'}}
+function frame(now){requestAnimationFrame(frame);const d=Math.min((now-last)/1000,.5);last=now;
+ if(document.hidden)return;
+ const active=!G.paused&&!!G.course;
+ // The menu/pause backdrop is static; render it at ~15 fps while the simulation is paused.
+ if(!active&&now-lastPaint<IDLE_FRAME_MS)return;
+ lastPaint=now;
+ if(active){acc+=d;let n=0;while(acc>=TICK&&n++<10){tick();acc-=TICK}if(acc>=TICK)acc=0;
+  shadowClock+=d;if(shadowClock>=SHADOW_INTERVAL){shadowClock=0;R.shadowMap.needsUpdate=true}}
+ else{acc=0;R.shadowMap.needsUpdate=true;
+  if(UI.prompt._op!==0){UI.prompt._op=0;UI.prompt.style.opacity=0}
+  if(UI.guide._on!==false){UI.guide._on=false;UI.guide.style.opacity=0;UI.guide.style.display='none'}
+  show(UI.dbg,false);show(UI.ks,false);show(UI.xh,false)}
+ const al=active?acc/TICK:1,q=G.pp||PS,p={x:q.x+(PS.x-q.x)*al,y:q.y+(PS.y-q.y)*al,z:q.z+(PS.z-q.z)*al};player.position.set(p.x,p.y+.9,p.z);player.rotation.y=G.yaw;player.visible=tpv;
+ const tf=S.fov+(S.fovk&&active&&PS.sprint?6:0);if(Math.abs(cam.fov-tf)>.01){cam.fov+=(tf-cam.fov)*Math.min(1,d*8);cam.updateProjectionMatrix()}
+ const xhOn=active&&!!S.xh;if(UI.xh._on!==xhOn){UI.xh._on=xhOn;UI.xh.style.display=xhOn?'block':'none'}
+ const eyeT=PS.pose==='swim'?.4:PS.pose==='crouch'?1.27:1.62;G.eye=G.eye||1.62;G.eye+=((active?eyeT:1.62)-G.eye)*Math.min(1,d*14);
+ _dir.set(-Math.sin(G.yaw)*Math.cos(G.pitch),Math.sin(G.pitch),-Math.cos(G.yaw)*Math.cos(G.pitch));
+ if(tpv){_camA.set(p.x,p.y+G.eye,p.z).addScaledVector(_dir,-5);G.camP.lerp(_camA,Math.min(1,d*14));cam.position.copy(G.camP);cam.lookAt(p.x,p.y+1.4,p.z)}
+ else{G.camP.set(p.x,p.y+G.eye,p.z);cam.position.copy(G.camP);_camB.copy(G.camP).add(_dir);cam.lookAt(_camB)}
+ {const hs=PS.ground?(G.speed||0):0,k=Math.min(hs/5,1),spr=!!PS.sprint,air=!PS.ground;if(active)bobT+=d*hs*1.6;
+  arms.forEach((a,i)=>{const ph=i*Math.PI;a.visible=!tpv&&active;a.position.y=-.38+Math.sin(bobT*2+ph)*.025*k+(air?.04:0);a.position.z=-.55+Math.cos(bobT+ph)*.03*k-(spr?.05:0);a.rotation.x=.15+(spr?.35:0)-(air?.25:0)+Math.sin(bobT+ph)*.12*k})}
  sun.position.set(p.x+20,p.y+40,p.z+10);sun.target.position.set(p.x,p.y,p.z);
- if(G.course){document.getElementById('timer').textContent=G.t.toFixed(2);const c=G.course,b=PR.best[c.id];
-  document.getElementById('info').innerHTML=`${c.name}<br>${G.lab?`<span style="color:var(--cy);font-size:12px">${stageName(G.stage)}</span><br>`:''}Falls: ${G.falls}${c.drill?`<br><span style="color:#8b98a8;font-size:12px">${c.drill.objective}</span>`:''}`;
-  document.getElementById('right').innerHTML=`Checkpoint: ${G.splits.length}/${plats.filter(q=>q.t==='cp').length}<br>PB: ${fmt(b)}<br>Speed: ${(G.speed||0).toFixed(1)} b/s${PS.sprint?' (sprinting)':keys[B.sneak]?' (sneaking)':''}<br>Progress: ${progress(p)}%${G.lab?`<br>Lab success: ${labPct(labGet(G.lab.id,G.stage))}%`:''}`;
-  {const pr=rt&&rt.prompt(PS,G.yaw,G.pitch),el=document.getElementById('prompt');let msg='';
-   if(PS.ladder)msg=`LADDER · ${kn(B.f)} climb · release to slide · ${kn(B.sneak)} hold · ${kn(B.jump)} jump off`;
-   else if(!PS.ground&&wallJumpAvailable(PS,rt.world,PROFILE))msg=`[${kn(B.jump)}] WALL JUMP`;
+ if(active){
+  // Timer and HUD are display-only; 20 Hz / 10 Hz is far cheaper than rewriting
+  // innerHTML at render rate and is indistinguishable during play.
+  if(now-timerAt>=50){timerAt=now;UI.timer.textContent=G.t.toFixed(2)}
+  if(now-hudAt>=100){hudAt=now;const c=G.course,b=PR.best[c.id];
+   const infoHtml=`${c.name}<br>${G.lab?`<span style="color:var(--cy);font-size:12px">${stageName(G.stage)}</span><br>`:''}Falls: ${G.falls}${G.rules.lives<Infinity?` / ${G.rules.lives}`:''}${G.rules.timeLimit<Infinity?`<br>Time left: ${Math.max(0,G.rules.timeLimit-G.t).toFixed(1)}s`:''}${c.drill?`<br><span style="color:#8b98a8;font-size:12px">${c.drill.objective}</span>`:''}`;
+   if(UI.info._html!==infoHtml){UI.info._html=infoHtml;UI.info.innerHTML=infoHtml}
+   const rightHtml=`Checkpoint: ${G.rules.checkpointsActive?`${G.splits.length}/${cpTotal}`:'off'}<br>PB: ${fmt(b)}<br>Speed: ${(G.speed||0).toFixed(1)} b/s${PS.sprint?' (sprinting)':keys[B.sneak]?' (sneaking)':''}<br>Progress: ${progress(p)}%${G.lab?`<br>Lab success: ${labPct(labGet(G.lab.id,G.stage))}%`:''}`;
+   if(UI.right._html!==rightHtml){UI.right._html=rightHtml;UI.right.innerHTML=rightHtml}
+   const pr=rt&&rt.prompt(PS,G.yaw,G.pitch);let msg='';
+   if(PS.ladder)msg=`LADDER · ${kn(B.f)} or ${kn(B.jump)} climb · release to slide · ${kn(B.sneak)} hold`;
    else if(pr)msg=pr.blocked?'Something is in the way':`[${kn(B.use)}] ${pr.action==='open'?'Open':'Close'} trapdoor`;
-   el.textContent=msg;el.style.opacity=msg&&!G.paused?1:0}}
- // Guided markers are informational only; this line compares your camera with the authored hint.
- {const ge=document.getElementById('guide');let show=false;
-  if(G.lab&&G.stage==='guided'&&!G.paused&&G.course){show=true;
-   if(G.lab.guided.freeYaw){ge.textContent=`GUIDED · either side works · ${G.lab.guided.note}`;ge.classList.remove('warn')}
-   else{const rec=Number(G.lab.guided.yaw)||0,norm=d=>((d%360)+540)%360-180;
-    const y=norm(G.yaw*180/Math.PI),diff=Math.abs(norm(y-rec));
-    ge.textContent=`GUIDED · recommended yaw ${rec}° · you ${y.toFixed(0)}° · ${G.lab.guided.note}`;
-    ge.classList.toggle('warn',diff>5)}}
-  ge.style.opacity=show?1:0;ge.style.display=show?'block':'none'}
- // Practice overlay (labs only, display-only): F3-style coordinates and yaw, last jump timing, held keys.
- {const el=document.getElementById('dbg'),on=!!(G.lab&&G.course&&!G.paused&&S.dbg!==false);
-  if(on){const rows=overlayLines({x:PS.x,y:PS.y,z:PS.z,yawRad:G.yaw,timing:TM.last,shift:gridShift(G.lab)});
-   el.innerHTML=rows.join('<br>')}
-  el.style.display=on?'block':'none'}
- // Keystroke display: every mode (campaign, training, library, labs, custom courses), only while playing.
- {const ks=document.getElementById('ks'),onK=!!(G.course&&!G.paused&&S.keys!==false);
-  if(onK){const rs=keyRows(c=>keys[c],B),sig=rs.map(r=>r.map(x=>x.on?1:0).join('')).join('|')+B.f+B.l+B.b+B.r+B.sneak+B.sprint+B.jump;
-   if(ks._sig!==sig){ks._sig=sig;ks.innerHTML=rs.map(r=>'<div class="kr">'+r.map(x=>`<span class="kk${x.wide?' wide':''}${x.on?' on':''}">${x.label}</span>`).join('')+'</div>').join('')}}
-  ks.style.display=onK?'block':'none'}
- PT.forEach(m=>{if(m.life>0){m.life-=d;m.vel.y-=9*d;m.position.addScaledVector(m.vel,d);m.scale.setScalar(Math.max(m.life*2,.01));if(m.life<=0)m.visible=false}});R.render(scene,cam)}
+   if(UI.prompt._msg!==msg){UI.prompt._msg=msg;UI.prompt.textContent=msg}
+   const op=msg?1:0;if(UI.prompt._op!==op){UI.prompt._op=op;UI.prompt.style.opacity=op}
+   let showG=false;
+   if(G.lab&&G.stage==='guided'){showG=true;
+    if(G.lab.guided.freeYaw){const gt=`GUIDED · either side works · ${G.lab.guided.note}`;if(UI.guide._txt!==gt){UI.guide._txt=gt;UI.guide.textContent=gt}UI.guide.classList.remove('warn')}
+    else{const rec=Number(G.lab.guided.yaw)||0,norm=d=>((d%360)+540)%360-180;
+     const y=norm(G.yaw*180/Math.PI),diff=Math.abs(norm(y-rec)),gt=`GUIDED · recommended yaw ${rec}° · you ${y.toFixed(0)}° · ${G.lab.guided.note}`;
+     if(UI.guide._txt!==gt){UI.guide._txt=gt;UI.guide.textContent=gt}UI.guide.classList.toggle('warn',diff>5)}}
+   if(UI.guide._on!==showG){UI.guide._on=showG;UI.guide.style.opacity=showG?1:0;UI.guide.style.display=showG?'block':'none'}
+   const dbgOn=!!(G.lab&&S.dbg!==false);show(UI.dbg,dbgOn);
+   if(dbgOn){const rows=overlayLines({x:PS.x,y:PS.y,z:PS.z,yawRad:G.yaw,timing:TM.last,shift:gridShift(G.lab)}),dh=rows.join('<br>');
+    if(UI.dbg._html!==dh){UI.dbg._html=dh;UI.dbg.innerHTML=dh}}}
+  if(now-keysAt>=50){keysAt=now;const onK=!!(S.keys!==false);show(UI.ks,onK);
+   if(onK){const rs=keyRows(c=>keys[c],B),sig=rs.map(r=>r.map(x=>x.on?1:0).join('')).join('|')+B.f+B.l+B.b+B.r+B.sneak+B.sprint+B.jump;
+    if(UI.ks._sig!==sig){UI.ks._sig=sig;UI.ks.innerHTML=rs.map(r=>'<div class="kr">'+r.map(x=>`<span class="kk${x.wide?' wide':''}${x.on?' on':''}">${x.label}</span>`).join('')+'</div>').join('')}}}
+ }
+ if(active)PT.forEach(m=>{if(m.life>0){m.life-=d;m.vel.y-=9*d;m.position.addScaledVector(m.vel,d);m.scale.setScalar(Math.max(m.life*2,.01));if(m.life<=0)m.visible=false}});
+ R.render(scene,cam)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){acc=0}else{last=performance.now();lastPaint=0;acc=0;R.shadowMap.needsUpdate=true}});
 if(PLAYTEST){load(CUSTOM[0]);G.camP.set(0,3,6);start(0);pause()}else{load(COURSES[0]);G.camP.set(0,3,6);menu()}requestAnimationFrame(frame);
 })();
 </script></body></html>

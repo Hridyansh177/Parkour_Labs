@@ -27,14 +27,21 @@ ok('course set validates (unique ids, requires, one finish, medals)',validateCou
 ok('requires chain reproduces the old sequential unlock',COURSES.every((c,i)=>JSON.stringify(c.requires)===JSON.stringify(i?[COURSES[i-1].id]:[])));
 ok('every course has a category and a requirement list',COURSES.every(c=>c.category==='course'&&Array.isArray(c.requires)));
 
-// ── geometry regression: identical to the frozen Stage-1 output ──
-for(const c of COURSES)ok(`geometry identical to Stage 1: ${c.id}`,geomEqual(build(c),GOLDEN[c.id]),`${GOLDEN[c.id].length} solids`);
+// ── migrated campaign geometry: whole-block authored units ──
+const whole=v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v-Math.round(v))<1e-9;
+const geometryNums=step=>['gap','width','rise','shift','length'].map(k=>step[k]).filter(v=>v!==undefined)
+  .concat((step.obstacles||[]).flatMap(o=>['lateral','along','length','width','height','topAbove','clearance'].map(k=>o[k]).filter(v=>v!==undefined)));
+for(const c of COURSES){
+  const steps=c.sections.flatMap(s=>s.steps||[]);
+  const bad=steps.flatMap(s=>geometryNums(s).filter(v=>!whole(v)).map(v=>`${s.id??'step'}:${v}`));
+  ok(`migrated geometry uses whole-block units: ${c.id}`,bad.length===0,bad.slice(0,4).join(', '));
+}
 
-// ── legacy tuple adapter ──
+// ── legacy tuple adapter: the frozen 1.8.9 data still loads unchanged ──
 ok('isLegacyCourse detects tuple courses only',LEGACY_COURSES.every(isLegacyCourse)&&!COURSES.some(isLegacyCourse));
-ok('all 13 legacy tuple courses still build identical geometry (auto-adapted by build())',LEGACY_COURSES.every(c=>geomEqual(build(c),GOLDEN[c.id])));
+ok('all 13 legacy tuple courses still build identical Stage-1 geometry',LEGACY_COURSES.every(c=>geomEqual(build(c),GOLDEN[c.id])));
 ok('fromLegacy output is a valid playable course for all 13',LEGACY_COURSES.every(c=>validateCourse(fromLegacy(c),{playable:true}).length===0));
-ok('adapter and hand-written definitions compile to the same solids',LEGACY_COURSES.every((c,i)=>JSON.stringify(buildCourse(fromLegacy(c)).solids)===JSON.stringify(buildCourse(COURSES[i]).solids)));
+ok('migrated campaign definitions are independent of the legacy tuples (the old data is not edited)',LEGACY_COURSES.every((c,i)=>!geomEqual(build(c),build(COURSES[i]))));
 ok('minimal metadata-less legacy course builds (as the physics tests use it)',build({steps:[[3,-1,0,2,'slime'],[2,0,0,3,'n']]}).length===3);
 ok('unknown legacy step type is rejected',(()=>{try{fromLegacy({id:'x',steps:[[2,0,0,2,'lava']]});return false}catch(e){return /unknown type/.test(e.message)}})());
 
@@ -91,6 +98,29 @@ function runBot(c,maxTicks=3000){const R=route(c),W=c.solids,d0=Math.hypot(R[1].
  ok('bot climbs a zigzag staircase of alternating turns (rise 1 per step) to the finish',r.ok,JSON.stringify(r))}
 {const r=runBot(buildCourse(mk([{gap:1.5,width:3},{repeat:5,gap:2,rise:1,width:3},{gap:2,rise:-1,width:3,length:3},{gap:2.5,width:6,role:'finish'}])));
  ok('bot climbs a straight staircase and drops down to the finish',r.ok,JSON.stringify(r))}
+// Every consecutive platform pair in the migrated campaign must have at least one reachable
+// sprint-jump line. This searches take-off/landing points and the jump tick; it is not a human
+// playthrough, but it catches a rounding pass that accidentally made a course impossible.
+function gapGrid(p,inset,n){const out=[];for(let i=0;i<n;i++)for(let j=0;j<n;j++)out.push({
+  x:p.x-p.w/2+inset+(p.w-2*inset)*(i/(n-1)),z:p.z-p.d/2+inset+(p.d-2*inset)*(j/(n-1))});return out}
+function pairReachable(A,B,world){
+  for(const st of gapGrid(A,.4,4))for(const tg of gapGrid(B,.4,4)){
+    const dx=tg.x-st.x,dz=tg.z-st.z,D=Math.hypot(dx,dz);if(D<.2)continue;
+    for(let jumpAt=0;jumpAt<=30;jumpAt++){
+      const s=createState(st.x,A.y+.001,st.z);s.ground=true;s.on=A;s.sprint=true;
+      s.vx=dx/D*.28;s.vz=dz/D*.28;
+      for(let t=0;t<90;t++){
+        const yaw=Math.atan2(-(tg.x-s.x),-(tg.z-s.z));
+        tick(s,{yaw,f:true,sprintKey:true,jump:t===jumpAt},world);
+        if(s.ground&&s.on===B)return true;
+        if(s.y<-10)break;
+      }
+    }
+  }
+  return false}
+for(const c of COURSES){const b=buildCourse(c),R=route(b),bad=[];
+  for(let i=0;i<R.length-1;i++){const A=R[i],B=R[i+1];if(B.y-A.y>1.25||A.y-B.y>4)continue;if(!pairReachable(A,B,b.solids))bad.push(`${A.id}->${B.id}`)}
+  ok(`every campaign jump gap is reachable: ${c.id}`,bad.length===0,bad.join(', '));}
 
 // ── ceilings, walls, other static geometry ──
 {const c=buildCourse(mk([{gap:2,width:4,length:5,obstacles:[{kind:'ceiling',anchor:'platform'}]}])),[,P]=route(c),ce=c.solids.find(p=>p.kind==='ceiling');
@@ -130,7 +160,7 @@ function runBot(c,maxTicks=3000){const R=route(c),W=c.solids,d0=Math.hypot(R[1].
    interactives:[{kind:'trapdoor',id:'td1',x:0,y:0,z:-12,width:1,depth:1,height:.2,state:'closed',hinge:'N'},{kind:'mover',id:'m1',x:3,y:1,z:-12,width:2,depth:2,path:[[3,1,-12],[3,1,-16]],speed:1}]}]});
  ok('ladder volumes and trapdoors/movers compile to their own lists with resolved boxes',c.volumes.length===1&&c.interactives.length===2&&c.volumes[0].params.facing==='S'&&c.interactives[0].params.state==='closed'&&c.interactives[1].params.path.length===2&&c.volumes[0].th===6);
  ok('inert objects are never solid: neither solids nor build() contain them',c.solids.length===3&&!c.solids.some(p=>['ladder','trapdoor','mover'].includes(p.kind))&&build({...base,sections:[{id:'a',steps:[{gap:2,width:6,role:'finish'}],volumes:[{kind:'ladder',x:0,y:0,z:0,width:1,depth:1,height:2,facing:'S'}]}]}).length===2);
- ok('mechanic status: ladder, trapdoor and wall-jump implemented (Stage 3); movers still declared-only',MECHANIC_STATUS.ladder==='implemented'&&MECHANIC_STATUS.trapdoor==='implemented'&&MECHANIC_STATUS['wall-jump']==='implemented'&&MECHANIC_STATUS.mover==='declared-only');}
+ ok('mechanic status: ladder and trapdoor implemented; wall-jump removed in 1.18.1; movers declared-only',MECHANIC_STATUS.ladder==='implemented'&&MECHANIC_STATUS.trapdoor==='implemented'&&MECHANIC_STATUS['wall-jump']==='removed'&&MECHANIC_STATUS.mover==='declared-only');}
 
 // ── validation ──
 {const bad=(label,def,re,playable=true)=>ok(`validation rejects: ${label}`,validateCourse(def,{playable}).some(m=>re.test(m)),validateCourse(def,{playable}).join(' | ').slice(0,90));

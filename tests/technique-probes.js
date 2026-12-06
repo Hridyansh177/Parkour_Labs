@@ -1,5 +1,5 @@
 // Technique feasibility probes. This is a REPORT, not a test suite: it always exits 0 and makes no
-// pass/fail claims. It measures what the current 1.8.9 engine can actually do, so technique content
+// pass/fail claims. It measures what the current 1.18.1 engine can actually do, so technique content
 // is only authored where the engine has evidence.
 //
 // Run: npm run probes   (or node tests/technique-probes.js)
@@ -47,7 +47,7 @@ const jump=jumpProfile();
 // ─────────────────────────── gaps ───────────────────────────
 // A spans z 0..12 (leading edge z=0); B's near edge is at z=-gap. Takeoff when z<=th.
 // The takeoff phase depends on the run-up, so a gap counts as clearable if ANY sampled run-up
-// length and takeoff tick clears it. That is the real 1.8.9 property: the late-jump tick is
+// length and takeoff tick clears it. That is the real 1.18.1 property: the late-jump tick is
 // phase-dependent, and players tune the run-up to hit it.
 function jumpLane(gap,{sprint:sp=true,rise=0,startZ=11,th=0}={}){
   const A=box(0,0,6,6,12);
@@ -153,7 +153,7 @@ const chainFlat=chain('n'),chainIce=chain('ice');
 row('basic jump','supported',`apex ${f3(jump.apex)} blocks, airtime ${jump.air} ticks`);
 row('walk speed','supported',`${f3(walk)} b/s`);
 row('sprint speed','supported',`${f3(sprint)} b/s`);
-row('diagonal speed','supported',`${f3(diag)} b/s (2% faster than straight, real 1.8.9 quirk)`);
+row('diagonal speed','supported',`${f3(diag)} b/s (engine-measured; 2% faster than straight)`);
 row('walk jump','supported',`max gap ${maxGap({sprint:false})} (clears 2, fails 3)`);
 row('sprint jump','supported',`max gap ${maxGap({sprint:true})}`);
 row('sprint jump +1','supported',`max gap ${maxGap({sprint:true,rise:1})} at rise 1`);
@@ -165,15 +165,15 @@ row('airborne corner','mechanism present',
   `diagonal into a wall: tangential ${f3(tang.wall)} vs free ${f3(tang.free)} blocks over 40 ticks`);
 row('ladder climb','supported',`${f3(lad.climb)} b/t (${f3(lad.climb*TPS)} b/s)`);
 row('ladder slide','supported',`${f3(lad.slide)} b/t steady state after release`);
-row('ladder jump-off','ASSIST',`rise ${f3(lad.jumpRise)}, out ${f3(lad.jumpOut)} blocks; vanilla has no sideways push`);
+row('ladder jump-off','none (vanilla)',`rise ${f3(lad.jumpRise)}, out ${f3(lad.jumpOut)} blocks; there is no jump-off impulse`);
 row('momentum chain (stone)','supported',`${f3(chainFlat.avg)} b/s average over 3 sprint jumps`);
 row('momentum chain (ice)','supported',`${f3(chainIce.avg)} b/s average over 3 sprint jumps`);
 
 const pad=Math.max(...rows.map(r=>r.technique.length))+2;
-console.log('\nTechnique feasibility — engine: Minecraft 1.8.9 port (SOURCE-verified, not GAME-verified)\n');
+console.log('\nTechnique feasibility — engine: Minecraft 1.18.1 port (SOURCE-verified, not GAME-verified)\n');
 for(const r of rows)console.log('  '+r.technique.padEnd(pad)+r.verdict.padEnd(20)+r.detail);
 console.log('\nBlockers for content:');
-console.log('  - ladder jump-off is an assist (0.25 sideways push); vanilla model not implemented');
-console.log('  - neo/corner jumps: only the collision mechanism is proven; no course fixture or GAME evidence');
+console.log('  - ladder jump-off was a 1.8.9 assist (0.25 sideways push); it is removed and vanilla has none');
+console.log('  - neo/corner jumps: library courses and stored witnesses exist; no GAME (real-client) evidence yet');
 console.log('  - 4-block clearance is run-up-phase dependent; needs GAME confirmation of the window');
 console.log('  - all rows are SOURCE/measured, none are GAME-verified\n');

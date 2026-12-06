@@ -18,27 +18,28 @@ const MECHANICS_LAB={
       // stones across the hole; under the roof you cannot climb onto them, so the trapdoors really have to be closed to cross.
       statics:[{kind:'ceiling', id:'lab-trapdoor-roof', x:0, y:3, z:-19.5, width:3, depth:5, height:1}],
       interactives:[0,1,2,3,4].map(i=>({kind:'trapdoor', id:`lab-trapdoor-${i+1}`, x:0, y:0, z:-17.5-i, hinge:'N', state:'open'}))},
-    // 3) LADDER: climb the 8-high wall (face the wall, hold forward; Space jumps off), step onto the top. The top is a checkpoint.
+    // 3) LADDER: climb the 8-high wall (face the wall, hold Forward or Jump), step onto the top. The top is a checkpoint.
+    //    There is no ladder jump-off in 1.18.1; releasing the keys slides down and Sneak holds position.
     {id:'ladder', order:3,
       platforms:[
-        {id:'ladder-base', x:0, y:0, z:-27, width:5, depth:4},
-        {id:'ladder-top', x:0, y:8, z:-33, width:5, depth:4, role:'checkpoint'}],
-      statics:[{kind:'block', id:'ladder-wall', x:0, y:8, z:-30, width:5, depth:2, height:8}],
+        {id:'ladder-base', x:0, y:0, z:-27, width:6, depth:4},
+        {id:'ladder-top', x:0, y:8, z:-33, width:6, depth:4, role:'checkpoint'}],
+      statics:[{kind:'block', id:'ladder-wall', x:0, y:8, z:-30, width:6, depth:2, height:8}],
       volumes:[{kind:'ladder', id:'lab-ladder', x:0, y:8, z:-28.5, width:1, depth:1, height:8, facing:'S'}]},
-    // 4) WALL JUMP. The 10x10 runway is too far from the raised landing platform (+1.5 high, so no normal jump can reach it).
-    //    Sprint at the purple wall, jump into it, and while airborne press Space again: you are thrown up and away from the wall
-    //    (keeping your forward speed) onto the landing platform. Signs and arrows on the station say the same.
+    // 4) SPRINT + WALL CONTACT. 1.18.1 has no wall jump. This station keeps the old wall as a plain solid:
+    //    sprint the 10x10 runway and jump the 3-block gap onto the +1 landing. Scraping the wall at a glancing
+    //    angle keeps sprint; hitting it head-on cancels sprint. The sign and arrow explain the change.
     {id:'walljump', order:4,
       platforms:[
         {id:'wj-runway', x:0, y:8, z:-43, width:10, depth:10},
-        {id:'wj-landing', x:-2, y:9.5, z:-53.5, width:8, depth:6, role:'finish'}],
-      statics:[{kind:'wall', id:'wj-wall', x:-6.7, y:13, z:-54, width:1, depth:12, height:5, surface:'wall-jump'}],
+        {id:'wj-landing', x:-2, y:9, z:-54, width:8, depth:6, role:'finish'}],
+      statics:[{kind:'wall', id:'wj-wall', x:-6.5, y:13, z:-54, width:1, depth:12, height:5, surface:'wall-jump'}],
       decor:[
-        {kind:'sign', id:'wj-sign-how', x:2, y:11.4, z:-45, width:6.4, height:3.4, facing:'S', title:'WALL JUMP',
-          lines:['Jump towards the purple wall.','While airborne, press SPACE again.','Use the launch to reach the next platform.']},
-        {kind:'sign', id:'wj-sign-wall', x:-6.1, y:10.6, z:-50.5, width:3.4, height:1.3, facing:'E', lines:['PURPLE = WALL-JUMP SURFACE','Press SPACE again while touching it']},
-        {kind:'arrow', id:'wj-arrow-approach', from:{x:-1.5, y:9.4, z:-44.2}, to:{x:-4.6, y:9.4, z:-47.6}, color:'#ffffff'},
-        {kind:'arrow', id:'wj-arrow-launch', from:{x:-5.6, y:10.3, z:-49.6}, to:{x:-2.4, y:11.6, z:-52.8}, color:'#ffd23f'}]}
+        {kind:'sign', id:'wj-sign-how', x:2, y:11.4, z:-45, width:6.4, height:3.4, facing:'S', title:'SPRINT + WALL',
+          lines:['Vanilla 1.18.1 has no wall jump.','Sprint and jump the 3-block gap to the ledge.','A head-on wall hit cancels sprint; a glancing scrape keeps it.']},
+        {kind:'sign', id:'wj-sign-wall', x:-6.1, y:10.6, z:-50.5, width:3.4, height:1.3, facing:'E', lines:['PLAIN SOLID WALL','No wall-jump mechanic in 1.18.1']},
+        {kind:'arrow', id:'wj-arrow-approach', from:{x:-1.5, y:9.4, z:-44.2}, to:{x:-2.2, y:9.4, z:-49.4}, color:'#ffffff'},
+        {kind:'arrow', id:'wj-arrow-launch', from:{x:-2.2, y:9.7, z:-49.6}, to:{x:-2.2, y:10.2, z:-52.8}, color:'#ffd23f'}]}
   ]
 };
 

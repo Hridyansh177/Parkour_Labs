@@ -41,6 +41,15 @@ for(const c of TRAINING_COURSES){const b=buildCourse(c);
   const bad=[];for(let i=0;i<b.solids.length;i++)for(let j=i+1;j<b.solids.length;j++)if(overlap(b.solids[i],b.solids[j]))bad.push(`${b.solids[i].id}/${b.solids[j].id}`);
   ok(`no overlapping solids: ${c.id}`,bad.length===0,bad.slice(0,3).join(', '));
 }
+const whole=v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v-Math.round(v))<1e-9;
+{
+  const bad=[];
+  for(const c of TRAINING_COURSES)for(const s of c.sections.flatMap(sec=>sec.steps||[])){
+    for(const k of ['gap','width','rise','shift','length'])if(s[k]!==undefined&&!whole(s[k]))bad.push(`${c.id}:${s.id??'step'}:${k}=${s[k]}`);
+    for(const o of s.obstacles||[])for(const k of ['lateral','along','length','width','height','topAbove','clearance'])if(o[k]!==undefined&&!whole(o[k]))bad.push(`${c.id}:${s.id??'step'}:obstacle.${k}=${o[k]}`);
+  }
+  ok('training geometry uses whole-block units',bad.length===0,bad.slice(0,4).join(', '));
+}
 ok('every non-4-block step is within the measured sprint-jump margin',
   TRAINING_COURSES.every(c=>c.sections.flatMap(s=>s.steps||[]).every(s=>s.gap<=3.5||s.gap===4)));
 ok('4-block gaps appear only in the two jump-4 courses',

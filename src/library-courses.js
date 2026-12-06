@@ -8,7 +8,7 @@
 //   "N-block gap"  = N empty blocks between the two platform edges, measured along the jump.
 //   "Neo"          = community name for a jump AROUND a wall: a solid wall stands dead ahead of a 1-wide take-off block, so the
 //                    straight line is blocked and the landing block lies beside the wall's far end. "1-block"/"2-block" =
-//                    wall width. This is a naming convention, not something the 1.8.9 source defines: the geometry is real
+//                    wall width. This is a naming convention, not something the 1.18.1 source defines: the geometry is real
 //                    block collision, the LABEL is community usage. See README.
 //   "head-hitter"  = jump under a solid ceiling low enough that the player's head hits it before the jump apex.
 import {libraryCourse} from './block-grid.js';

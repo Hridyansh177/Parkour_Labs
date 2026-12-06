@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "parkour-trace-recorder",
+  "version": "${version}",
+  "name": "Parkour Trace Recorder",
+  "description": "Client-only JSONL player trace recorder for the parkour-lab 1.18.1 validation protocol. It does not change movement.",
+  "authors": ["parkour-lab"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["lab.parkour.trace.ParkourTraceRecorder"]
+  },
+  "depends": {
+    "fabricloader": ">=0.12.0",
+    "minecraft": "=1.18.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}

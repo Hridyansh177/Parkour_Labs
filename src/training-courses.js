@@ -4,15 +4,15 @@
 // drill metadata (objective / attempts / success / fail) for the training menu. Courses are ordered
 // Beginner -> Intermediate -> Advanced. They use only mechanics the engine already supports:
 //   - basic / sprint / diagonal jumps, 3-block jumps
-//   - 4-block jumps from fixed run-ups (the late-jump tick; see docs/mc-1.8.9-parity.md)
+//   - 4-block jumps from fixed run-ups (the late-jump tick; see docs/mc-1.18.1-parity.md)
 //   - head-hitters (2-high ceilings)
 //   - momentum chains on stone / ice
 //   - mid-gap pillars for neo / corner routing
-//   - ladder ascent (climb only; the non-vanilla jump-off assist is deliberately not required)
+//   - ladder ascent (climb only; 1.18.1 has no ladder jump-off)
 //
 // The `quad` tag on "Quad Run" is a training label for four consecutive 4-block gaps. The technique
 // registry still marks `quad` unproven as a separate technique; this course only claims the verified
-// 4-block jump. `ladder` is not tagged because the current jump-off model is an assist.
+// 4-block jump. `ladder` is not tagged because the drill only requires climbing; jump-off is absent.
 import {normalizeCourse} from './course-builder.js';
 
 // Mid-gap pillar, same shape as the campaign helper: a 6-high wall whose top is 2 above the
@@ -27,15 +27,15 @@ const DEFINITIONS=[
    drill:{objective:'Land every 2-block gap without stopping.', attempts:10, resetTo:'start',
      success:'Reach the checkpoint with no falls.', fail:['fell','stopped before the gap']},
    sections:[{id:'main', steps:[
-     {gap:1.5, width:3},
+     {gap:1, width:3},
      {gap:2, width:3},
      {gap:2, shift:1, width:3},
      {gap:2, shift:-1, width:3},
      {gap:2, width:5, role:'checkpoint'},
-     {gap:2.5, width:2},
-     {gap:2.5, shift:1.5, width:2},
+     {gap:2, width:2},
+     {gap:2, shift:2, width:2},
      {gap:2, rise:1, width:2},
-     {gap:2.5, width:2},
+     {gap:2, width:2},
      {gap:2, width:6, role:'finish'}
    ]}]},
 
@@ -45,12 +45,12 @@ const DEFINITIONS=[
      success:'Clear the checkpoint without losing sprint.', fail:['fell','jumped from a standstill']},
    sections:[{id:'main', steps:[
      {gap:2, width:3, length:4},
-     {gap:2.5, width:3},
+     {gap:2, width:3},
      {gap:3, width:2},
      {gap:3, width:3, role:'checkpoint'},
      {gap:3, shift:1, width:2},
      {gap:3, shift:-1, width:2},
-     {gap:2.5, width:2},
+     {gap:2, width:2},
      {gap:2, rise:1, width:2},
      {gap:2, width:6, role:'finish'}
    ]}]},
@@ -60,13 +60,13 @@ const DEFINITIONS=[
    drill:{objective:'Use diagonal input to land the offset platforms.', attempts:10, resetTo:'start',
      success:'Reach the finish with every landing on the platform.', fail:['fell','landed on the side']},
    sections:[{id:'main', steps:[
-     {gap:2, shift:1.5, width:2},
-     {gap:2, shift:1.5, width:2},
-     {gap:2, shift:-1.5, width:2},
-     {gap:2, shift:-1.5, width:2},
+     {gap:2, shift:2, width:2},
+     {gap:2, shift:2, width:2},
+     {gap:2, shift:-2, width:2},
+     {gap:2, shift:-2, width:2},
      {gap:2, width:4, role:'checkpoint'},
-     {gap:2.5, shift:1.5, width:2},
-     {gap:2.5, shift:-1.5, width:2},
+     {gap:2, shift:2, width:2},
+     {gap:2, shift:-2, width:2},
      {gap:2, rise:1, shift:1, width:2},
      {gap:2, width:6, role:'finish'}
    ]}]},
@@ -82,7 +82,7 @@ const DEFINITIONS=[
      {gap:2, width:3, length:3},
      {turn:'left', gap:2, rise:1, width:4, role:'checkpoint'},
      {gap:2, rise:1, width:3},
-     {gap:2.5, rise:-1, width:2},
+     {gap:2, rise:-1, width:2},
      {gap:2, rise:-1, width:2},
      {gap:2, width:6, role:'finish'}
    ]}]},
@@ -98,9 +98,9 @@ const DEFINITIONS=[
       volumes:[{kind:'ladder', id:'ladder-zone', x:0, y:6, z:-11.5, width:1, depth:1, height:6, facing:'S'}]},
      {id:'top-route', origin:{x:0, y:6, z:-18, heading:'N'}, steps:[
        {gap:2, width:3, length:3},
-       {gap:2.5, width:2},
+       {gap:2, width:2},
        {gap:2, rise:1, width:2},
-       {gap:2.5, width:2},
+       {gap:2, width:2},
        {gap:2, width:6, role:'finish'}
      ]}
    ]},
@@ -118,7 +118,7 @@ const DEFINITIONS=[
      {gap:3, shift:1, width:2},
      {gap:3, shift:-1, width:2},
      {gap:2, rise:1, width:2},
-     {gap:3, width:1.5},
+     {gap:3, width:2},
      {gap:2, width:6, role:'finish'}
    ]}]},
 
@@ -128,12 +128,12 @@ const DEFINITIONS=[
      success:'Pass the checkpoint and finish the line.', fail:['fell','hit the pillar']},
    sections:[{id:'main', steps:[
      {gap:2, width:3},
-     {gap:2, shift:1, width:3, obstacles:[pillar(.8,1)]},
-     {gap:2, shift:-1, width:3, obstacles:[pillar(-.8,1)]},
-     {gap:2, shift:1, width:3, obstacles:[pillar(.8,1)]},
+     {gap:2, shift:1, width:3, obstacles:[pillar(1,1)]},
+     {gap:2, shift:-1, width:3, obstacles:[pillar(-1,1)]},
+     {gap:2, shift:1, width:3, obstacles:[pillar(1,1)]},
      {gap:2, width:4, role:'checkpoint'},
-     {gap:2.5, shift:1.5, width:3, obstacles:[pillar(1,1.2)]},
-     {gap:2.5, shift:-1.5, width:3, obstacles:[pillar(-1,1.2)]},
+     {gap:2, shift:2, width:3, obstacles:[pillar(1,1)]},
+     {gap:2, shift:-2, width:3, obstacles:[pillar(-1,1)]},
      {gap:2, rise:1, width:3},
      {gap:2, width:6, role:'finish'}
    ]}]},
@@ -149,7 +149,7 @@ const DEFINITIONS=[
      {gap:2, shift:1, width:3, obstacles:[pillar(1,1)]},
      {turn:'left', gap:2, width:3, length:3},
      {gap:2, width:4, role:'checkpoint'},
-     {gap:2.5, shift:-1.5, width:3, obstacles:[pillar(-1,1.2)]},
+     {gap:2, shift:-2, width:3, obstacles:[pillar(-1,1)]},
      {turn:'right', gap:2, width:3, length:3},
      {gap:2, width:6, role:'finish'}
    ]}]},
@@ -177,13 +177,13 @@ const DEFINITIONS=[
    sections:[{id:'main', steps:[
      {gap:2, width:3, length:4},
      {gap:2, width:3, surface:'ice'},
-     {gap:2.5, shift:1, width:3, surface:'ice'},
+     {gap:2, shift:1, width:3, surface:'ice'},
      {gap:2, shift:-1, width:3},
      {gap:2, width:4, role:'checkpoint'},
      {gap:2, width:3, surface:'ice'},
-     {gap:2.5, width:3, surface:'ice'},
+     {gap:2, width:3, surface:'ice'},
      {gap:2, rise:1, width:3},
-     {gap:2.5, width:2},
+     {gap:2, width:2},
      {gap:2, width:6, role:'finish'}
    ]}]},
 
@@ -194,13 +194,13 @@ const DEFINITIONS=[
      success:'Pass both checkpoint halves without touching a pillar.', fail:['fell','hit the pillar']},
    sections:[{id:'main', steps:[
      {gap:2, width:3},
-     {gap:2, shift:1.5, width:5, obstacles:[pillar(1.5,1.2,2)]},
-     {gap:2.5, shift:-1.5, width:5, obstacles:[pillar(-1.5,1.2,2)]},
+     {gap:2, shift:2, width:5, obstacles:[pillar(2,1,2)]},
+     {gap:2, shift:-2, width:5, obstacles:[pillar(-2,1,2)]},
      {gap:2, width:4, role:'checkpoint'},
-     {gap:2.5, shift:1.5, width:5, obstacles:[pillar(1.5,1.4,2)]},
-     {gap:2.5, shift:-1.5, width:5, obstacles:[pillar(-1.5,1.4,2)]},
+     {gap:2, shift:2, width:5, obstacles:[pillar(2,1,2)]},
+     {gap:2, shift:-2, width:5, obstacles:[pillar(-2,1,2)]},
      {gap:2, rise:1, shift:1, width:2},
-     {gap:2.5, width:1.5},
+     {gap:2, width:2},
      {gap:2, width:6, role:'finish'}
    ]}]},
 
@@ -227,12 +227,12 @@ const DEFINITIONS=[
    sections:[{id:'main', steps:[
      {gap:2, width:4, length:5},
      {gap:4, width:3, length:3},
-     {gap:1.5, width:4, length:5},
+     {gap:1, width:4, length:5},
      {gap:4, width:3, length:3},
      {gap:2, width:4, role:'checkpoint'},
      {gap:2, width:4, length:5},
      {gap:4, width:3, length:3},
-     {gap:1.5, width:4, length:5},
+     {gap:1, width:4, length:5},
      {gap:4, width:3, length:3},
      {gap:2, width:6, role:'finish'}
    ]}]},
@@ -244,13 +244,13 @@ const DEFINITIONS=[
    sections:[{id:'main', steps:[
      {gap:2, width:3, length:4},
      {gap:2, width:3, surface:'ice'},
-     {gap:2.5, shift:1, width:2, surface:'ice'},
-     {gap:2.5, shift:-1, width:2, surface:'ice'},
+     {gap:2, shift:1, width:2, surface:'ice'},
+     {gap:2, shift:-1, width:2, surface:'ice'},
      {gap:2, width:4, role:'checkpoint'},
-     {gap:2.5, width:3, surface:'ice'},
-     {gap:2.5, shift:1.5, width:2, surface:'ice'},
+     {gap:2, width:3, surface:'ice'},
+     {gap:2, shift:2, width:2, surface:'ice'},
      {gap:2, rise:1, width:2},
-     {gap:2.5, width:1.5},
+     {gap:2, width:2},
      {gap:2, width:6, role:'finish'}
    ]}]},
 
@@ -261,15 +261,15 @@ const DEFINITIONS=[
      success:'Complete the whole route after the checkpoint.', fail:['fell','hit a pillar','jumped into the ceiling']},
    sections:[{id:'main', steps:[
      {gap:2, width:3},
-     {gap:2, shift:1, width:3, obstacles:[pillar(.8,1)]},
+     {gap:2, shift:1, width:3, obstacles:[pillar(1,1)]},
      {gap:3, width:2},
      {gap:2, width:4, length:6, obstacles:[ceiling(4)]},
      {gap:3, width:3, length:3},
      {gap:2, width:4, role:'checkpoint'},
      {gap:2, width:3, surface:'ice'},
-     {gap:2.5, shift:-1.5, width:3, obstacles:[pillar(-1,1.2)]},
+     {gap:2, shift:-2, width:3, obstacles:[pillar(-1,1)]},
      {gap:2, rise:1, width:2},
-     {gap:3, width:1.5},
+     {gap:3, width:2},
      {gap:2, width:6, role:'finish'}
    ]}]}
 ];

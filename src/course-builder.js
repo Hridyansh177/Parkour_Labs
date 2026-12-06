@@ -43,15 +43,16 @@
 // src/mechanics.js turns them into runtime objects (a ladder env for the physics tick, trapdoor colliders that join
 // the physics world while closed). See MECHANIC_STATUS for what is implemented.
 //   Ladder      {kind:'ladder', id?, x,y(top),z, width,depth, height(required), facing:'N'|'E'|'S'|'W', enabled?}
-//               box = the CLIMB ZONE in front of a wall; `facing` points from the wall toward the climber; the wall is
-//               ordinary solid geometry you place behind it (rungs are drawn on the wall side). enabled:false = decoration only.
+//               a vanilla ladder block column: the box is the climbable cell, `facing` points from the wall toward the
+//               climber, and the 3/16 collision panel sits on the wall side (rungs are drawn on that side). Hold Forward
+//               or Jump to climb; release to slide; Sneak holds position. enabled:false = decoration only (no collision).
 //   Trapdoor    {kind:'trapdoor', id, x,y(top of the closed slab),z, width?,depth? (closed footprint, world X / Z; default 1 x 1),
-//               thickness? (default 0.1875; `height` is accepted as an alias), hinge:'N'|'E'|'S'|'W', openHeight? (default: the
-//               footprint size perpendicular to the hinge, i.e. 1 for a standard trapdoor), state?:'closed'|'open', enabled?}
-//               Closed = horizontal slab. Open = the slab rotated up 90 degrees about its hinge edge: a thin vertical plate
-//               (thickness x openHeight) standing at the hinge edge. Both states are solid, and the collision box is the very
-//               box that is drawn. enabled:false = cannot be toggled (stays in its initial state).
-//   Wall jump   any obstacle/static with surface:'wall-jump' (optional enabled:false = plain wall): its SIDE faces allow wall jumps.
+//               thickness? (default 3/16), half?:'bottom'|'top' (1.18.1 HALF; default bottom), hinge:'N'|'E'|'S'|'W',
+//               state?:'closed'|'open', enabled?}
+//               Closed = a 3/16 slab in the chosen half. Open = a full-block-height 3/16 plate on the hinge side.
+//               Both states are solid, and the collision box is the very box that is drawn.
+//               enabled:false = cannot be toggled (stays in its initial state).
+//   Wall jump   surface:'wall-jump' is accepted for legacy data but is a plain wall in 1.18.1 (the mechanic is removed).
 //   Decor       (section.decor, non-solid, drawn only) {kind:'sign', x,y(centre),z, width,height, facing:'N'|'E'|'S'|'W', title?, lines:[...]}
 //               {kind:'arrow', from:{x,y,z}, to:{x,y,z}, color?}  -- instructions / direction markers; never in `solids`.
 // Compiled solids keep the engine's record shape {x, y(top), z, w, d, t, th?} plus metadata (id, kind, role, ...).
@@ -69,9 +70,9 @@ export const STATIC_KINDS=['wall','ceiling','block'];
 export const VOLUME_KINDS=['ladder'];
 export const INTERACTIVE_KINDS=['trapdoor','mover'];
 export const DECOR_KINDS=['sign','arrow'];
-export const INERT_SURFACES=['wall-jump'];                    // accepted on statics, no behaviour yet
-export const MECHANIC_STATUS=Object.freeze({ladder:'implemented',trapdoor:'implemented','wall-jump':'implemented',mover:'declared-only'});
-export const DEFAULT_TRAPDOOR_HEIGHT=.1875; // 3/16, vanilla trapdoor thickness
+export const INERT_SURFACES=['wall-jump'];                    // legacy: accepted on statics, behaves as a plain wall
+export const MECHANIC_STATUS=Object.freeze({ladder:'implemented',trapdoor:'implemented','wall-jump':'removed',mover:'declared-only'});
+export const DEFAULT_TRAPDOOR_HEIGHT=3/16; // vanilla TrapDoorBlock slab thickness
 export const DEFAULT_START=Object.freeze({x:0,y:0,z:0,width:6,depth:6,heading:'N'});
 export const DRILL_RESET=Object.freeze(['start','checkpoint']);
 
@@ -157,7 +158,7 @@ export function validateCourse(def,{playable=false}={}){
       if(o.enabled!==undefined&&typeof o.enabled!=='boolean')err(`${l}: "enabled" must be true or false`)});
     (sec.interactives||[]).forEach((o,i)=>{const l=`${sl} interactive ${i+1}`;claim(o&&o.id,l);if(!o||typeof o!=='object')return err(`${l}: must be an object`);
       if(!INTERACTIVE_KINDS.includes(o.kind))err(`${l}: kind "${o.kind}" is not one of ${INTERACTIVE_KINDS.join('|')}`);checkBox(o.kind==='trapdoor'?{width:1,depth:1,...o}:o,l,err);
-      if(o.kind==='trapdoor'){for(const k of['thickness','openHeight'])if(o[k]!==undefined&&(!isNum(o[k])||o[k]<=0))err(`${l}: "${k}" must be a positive number`);if(!HEADINGS[o.hinge])err(`${l}: trapdoor needs hinge N|E|S|W`);if(o.state!==undefined&&o.state!=='open'&&o.state!=='closed')err(`${l}: trapdoor state must be 'open' or 'closed'`);if(!isStr(o.id))err(`${l}: trapdoor needs an id`)}
+      if(o.kind==='trapdoor'){for(const k of['thickness','openHeight'])if(o[k]!==undefined&&(!isNum(o[k])||o[k]<=0))err(`${l}: "${k}" must be a positive number`);if(!HEADINGS[o.hinge])err(`${l}: trapdoor needs hinge N|E|S|W`);if(o.half!==undefined&&o.half!=='bottom'&&o.half!=='top')err(`${l}: trapdoor half must be 'bottom' or 'top'`);if(o.state!==undefined&&o.state!=='open'&&o.state!=='closed')err(`${l}: trapdoor state must be 'open' or 'closed'`);if(!isStr(o.id))err(`${l}: trapdoor needs an id`)}
       if(o.enabled!==undefined&&typeof o.enabled!=='boolean')err(`${l}: "enabled" must be true or false`)});
     (sec.decor||[]).forEach((o,i)=>{const l=`${sl} decor ${i+1}`;if(!o||typeof o!=='object')return err(`${l}: must be an object`);
       if(!DECOR_KINDS.includes(o.kind))return err(`${l}: kind "${o.kind}" is not one of ${DECOR_KINDS.join('|')}`);
@@ -214,7 +215,6 @@ function staticRecord({id,kind,x,y,z,w,d,height,surface,enabled,section}){
   const rec={x,y,z,w,d,t:surfaceCode(surface)};
   if(height!==1)rec.th=height;
   Object.assign(rec,{id,kind,role:'normal',surface:surface||'stone',section});
-  if(surface==='wall-jump'&&enabled!==false)rec.wallJump=true; // side faces allow wall jumps (physics.js reads this flag)
   return rec;
 }
 const boxOf=(o,section,defaultHeight=1)=>({kind:o.kind,id:o.id,section,x:o.x,y:o.y,z:o.z,w:o.width,d:o.depth,th:o.height??defaultHeight});
@@ -280,7 +280,7 @@ export function buildCourse(input){
     for(const o of sec.interactives||[]){
       if(o.kind==='trapdoor'){ // standard trapdoor = 1x1 footprint, 3/16 thick; width/depth are WORLD X/Z extents of the closed slab
         const t={width:1,depth:1,...o,height:o.thickness??o.height??DEFAULT_TRAPDOOR_HEIGHT};
-        interactives.push({...boxOf(t,sec.id),enabled:o.enabled!==false,hinge:o.hinge,open:o.state==='open',openHeight:o.openHeight,params:extra(o)});
+        interactives.push({...boxOf(t,sec.id),enabled:o.enabled!==false,hinge:o.hinge,half:o.half,open:o.state==='open',openHeight:o.openHeight,params:extra(o)});
       }else interactives.push({...boxOf(o,sec.id),enabled:o.enabled!==false,params:extra(o)});
     }
     for(const o of sec.decor||[])decor.push({...o,id:o.id??`${sec.id}.${o.kind}${decor.length+1}`,section:sec.id});
