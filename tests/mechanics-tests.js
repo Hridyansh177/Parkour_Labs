@@ -45,7 +45,7 @@ const low=(clearance=2)=>rig({platforms:[FLOOR],statics:[{kind:'ceiling',id:'cei
  ok('no ceiling: normal 1.18.1 jump apex is 1.252203',near(apex(plain),1.252203,.001),`apex=${apex(plain).toFixed(4)}`);
  ok('higher ceiling (clearance 4) does not interfere with a normal jump',near(apex(low(4).rt.world),1.252203,.001));}
 {let rngS=3;const R=()=>((rngS=(rngS*1664525+1013904223)>>>0)/4294967296);const {rt}=low(2);const s=createState(0,0,0);let clip=0,maxY=0,under=0;
- for(let t=0;t<900;t++){const far=Math.hypot(s.x,s.z)>3.5;run(s,rt,far?{f:true,jump:R()<.5,sprintKey:true,yaw:Math.atan2(s.x,s.z)}:{f:R()<.8,l:R()<.2,r:R()<.2,jump:R()<.5,sprintKey:true,yaw:Math.sin(t/37)*3});if(overlapsAny(s,rt.world))clip++;if(Math.abs(s.x)<5.6&&Math.abs(s.z)<5.6){maxY=Math.max(maxY,s.y);under++}}
+ for(let t=0;t<900;t++){const far=Math.hypot(s.x,s.z)>3.5;run(s,rt,far?{f:true,jump:R()<.5,sprintKey:true,yaw:Math.atan2(s.x,s.z)}:{f:R()<.8,l:R()<.2,r:R()<.2,jump:R()<.5,sprintKey:true,yaw:Math.sin(t/37)*3});if(overlapsAny(s,rt.world.solids()))clip++;if(Math.abs(s.x)<5.6&&Math.abs(s.z)<5.6){maxY=Math.max(maxY,s.y);under++}}
  ok('no clipping: 900 ticks under a low ceiling never intersects it',clip===0&&under>400&&maxY<=.2+1e-6,`${under} ticks, maxFeet=${maxY.toFixed(3)}`);}
 {const {rt}=rig({platforms:[FLOOR,{id:'step',x:0,y:.5,z:-3,width:6,depth:4,height:.5}],statics:[{kind:'ceiling',id:'c',x:0,y:3,z:-3,width:8,depth:8,height:1}]}),s=createState(0,0,0);
  run(s,rt,{f:true,yaw:0},40);ok('step-up cannot push the head into a low ceiling',s.y<.1&&s.z>-1.8,`y=${s.y.toFixed(2)} z=${s.z.toFixed(2)}`);}
@@ -57,22 +57,22 @@ const ladderRig=(over={})=>rig({platforms:[FLOOR],statics:[{kind:'block',id:'wal
 {const {c,rt}=ladderRig();
  ok('ladder is an explicit course object: volumes (not solids), with facing, height and enabled flag',c.volumes.length===1&&c.volumes[0].facing==='S'&&c.volumes[0].th===6&&c.volumes[0].enabled&&!c.solids.some(p=>p.kind==='ladder'));
  ok('a 6-high ladder compiles to six one-block climbable cells',rt.ladderCells.length===6&&rt.env.climbables.length===6);
- const panels=rt.world.filter(b=>b.t==='ladder');
+ const panels=rt.world.solids().filter(b=>b.t==='ladder');
  ok('each ladder cell has a real 3/16 collision panel on the WALL side (facing S -> -Z)',panels.length===6&&panels.every(p=>near(p.d,3/16)&&near(p.z,-1.90625)&&near(p.th,1)),`z=${panels[0]&&panels[0].z}`);
  const s=createState(0,0,3);let grabbedAt=null;
  for(let i=0;i<40&&!s.ladder;i++){run(s,rt,{f:true,yaw:0});if(s.ladder)grabbedAt=s.z}
  ok('enter: walking into the ladder cell while pushing at the wall attaches',!!s.ladder&&grabbedAt<=-1&&grabbedAt>=-1.7,`z=${grabbedAt&&grabbedAt.toFixed(2)}`);
  run(s,rt,{f:true,yaw:0},6);ok('enter: the body rests against the 3/16 panel (centre half a body-width from it)',near(s.z,-1.8125+.3,1e-6),`z=${s.z.toFixed(3)}`);
  run(s,rt,{f:true,yaw:0},8);const y0=s.y;run(s,rt,{f:true,yaw:0},10);
- ok('climb: holding forward rises 0.1176 blocks/tick (0.2 impulse, then gravity/drag)',near(s.y-y0,10*.1176,1e-9)&&!!s.ladder,`dy=${(s.y-y0).toFixed(3)}`);
+ ok('climb: holding forward rises 0.1176 blocks/tick (0.2 impulse, then gravity/drag)',near(s.y-y0,10*(.2-.08)*Math.fround(.98),1e-9)&&!!s.ladder,`dy=${(s.y-y0).toFixed(3)}`);
  run(s,rt,{f:true,yaw:0},20); // climb clear of the floor before testing the free slide
  for(let i=0;i<20&&s.vy>-PROFILE.ladderDown;i++)run(s,rt,{}); // let residual climb momentum bleed off
  const y1=s.y;run(s,rt,{},10);
- ok('hold: releasing the keys slides down at the 0.15/tick clamp (steady state)',near(y1-s.y,1.5,1e-9)&&!!s.ladder,`dy=${(y1-s.y).toFixed(3)}`);
+ ok('hold: releasing the keys slides down at the 0.15/tick clamp (steady state)',near(y1-s.y,10*Math.fround(.15),1e-9)&&!!s.ladder,`dy=${(y1-s.y).toFixed(3)}`);
  const y2=s.y;run(s,rt,{sneak:true,yaw:0},10);ok('sneak holds position on the ladder',near(s.y,y2,1e-9)&&!!s.ladder,`dy=${(s.y-y2).toFixed(3)}`);
  const z0=s.z;run(s,rt,{b:true,yaw:0},10);ok('back: pushing away from the wall leaves the ladder',!s.ladder&&s.z>z0,`z=${s.z.toFixed(2)}`);}
 {const {rt}=ladderRig();const s=createState(0,0,-1.2);s.y=5;s.ladder=rt.env.climbables[0];run(s,rt,{},3);const y0=s.y;run(s,rt,{},10);
- ok('slide: once at terminal speed the ladder clamps descent to 0.15/tick',near(y0-s.y,1.5,1e-9)&&!!s.ladder,`dy=${(y0-s.y).toFixed(3)}`);}
+ ok('slide: once at terminal speed the ladder clamps descent to 0.15/tick',near(y0-s.y,10*Math.fround(.15),1e-9)&&!!s.ladder,`dy=${(y0-s.y).toFixed(3)}`);}
 {const {rt}=ladderRig();const s=createState(0,0,1.5);let topped=false;for(let i=0;i<160&&!(s.ground&&s.on&&s.on.id==='wallA');i++){run(s,rt,{f:true,yaw:0});if(s.y>=5.99)topped=true}
  ok('leave at the top: holding forward climbs and steps onto the wall top',topped&&!s.ladder&&s.ground&&near(s.y,6)&&s.on&&s.on.id==='wallA',`y=${s.y.toFixed(2)} on=${s.on&&s.on.id}`);}
 {const {rt}=ladderRig();const s=createState(0,0,-1.2);s.y=2;s.ladder=rt.env.climbables[0];const y0=s.y;
@@ -94,12 +94,12 @@ const tdRig=(over={},extra={})=>rig({platforms:[{id:'p1',x:0,y:0,z:0,width:4,dep
 {const {c,rt}=tdRig();const td=rt.trapdoors[0];
  ok('standard trapdoor: 1 x 1 footprint, 3/16 thick, hinge and state from course data',near(td.w,1)&&near(td.d,1)&&near(td.th,.1875)&&td.hinge==='N'&&td.open===false&&c.interactives.length===1&&!c.solids.some(p=>p.kind==='trapdoor'));
  const cb=td.closedBox;ok('closed: a horizontal 3/16 slab with its top face at the authored y',near(cb.w,1)&&near(cb.d,1)&&near(cb.th,.1875)&&cb.y===0&&near(cb.z,-2.5));
- ok('closed trapdoor is solid: the world holds exactly its closed box',rt.world.includes(cb)&&!rt.world.includes(td.openBox)&&rt.world.filter(b=>b.kind==='trapdoor').length===1);
+ ok('closed trapdoor is solid: the world holds exactly its closed box',rt.world.has(cb)&&!rt.world.has(td.openBox)&&rt.world.solids().filter(b=>b.kind==='trapdoor').length===1);
  const s=createState(0,0,-1);let steps=0;for(;steps<80&&!(s.ground&&s.on&&s.on.id==='p2');steps++)run(s,rt,{f:true,yaw:0});
  ok('closed: the player walks across the gap and carries on',s.ground&&s.on&&s.on.id==='p2'&&steps<80,`z=${s.z.toFixed(2)} on=${s.on&&s.on.id} after ${steps} ticks`);
  const t=createState(0,0,-2.5);run(t,rt,{},3);ok('closed: standing on the slab is supported',t.ground&&near(t.y,0),`y=${t.y}`);
  const r=rt.interact(t,0);
- ok('interact opens it: swaps slab for plate, fires callback, starts cooldown',r.ok&&r.open&&rt.world.includes(td.openBox)&&!rt.world.includes(cb)&&td.cooldown===TRAPDOOR_COOLDOWN);
+ ok('interact opens it: swaps slab for plate, fires callback, starts cooldown',r.ok&&r.open&&rt.world.has(td.openBox)&&!rt.world.has(cb)&&td.cooldown===TRAPDOOR_COOLDOWN);
  run(t,rt,{},15);ok('open: the hole no longer blocks; the player falls through',t.y<-1&&!t.ground,`y=${t.y.toFixed(2)}`);}
 {const exp={N:{x:0,z:-2.5-.5+.09375},S:{x:0,z:-2.5+.5-.09375},W:{x:-.5+.09375,z:-2.5},E:{x:.5-.09375,z:-2.5}};let good=true,why='';
  for(const h of['N','S','E','W']){const {rt}=tdRig({hinge:h}),o=rt.trapdoors[0].openBox,ns=h==='N'||h==='S';
@@ -114,12 +114,12 @@ const tdRig=(over={},extra={})=>rig({platforms:[{id:'p1',x:0,y:0,z:0,width:4,dep
  ok('openHeight and thickness override the defaults (`height` still aliases thickness)',near(c.th,.5)&&near(d.th,.25)&&near(d.openBox.d,.25)&&near(tdRig({height:.3}).rt.trapdoors[0].th,.3));}
 {const {rt}=tdRig(),td=rt.trapdoors[0];rt.setOpen(td,true);
  const cell=createState(0,0,-2.5),plate=createState(0,-.5,-2.95);
- ok('open: the opening is passable but the hinge plate is solid',!overlapsAny(cell,[td.openBox])&&overlapsAny(plate,[td.openBox])&&rt.world.includes(td.openBox));
- rt.setOpen(td,false);ok('closed again: the slab is solid and the plate is gone',overlapsAny(createState(0,-.1,-2.5),[td.closedBox])&&rt.world.includes(td.closedBox)&&!rt.world.includes(td.openBox));}
+ ok('open: the opening is passable but the hinge plate is solid',!overlapsAny(cell,[td.openBox])&&overlapsAny(plate,[td.openBox])&&rt.world.has(td.openBox));
+ rt.setOpen(td,false);ok('closed again: the slab is solid and the plate is gone',overlapsAny(createState(0,-.1,-2.5),[td.closedBox])&&rt.world.has(td.closedBox)&&!rt.world.has(td.openBox));}
 {const {rt}=tdRig({state:'open'}),td=rt.trapdoors[0];
- ok('data: state:"open" starts open',td.open&&rt.world.includes(td.openBox)&&!rt.world.includes(td.closedBox));
+ ok('data: state:"open" starts open',td.open&&rt.world.has(td.openBox)&&!rt.world.has(td.closedBox));
  const t=createState(0,0,-1.2);run(t,rt,{},2);const a=rt.interact(t,0);
- ok('closing succeeds when nobody is inside the slab volume',a.ok&&!td.open&&rt.world.includes(td.closedBox));
+ ok('closing succeeds when nobody is inside the slab volume',a.ok&&!td.open&&rt.world.has(td.closedBox));
  const f=createState(0,3,-2.5);f.ground=false;rt.setOpen(td,false);run(f,rt,{},40);ok('closed: a falling player lands on it',f.ground&&near(f.y,0),`y=${f.y}`);}
 {const {rt}=tdRig(),td=rt.trapdoors[0],s=createState(0,0,-1.5);
  const a=rt.interact(s,0),b=rt.interact(s,0);
@@ -136,7 +136,7 @@ const tdRig=(over={},extra={})=>rig({platforms:[{id:'p1',x:0,y:0,z:0,width:4,dep
  ok('reach: a trapdoor beyond reach cannot be toggled',rt.interact(far,0).reason==='none'&&rt.prompt(far,0)===null);
  const behind=createState(0,0,-5);ok('facing (no pitch): behind is not targeted; turning targets it',rt.interact(behind,0).reason==='none'&&rt.prompt(behind,Math.PI)!==null);
  const lk=tdRig({enabled:false}).rt,s=createState(0,0,-1.5);ok('enabled:false trapdoor is locked',lk.interact(s,0).reason==='locked'&&lk.prompt(s,0)===null&&!lk.trapdoors[0].open);
- const rt2=tdRig().rt;rt2.setOpen(rt2.trapdoors[0],true);rt2.reset();ok('reset restores the initial state',!rt2.trapdoors[0].open&&rt2.world.includes(rt2.trapdoors[0].closedBox)&&!rt2.world.includes(rt2.trapdoors[0].openBox)&&rt2.trapdoors[0].cooldown===0);
+ const rt2=tdRig().rt;rt2.setOpen(rt2.trapdoors[0],true);rt2.reset();ok('reset restores the initial state',!rt2.trapdoors[0].open&&rt2.world.has(rt2.trapdoors[0].closedBox)&&!rt2.world.has(rt2.trapdoors[0].openBox)&&rt2.trapdoors[0].cooldown===0);
  const seen=[];const rt3=tdRig().rt;rt3.onTrapdoor=t=>seen.push(t.id+':'+t.open);rt3.interact(createState(0,0,-1.5),0);ok('onTrapdoor callback is how the renderer learns about changes',seen.join()==='td:true');
  const lp=ladderPanelBox({x:0,y:6,z:-1.5,w:1,d:1,th:6,facing:'S'});ok('ladder visual: 3/16 panel on the wall side of the cell',near(lp.cz,-1.5-.5+3/32)&&near(lp.sy,6)&&near(lp.cy,3));}
 {const rig3=rig({platforms:[{id:'p1',x:0,y:0,z:0,width:4,depth:4,height:1}],interactives:[0,1,2].map(i=>({kind:'trapdoor',id:'r'+i,x:0,y:0,z:-2.5-i,hinge:'N',state:i===0?'closed':'open'}))},AWAY).rt;
@@ -145,6 +145,26 @@ const tdRig=(over={},extra={})=>rig({platforms:[{id:'p1',x:0,y:0,z:0,width:4,dep
  ok('ray targeting: looking away, up, or too far finds nothing',rig3.prompt(s,a.yaw+1.2,a.pitch)===null&&rig3.prompt(s,a.yaw,.6)===null&&(()=>{const far=createState(0,0,4),b=aimAt(far,0,-.09,-2.5);return rig3.prompt(far,b.yaw,b.pitch)===null})());
  const t=createState(0,0,-2.5);run(t,rig3,{},3);const b=aimAt(t,0,-.09,-3.5);
  ok('ray targeting: standing on one trapdoor and aiming at the next toggles the next',(()=>{const r=rig3.interact(t,b.yaw,b.pitch);return r.ok&&r.td.id==='r1'&&rig3.trapdoors[0].open===false})());}
+
+// ══════════════ runtime parity: trapdoors open/close mid-run ══════════════
+{const {rt}=tdRig(),td=rt.trapdoors[0];
+ const a=createState(0,0,-1.5),b=createState(0,0,-1.5),hand=createState(0,0,-1.5);
+ let oracle=rt.world.solids().slice(),bad=null,seed=11;
+ const R=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+ for(let i=0;i<600&&!bad;i++){
+  if(i===30||i===150||i===330||i===480){rt.interact(hand,0);oracle=rt.world.solids().slice()}
+  const inp={...IDLE,f:R()<.8,b:R()<.1,jump:R()<.25,sprintKey:R()<.4,yaw:(R()*2-1)*.5};
+  const ea=tick(a,inp,oracle,PROFILE,rt.env),eb=tick(b,inp,rt.world,PROFILE,rt.env);
+  for(const k of['x','y','z','vx','vy','vz','fallDistance','jcd'])if(!bad&&!Object.is(a[k],b[k]))bad=`tick ${i}: ${k} array=${a[k]} box=${b[k]}`;
+  for(const k of['ground','sprint','pose'])if(!bad&&a[k]!==b[k])bad=`tick ${i}: ${k} array=${a[k]} box=${b[k]}`;
+  if(!bad&&(a.on&&a.on.id)!==(b.on&&b.on.id))bad=`tick ${i}: on array=${a.on&&a.on.id} box=${b.on&&b.on.id}`;
+  for(const k of['jumped','landed','bounced','fell'])if(!bad&&ea[k]!==eb[k])bad=`tick ${i}: ${k} array=${ea[k]} box=${eb[k]}`;
+  if(!bad&&!Object.is(ea.landSpeed,eb.landSpeed))bad=`tick ${i}: landSpeed array=${ea.landSpeed} box=${eb.landSpeed}`;
+  rt.tick();
+ }
+ ok('trapdoor open/close mid-run: BoxWorld run equals array run for 600 ticks',!bad,bad||'');
+ ok('trapdoor open/close mid-run: the four interactions really swapped the collider',!td.open);
+}
 
 // ══════════════ integration: the Mechanics Lab dev course ══════════════
 {const lab=DEV_COURSES[0],c=buildCourse(lab),P=id=>c.solids.find(p=>p.id===id);
@@ -189,5 +209,27 @@ const tdRig=(over={},extra={})=>rig({platforms:[{id:'p1',x:0,y:0,z:0,width:4,dep
  bad('trapdoor with a non-positive thickness',{interactives:[{kind:'trapdoor',id:'t',x:0,y:0,z:0,hinge:'N',thickness:0}]},/thickness/);
  ok('valid decor (sign + arrow) compiles to non-solid decor records',(()=>{const c=buildCourse({...base,sections:[{id:'a',steps:[{gap:2,width:2,role:'finish'}],decor:[{kind:'sign',x:0,y:3,z:0,width:2,height:1,facing:'S',lines:['hi']},{kind:'arrow',from:{x:0,y:1,z:0},to:{x:1,y:2,z:0}}]}]});return c.decor.length===2&&c.solids.length===2})());}
 
+import * as mechanics from '../src/mechanics.js';
+for(const [mode,buttons] of [[undefined,[0,2]],['both',[0,2]],['left',[0]],['right',[2]],['off',[]]]){
+ ok('mouse interaction '+mode,[0,1,2,3].every(i=>mechanics.mouseInteracts?.(mode,i)===buttons.includes(i)));
+}
+// Exercise the live input handler with pointer lock and a Trials-style device list.
+import {readFileSync} from 'node:fs';
+{
+ const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const handler=page.slice(page.indexOf("addEventListener('mousedown'"),page.indexOf("addEventListener('mouseup'"));
+ let uses=0,clicks=0;
+ const R={domElement:{}},G={started:true},S={};
+ const listen=new Function('R','G','S','document','rt','builder','mouseInteracts','useDevice','addEventListener',handler);
+ let press;
+ listen(R,G,S,{pointerLockElement:R.domElement},{devices:[{}],trapdoors:[]},{click(){clicks++}},
+  mechanics.mouseInteracts,()=>++uses<=2,(_,fn)=>{press=button=>fn({button,preventDefault(){}})});
+ press(0);press(2);
+ ok('both mouse buttons reach Trials devices before building',uses===2&&clicks===0);
+ press(2);
+ ok('untargeted right click still builds',uses===3&&clicks===1);
+ S.mouseUse='off';press(0);
+ ok('disabled mouse interaction leaves wool controls alone',uses===3&&clicks===2);
+}
 console.log(`\n${pass} passed, ${fail} failed (mechanics tests)`);
 process.exit(fail?1:0);

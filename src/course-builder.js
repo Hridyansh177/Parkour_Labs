@@ -5,6 +5,9 @@
 //   { id, name, difficulty, category, estimate, medals:[bronze,silver,gold], requires:[courseId...],
 //     techniques?: [techniqueId...],                  // optional tags from src/techniques.js
 //     drill?: {objective?, attempts?, resetTo?:'start'|'checkpoint', success?, fail?:[string]},  // optional training metadata
+//     mode?: 'obstacles',                             // Phase 3 timed bridging course
+//     buildBounds?: {x0,x1,y0,y1,z0,z1},              // integer cells where blocks may be placed; required with mode
+//     par?: number, timeLimit?: number,               // seconds; par required with mode, timeLimit optional
 //     start?:  {x,y,z,width,depth,heading},          // default 6x6 platform at the origin, heading 'N'
 //     sections:[ Section, ... ] }
 //
@@ -114,6 +117,23 @@ function checkDrill(d,err){
   if(d.success!==undefined&&!isStr(d.success))err('drill.success must be a non-empty string');
   if(d.fail!==undefined&&(!Array.isArray(d.fail)||!d.fail.every(isStr)))err('drill.fail must be an array of non-empty strings');
 }
+function checkObstacleFields(def,err){
+  if(def.mode!==undefined&&def.mode!=='obstacles')err('"mode" must be "obstacles" when present');
+  const b=def.buildBounds;
+  if(b!==undefined){
+    if(!b||typeof b!=='object'||Array.isArray(b))err('"buildBounds" must be an object with integer x0,x1,y0,y1,z0,z1');
+    else{
+      for(const k of['x0','x1','y0','y1','z0','z1'])if(!Number.isInteger(b[k]))err(`buildBounds.${k} must be an integer`);
+      for(const[a,c]of[['x0','x1'],['y0','y1'],['z0','z1']])if(Number.isInteger(b[a])&&Number.isInteger(b[c])&&!(b[a]<b[c]))err(`buildBounds.${a} must be less than ${c}`);
+    }
+  }
+  if(def.mode==='obstacles'){
+    if(def.buildBounds===undefined)err('obstacles courses need "buildBounds"');
+    if(def.par===undefined)err('obstacles courses need "par"');
+  }
+  if(def.par!==undefined&&(!isNum(def.par)||def.par<=0))err('"par" must be a positive number of seconds');
+  if(def.timeLimit!==undefined&&(!isNum(def.timeLimit)||def.timeLimit<=0))err('"timeLimit" must be a positive number of seconds');
+}
 export function validateCourse(def,{playable=false}={}){
   const e=[],err=m=>e.push(m);
   if(!def||typeof def!=='object')return['course must be an object'];
@@ -177,12 +197,21 @@ export function validateCourse(def,{playable=false}={}){
       else seen.add(t);});}
   }
   if(def.drill!==undefined)checkDrill(def.drill,err);
+  checkObstacleFields(def,err);
   if(playable){
     for(const k of['id','name','difficulty'])if(!isStr(def[k]))err(`"${k}" must be a non-empty string`);
     if(!CATEGORIES.includes(def.category))err(`"category" must be one of ${CATEGORIES.join('|')}`);
     if(!Array.isArray(def.medals)||def.medals.length!==3||!def.medals.every(isNum)||!(def.medals[0]>def.medals[1]&&def.medals[1]>def.medals[2]))err('"medals" must be [bronze, silver, gold] times, strictly decreasing');
     if(!Array.isArray(def.requires)||!def.requires.every(isStr))err('"requires" must be an array of course ids');
     if(finishes!==1)err(`a playable course needs exactly one finish platform (found ${finishes})`);
+  }
+  // Obstacles courses are whole-block. Compile only when the metadata is valid, so this cannot mask a
+  // schema error (and compileCourse does not call back into validateCourse).
+  if(def.mode==='obstacles'&&!e.length){
+    const {solids}=compileCourse(def);
+    const off=solids.find(s=>[s.x-s.w/2,s.x+s.w/2,s.z-s.d/2,s.z+s.d/2,s.y-(s.th||1),s.y]
+      .some(v=>Math.abs(v-Math.round(v))>1e-9));
+    if(off)err(`edge not on a block boundary (solid "${off.id??off.kind}")`);
   }
   return e;
 }
@@ -226,10 +255,7 @@ function expandSteps(steps,secId){
   return out;
 }
 
-export function buildCourse(input){
-  const def=input&&Array.isArray(input.steps)&&!Array.isArray(input.sections)?fromLegacy(input):input;
-  const errors=validateCourse(def);
-  if(errors.length)throw new CourseError(def&&def.id,errors);
+function compileCourse(def){
   const st={...DEFAULT_START,...(def.start||{})};
   const solids=[],volumes=[],interactives=[],decor=[],sectionInfo=[];
   // start platform + initial pen (pen = centre of the previous platform's leading edge)
@@ -291,6 +317,12 @@ export function buildCourse(input){
   const b={min:{x:Infinity,y:Infinity,z:Infinity},max:{x:-Infinity,y:-Infinity,z:-Infinity}};
   for(const p of solids){b.min.x=Math.min(b.min.x,p.x-p.w/2);b.max.x=Math.max(b.max.x,p.x+p.w/2);b.min.z=Math.min(b.min.z,p.z-p.d/2);b.max.z=Math.max(b.max.z,p.z+p.d/2);b.min.y=Math.min(b.min.y,p.y-(p.th||1));b.max.y=Math.max(b.max.y,p.y)}
   return{id:def.id,solids,start,checkpoints,finish:finish[0]||null,finishes:finish,volumes,interactives,decor,sections:sectionInfo,bounds:b};
+}
+export function buildCourse(input){
+  const def=input&&Array.isArray(input.steps)&&!Array.isArray(input.sections)?fromLegacy(input):input;
+  const errors=validateCourse(def);
+  if(errors.length)throw new CourseError(def&&def.id,errors);
+  return compileCourse(def);
 }
 // Back-compat entry point used by the game and the physics tests: returns the solid boxes, in route order.
 export const build=c=>buildCourse(c).solids;

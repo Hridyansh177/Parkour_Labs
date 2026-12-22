@@ -31,41 +31,83 @@ export const PROFILE={
   // --- game rules (not vanilla physics) ---
   voidY:-25, landEventSpeed:.25
 };
+// Java promotes these float intermediates to double only after each operation.
+// Mth uses one compact lookup table, including the float offset for cosine.
+const F=Math.fround,EPS=1e-7,MINOR=F(1e-5);
+const SIN=new Float32Array(65536);
+for(let i=0;i<SIN.length;i++)SIN[i]=Math.sin(i*Math.PI*2/65536);
+const indexFor=inp=>F(F(F(inp.javaYaw??(180-inp.yaw*180/Math.PI))*F(Math.PI/180))*F(10430.378));
+// Entity.calculateViewVector. Negate yaw before the float lookup, since
+// Mth.cos adds its offset before truncating the table index.
+export function blockViewVector(yaw,pitch){
+  const unit=F(Math.PI/180),scale=F(10430.378);
+  const y=F(F(-F(180-yaw*180/Math.PI)*unit)*scale);
+  const p=F(F(F(-pitch*180/Math.PI)*unit)*scale);
+  const c=SIN[F(p+16384)&65535];
+  return [F(SIN[y&65535]*c),-SIN[p&65535],F(SIN[F(y+16384)&65535]*c)];
+}
 export const bounds=b=>[b.x-b.w/2,b.x+b.w/2,b.y-(b.th||1),b.y,b.z-b.d/2,b.z+b.d/2]; // y = TOP surface
 export const createState=(x=0,y=0,z=0)=>({
   x,y,z,vx:0,vy:0,vz:0,ground:false,on:null,sprint:false,jcd:0,
-  pose:'stand',fallDistance:0,ladder:null,lastHit:false,lastMinor:false
+  pose:'stand',fallDistance:0,ladder:null,lastHit:false,lastMinor:false,
+  sprintWindow:0,priorForward:false,priorSneak:false
 });
 
 // ───────────────────────── AxisAlignedBB / VoxelShape-equivalent helpers ─────────────────────────
-const bodyBox=(x,y,z,P,pose)=>{
-  const h=pose==='crouch'?P.crouchH:pose==='swim'?P.swimH:P.h;
-  return{minX:x-P.w/2,maxX:x+P.w/2,minY:y,maxY:y+h,minZ:z-P.w/2,maxZ:z+P.w/2};
+export const bodyBox=(x,y,z,P,pose)=>{
+  const h=F(pose==='crouch'?P.crouchH:pose==='swim'?P.swimH:P.h),r=F(P.w)/2;
+  return{minX:x-r,maxX:x+r,minY:y,maxY:y+h,minZ:z-r,maxZ:z+r};
 };
 const addCoord=(b,x,y,z)=>({minX:b.minX+(x<0?x:0),maxX:b.maxX+(x>0?x:0),minY:b.minY+(y<0?y:0),maxY:b.maxY+(y>0?y:0),minZ:b.minZ+(z<0?z:0),maxZ:b.maxZ+(z>0?z:0)});
 const offsetBB=(b,x,y,z)=>({minX:b.minX+x,maxX:b.maxX+x,minY:b.minY+y,maxY:b.maxY+y,minZ:b.minZ+z,maxZ:b.maxZ+z});
 const intersects=(a,b)=>a.maxX>b.minX&&a.minX<b.maxX&&a.maxY>b.minY&&a.minY<b.maxY&&a.maxZ>b.minZ&&a.minZ<b.maxZ;
 const worldBox=b=>{const[x0,x1,y0,y1,z0,z1]=bounds(b);return{minX:x0,maxX:x1,minY:y0,maxY:y1,minZ:z0,maxZ:z1}};
-function colliding(world,bb){const out=[];for(const b of world){const c=worldBox(b);if(intersects(bb,c))out.push(c)}return out}
-const noCollision=(world,bb)=>colliding(world,bb).length===0;
+// Array path is the oracle and stays byte-for-byte; a BoxWorld is asked for the pieces that
+// strictly overlap the query box instead. Pieces of one source are merged back into a single box
+// (spec 7.3 rule 6): sweeps must behave like the whole solid even when the body starts inside it,
+// otherwise a cell seam inside a large platform can clamp movement the array would allow.
+function boxesIn(world,bb){
+  if(!Array.isArray(world)){
+    const out=[],bySrc=new Map();
+    for(const p of world.query(bb)){
+      let m=bySrc.get(p.src);
+      if(!m){m={minX:p.minX,maxX:p.maxX,minY:p.minY,maxY:p.maxY,minZ:p.minZ,maxZ:p.maxZ};bySrc.set(p.src,m);out.push(m)}
+      else{
+        if(p.minX<m.minX)m.minX=p.minX;if(p.maxX>m.maxX)m.maxX=p.maxX;
+        if(p.minY<m.minY)m.minY=p.minY;if(p.maxY>m.maxY)m.maxY=p.maxY;
+        if(p.minZ<m.minZ)m.minZ=p.minZ;if(p.maxZ>m.maxZ)m.maxZ=p.maxZ;
+      }
+    }
+    return out;
+  }
+  const out=[];for(const b of world){const c=worldBox(b);if(intersects(bb,c))out.push(c)}return out
+}
+function colliding(world,bb){return boxesIn(world,bb)}
+export function noCollision(world,bb){
+  bb.minX+=EPS;bb.minY+=EPS;bb.minZ+=EPS;bb.maxX-=EPS;bb.maxY-=EPS;bb.maxZ-=EPS;
+  // Pose and support checks don't need merged solids or a full contact list.
+  if(!Array.isArray(world))return world.query(bb).length===0;
+  for(const b of world)if(intersects(bb,worldBox(b)))return false;
+  return true;
+}
 function calcX(box,bb,d){
-  if(bb.maxY>box.minY&&bb.minY<box.maxY&&bb.maxZ>box.minZ&&bb.minZ<box.maxZ){
-    if(d>0&&bb.maxX<=box.minX){const t=box.minX-bb.maxX;if(t<d)d=t}
-    else if(d<0&&bb.minX>=box.maxX){const t=box.maxX-bb.minX;if(t>d)d=t}
+  if(bb.maxY>box.minY+EPS&&bb.minY<box.maxY-EPS&&bb.maxZ>box.minZ+EPS&&bb.minZ<box.maxZ-EPS){
+    if(d>0&&bb.maxX<=box.minX+EPS){const t=box.minX-bb.maxX;if(t<d)d=t}
+    else if(d<0&&bb.minX>=box.maxX-EPS){const t=box.maxX-bb.minX;if(t>d)d=t}
   }
   return d;
 }
 function calcY(box,bb,d){
-  if(bb.maxX>box.minX&&bb.minX<box.maxX&&bb.maxZ>box.minZ&&bb.minZ<box.maxZ){
-    if(d>0&&bb.maxY<=box.minY){const t=box.minY-bb.maxY;if(t<d)d=t}
-    else if(d<0&&bb.minY>=box.maxY){const t=box.maxY-bb.minY;if(t>d)d=t}
+  if(bb.maxX>box.minX+EPS&&bb.minX<box.maxX-EPS&&bb.maxZ>box.minZ+EPS&&bb.minZ<box.maxZ-EPS){
+    if(d>0&&bb.maxY<=box.minY+EPS){const t=box.minY-bb.maxY;if(t<d)d=t}
+    else if(d<0&&bb.minY>=box.maxY-EPS){const t=box.maxY-bb.minY;if(t>d)d=t}
   }
   return d;
 }
 function calcZ(box,bb,d){
-  if(bb.maxX>box.minX&&bb.minX<box.maxX&&bb.maxY>box.minY&&bb.minY<box.maxY){
-    if(d>0&&bb.maxZ<=box.minZ){const t=box.minZ-bb.maxZ;if(t<d)d=t}
-    else if(d<0&&bb.minZ>=box.maxZ){const t=box.maxZ-bb.minZ;if(t>d)d=t}
+  if(bb.maxX>box.minX+EPS&&bb.minX<box.maxX-EPS&&bb.maxY>box.minY+EPS&&bb.minY<box.maxY-EPS){
+    if(d>0&&bb.maxZ<=box.minZ+EPS){const t=box.minZ-bb.maxZ;if(t<d)d=t}
+    else if(d<0&&bb.minZ>=box.maxZ-EPS){const t=box.maxZ-bb.minZ;if(t>d)d=t}
   }
   return d;
 }
@@ -88,19 +130,19 @@ function collideBox(world,bb,v,query=bb){
 const hSqr=v=>v.x*v.x+v.z*v.z;
 
 // Entity.move: sneak edge guard, 1.18.1 step-up, axis order, collision flags.
-function moveBody(world,s,vx,vy,vz,P,sneak){
+function moveBody(world,s,vx,vy,vz,P,sneak,classicSneak=false){
   const bb0=bodyBox(s.x,s.y,s.z,P,s.pose);
   let bx=vx,bz=vz;
   // Player.maybeBackOffFromEdge: only while sneaking and still above ground.
-  if(sneak&&isAboveGround(world,bb0,s,P)){
+  if(sneak&&isAboveGround(world,bb0,s,P,classicSneak)){
     const q=P.sneakStep;
-    for(;bx!==0&&noCollision(world,offsetBB(bb0,bx,-P.sneakProbe,0));){
+    for(;bx!==0&&noCollision(world,offsetBB(bb0,bx,-F(P.sneakProbe),0));){
       if(bx<q&&bx>=-q)bx=0;else if(bx>0)bx-=q;else bx+=q;
     }
-    for(;bz!==0&&noCollision(world,offsetBB(bb0,0,-P.sneakProbe,bz));){
+    for(;bz!==0&&noCollision(world,offsetBB(bb0,0,-F(P.sneakProbe),bz));){
       if(bz<q&&bz>=-q)bz=0;else if(bz>0)bz-=q;else bz+=q;
     }
-    for(;bx!==0&&bz!==0&&noCollision(world,offsetBB(bb0,bx,-P.sneakProbe,bz));){
+    for(;bx!==0&&bz!==0&&noCollision(world,offsetBB(bb0,bx,-F(P.sneakProbe),bz));){
       if(bx<q&&bx>=-q)bx=0;else if(bx>0)bx-=q;else bx+=q;
       if(bz<q&&bz>=-q)bz=0;else if(bz>0)bz-=q;else bz+=q;
     }
@@ -110,9 +152,9 @@ function moveBody(world,s,vx,vy,vz,P,sneak){
   const bl4=s.ground||(hitY&&vy<0);
   if(P.stepH>0&&bl4&&(base.x!==bx||base.z!==bz)){
     // 1.18.1 Entity.collide step candidates.
-    let stepBoth=collideBox(world,bb0,{x:bx,y:P.stepH,z:bz});
-    const stepUp=collideBox(world,bb0,{x:0,y:P.stepH,z:0},addCoord(bb0,bx,0,bz));
-    if(stepUp.y<P.stepH){
+    let stepBoth=collideBox(world,bb0,{x:bx,y:F(P.stepH),z:bz});
+    const stepUp=collideBox(world,addCoord(bb0,bx,0,bz),{x:0,y:F(P.stepH),z:0});
+    if(stepUp.y<F(P.stepH)){
       const movedUp=offsetBB(bb0,stepUp.x,stepUp.y,stepUp.z);
       const stepHoriz=collideBox(world,movedUp,{x:bx,y:0,z:bz});
       stepHoriz.x+=stepUp.x;stepHoriz.y+=stepUp.y;stepHoriz.z+=stepUp.z;
@@ -125,13 +167,15 @@ function moveBody(world,s,vx,vy,vz,P,sneak){
       hitY=out.y!==vy;
     }
   }
-  s.x+=out.x;s.y+=out.y;s.z+=out.z;
+  if(hSqr(out)+out.y*out.y>EPS){s.x+=out.x;s.y+=out.y;s.z+=out.z}
   return{dx:out.x,dy:out.y,dz:out.z,hitX:out.x!==bx,hitY,hitZ:out.z!==bz};
 }
 
 // Player.isAboveGround: on the ground, or fallDistance < maxUpStep with support within maxUpStep below.
-function isAboveGround(world,bb,s,P){
-  return s.ground||(s.fallDistance<P.stepH&&noCollision(world,offsetBB(bb,0,s.fallDistance-P.stepH,0)));
+function isAboveGround(world,bb,s,P,classicSneak){
+  // The original game applied the sneak brake over open air during a short fall.
+  if(classicSneak)return s.ground||(s.fallDistance<P.stepH&&noCollision(world,offsetBB(bb,0,s.fallDistance-P.stepH,0)));
+  return s.ground||(s.fallDistance<F(P.stepH)&&!noCollision(world,offsetBB(bb,0,F(s.fallDistance-F(P.stepH)),0)));
 }
 // LivingEntity.onClimbable: the block at the feet position is climbable.
 export function climbableAt(env,s){
@@ -144,30 +188,32 @@ export function climbableAt(env,s){
   }
   return null;
 }
+// Entity.getOnPos and getBlockPosBelowThatAffectsMyMovement share this scan. The array branch is
+// the original loop; the BoxWorld branch applies spec 7.3 rules 2-4 to the point's column pieces:
+// lowest seq wins a containing hit, otherwise the highest top at or below (earliest seq on ties).
+function supportIn(world,x,z,py,tolBelow){
+  let best=null;
+  if(!Array.isArray(world)){
+    let hit=null;
+    for(const p of world.columnPieces(x,z)){
+      if(py>=p.minY-tolBelow&&py<p.maxY){
+        if(!hit||p.seq<hit.seq)hit=p;
+      }else if(p.maxY<=py&&(!best||p.maxY>best.maxY||(p.maxY===best.maxY&&p.seq<best.seq)))best=p;
+    }
+    return hit?hit.src:best?best.src:null;
+  }
+  for(const b of world){
+    const[x0,x1,y0,y1,z0,z1]=bounds(b);
+    if(x<x0||x>=x1||z<z0||z>=z1)continue;
+    if(py>=y0-tolBelow&&py<y1)return b;
+    if(y1<=py&&(!best||y1>bounds(best)[3]))best=b;
+  }
+  return best;
+}
 // Entity.getOnPos: block at feet - 0.2, falling back to the highest block below.
-function onPos(world,x,y,z){
-  const py=y-.2;
-  let best=null;
-  for(const b of world){
-    const[x0,x1,y0,y1,z0,z1]=bounds(b);
-    if(x<x0||x>=x1||z<z0||z>=z1)continue;
-    if(py>=y0&&py<y1)return b;
-    if(y1<=py&&(!best||y1>bounds(best)[3]))best=b;
-  }
-  return best;
-}
+function onPos(world,x,y,z){return supportIn(world,x,z,y-.2,0)}
 // Entity.getBlockPosBelowThatAffectsMyMovement: block at feet - 0.5.
-function frictionBlock(world,x,y,z){
-  const py=y-.5000001;
-  let best=null;
-  for(const b of world){
-    const[x0,x1,y0,y1,z0,z1]=bounds(b);
-    if(x<x0||x>=x1||z<z0||z>=z1)continue;
-    if(py>=y0-1e-9&&py<y1)return b;
-    if(y1<=py&&(!best||y1>bounds(best)[3]))best=b;
-  }
-  return best;
-}
+function frictionBlock(world,x,y,z){return supportIn(world,x,z,y-.5000001,1e-9)}
 const slipOf=b=>b?(b.t==='ice'?PROFILE.ice:b.t==='blue-ice'||b.t==='blue'?PROFILE.blueIce:b.t==='slime'?PROFILE.slime:PROFILE.slip):PROFILE.slip;
 const surfaceUnder=(world,x,y,z)=>onPos(world,x,y,z);
 
@@ -178,6 +224,34 @@ export function sweep(world,x,y,z,dx,dy,dz,P=PROFILE){
   return{x:s.x,y:s.y,z:s.z,dx:r.dx,dy:r.dy,dz:r.dz};
 }
 
+// LocalPlayer.aiStep consumes the previous move's collision and counts taps in ticks.
+export function sprintInput(s,inp,slow,underwater=false){
+  const forward=!!inp.f&&!inp.b,eligible=forward&&(!slow||underwater);
+  if(s.sprintWindow>0)s.sprintWindow--;
+  if(inp.sneak||inp.sprintAllowed===false)s.sprintWindow=0;
+  if(inp.sprintAllowed===false||!forward)s.sprint=false;
+  else{
+    if((s.ground||underwater)&&!s.priorForward&&!s.priorSneak&&eligible&&!s.sprint){
+      if(s.sprintWindow>0||inp.sprintKey)s.sprint=true;
+      else s.sprintWindow=7;
+    }
+    if(eligible&&inp.sprintKey)s.sprint=true;
+    if(s.lastHit&&!s.lastMinor&&!underwater)s.sprint=false;
+  }
+  s.priorForward=eligible;s.priorSneak=!!inp.sneak;
+}
+
+// Entity.getInputVector uses normalized keyboard input, then rotates it by Java yaw.
+export function movementInput(inp,slow=false){
+  let x=Number(!!inp.r)-Number(!!inp.l),z=Number(!!inp.b)-Number(!!inp.f);
+  const factor=slow?F(F(.3)*F(.98)):F(.98);
+  x*=factor;z*=factor;
+  const len=x*x+z*z;
+  if(len>1){const m=Math.sqrt(len);x/=m;z/=m}
+  const a=indexFor(inp);
+  return {x,z,sin:SIN[a&65535],cos:-SIN[F(a+16384)&65535]};
+}
+
 // input: {f,b,l,r,jump,sneak,sprintKey,yaw}. Mutates state `s`; returns events.
 // env: {climbables:[full-block cells]} (legacy env.ladders is accepted).
 export function tick(s,inp,world,P=PROFILE,env=null){
@@ -186,51 +260,49 @@ export function tick(s,inp,world,P=PROFILE,env=null){
   // LocalPlayer.crouching drives KeyboardInput.tick(isMovingSlowly()).
   const standingFits=noCollision(world,bodyBox(s.x,s.y,s.z,P,'stand'));
   const crouchInput=sneak||!standingFits;
-  // KeyboardInput.tick: raw ±1, then ×0.3 while moving slowly; EntityLivingBase.aiStep ×0.98.
-  let fx=0,fz=0;
-  if(inp.f)fz-=1;if(inp.b)fz+=1;if(inp.l)fx-=1;if(inp.r)fx+=1;
-  if(crouchInput){fx*=P.sneakM;fz*=P.sneakM}
-  fx*=.98;fz*=.98;
-  const mag=Math.hypot(fx,fz);
-  const c=Math.cos(inp.yaw),sn=Math.sin(inp.yaw);
-  const wx=fx*c+fz*sn,wz=-fx*sn+fz*c;
+  const {x:fx,z:fz,cos:c,sin:sn}=movementInput(inp,crouchInput);
 
   // LivingEntity.aiStep: MIN_MOVEMENT_DISTANCE zeroing.
   if(Math.abs(s.vx)<P.thr)s.vx=0;if(Math.abs(s.vy)<P.thr)s.vy=0;if(Math.abs(s.vz)<P.thr)s.vz=0;
-  const wasG=s.ground,vy0=s.vy;
-
-  // LocalPlayer.aiStep sprint start (before super.aiStep/travel).
-  if(!inp.f)s.sprint=false;
-  else if(!crouchInput&&inp.sprintKey)s.sprint=true;
+  const wasG=s.ground,wasSprint=s.sprint;
+  sprintInput(s,inp,crouchInput);
+  const support=wasG?frictionBlock(world,s.x,s.y,s.z):null;
 
   const climbStart=climbableAt(env,s);
   // LivingEntity.aiStep jump gate: onGround only; ladders climb via the 0.2 impulse below.
   if(s.jcd>0)s.jcd--;
   if(!inp.jump)s.jcd=0;
   if(inp.jump&&s.ground&&s.jcd<=0){
-    s.vy=P.jumpV;s.jcd=P.jumpCD;ev.jumped=true;
-    if(s.sprint){s.vx-=Math.sin(inp.yaw)*P.boost;s.vz-=Math.cos(inp.yaw)*P.boost}
+    s.vy=F(P.jumpV)*(support?.t==='honey'?.5:1);s.jcd=P.jumpCD;ev.jumped=true;
+    if(s.sprint){s.vx-=F(sn*F(P.boost));s.vz-=F(c*F(P.boost))}
   }
 
   // LivingEntity.travel: ground friction/acceleration, then air.
-  const slip=wasG?slipOf(frictionBlock(world,s.x,s.y,s.z)):P.slip;
-  const f4=wasG?slip*P.adrag:P.adrag;
-  const f=P.gAcc?0.21600002/(slip*slip*slip):0; // algebraic equivalent of 1.8.9 0.16277136/(slip*0.91)^3
-  const Mt=s.sprint?P.sprintM:1;
-  const f5=wasG?P.gAcc*Mt*f:P.aAcc*Mt;
-  if(mag>1e-7){const sc=f5/Math.max(mag,1);s.vx+=wx*sc;s.vz+=wz*sc}
+  const slip=F(slipOf(support));
+  const f4=wasG?F(slip*F(P.adrag)):F(P.adrag);
+  // Player.aiStep sets flyingSpeed after travel, for use on the following tick.
+  const f5=wasG?F(F(F(P.gAcc)*(s.sprint?P.sprintM:1))*F(F(.21600002)/F(F(slip*slip)*slip))):
+    F(F(P.aAcc)*(wasSprint?P.sprintM:1));
+  const ax=fx*f5,az=fz*f5;
+  s.vx+=ax*c+az*sn;s.vz+=az*c-ax*sn;
 
   // LivingEntity.handleOnClimbable before move.
   if(climbStart){
     s.fallDistance=0;
-    s.vx=Math.max(-P.ladderDown,Math.min(P.ladderDown,s.vx));
-    s.vz=Math.max(-P.ladderDown,Math.min(P.ladderDown,s.vz));
-    if(s.vy<-P.ladderDown)s.vy=-P.ladderDown;
+    const limit=F(P.ladderDown);
+    s.vx=Math.max(-limit,Math.min(limit,s.vx));
+    s.vz=Math.max(-limit,Math.min(limit,s.vz));
+    if(s.vy<-limit)s.vy=-limit;
     if(sneak&&s.vy<0)s.vy=0;
   }
 
   // Entity.move.
-  const r=moveBody(world,s,s.vx,s.vy,s.vz,P,sneak);
+  let vy0=s.vy,dx=s.vx,dz=s.vz;
+  if(env?.web){
+    dx*=.25;dz*=.25;vy0*=F(.05);
+    s.vx=s.vy=s.vz=s.fallDistance=0;
+  }
+  const r=moveBody(world,s,dx,vy0,dz,P,sneak,inp.classicSneak);
   if(r.hitX)s.vx=0;
   if(r.hitZ)s.vz=0;
 
@@ -246,7 +318,8 @@ export function tick(s,inp,world,P=PROFILE,env=null){
   }
   // LivingEntity.handleRelativeFrictionAndCalculateMovement: climb after move.
   const climbEnd=climbableAt(env,s);
-  if((r.hitX||r.hitZ||inp.jump)&&climbEnd){s.vy=P.ladderUp;s.fallDistance=0}
+  const hit=(r.hitX&&Math.abs(dx-r.dx)>=MINOR)||(r.hitZ&&Math.abs(dz-r.dz)>=MINOR);
+  if((hit||inp.jump)&&climbEnd){s.vy=P.ladderUp;s.fallDistance=0}
   s.ladder=climbEnd;
 
   // SlimeBlock.stepOn: damp horizontal motion while resting.
@@ -257,23 +330,37 @@ export function tick(s,inp,world,P=PROFILE,env=null){
 
   // LocalPlayer.isHorizontalCollisionMinor + sprint cancellation.
   let minor=false;
+  const wx=fx*c+fz*sn,wz=-fx*sn+fz*c;
   const i2=wx*wx+wz*wz,j2=r.dx*r.dx+r.dz*r.dz;
-  if(i2>=1e-5&&j2>=1e-5){
+  if(hit&&i2>=MINOR&&j2>=MINOR){
     const dot=wx*r.dx+wz*r.dz;
     minor=Math.acos(Math.max(-1,Math.min(1,dot/Math.sqrt(i2*j2))))<0.13962634;
   }
-  if((r.hitX||r.hitZ)&&!minor)s.sprint=false;
-  s.lastHit=r.hitX||r.hitZ;s.lastMinor=minor;
+  s.lastHit=hit;s.lastMinor=minor;
 
+  // Entity.move applies inside-block effects and speed factors before travel drag.
+  if(!landed&&s.vy<-.08&&env?.honey){
+    const radius=F(P.w)/2;
+    for(const h of env.honey){
+      const d=Math.max(Math.abs(s.x-h.x),Math.abs(s.z-h.z));
+      if(s.y>=h.y-EPS||s.y+F(s.pose==='swim'?P.swimH:s.pose==='crouch'?P.crouchH:P.h)<=h.y-h.th+.001||
+         d<=7/16+radius+EPS||d>=.5+radius-.001)continue;
+      if(s.vy<-.13){const k=-.05/s.vy;s.vx*=k;s.vz*=k}
+      s.vy=-.05;s.fallDistance=0;break;
+    }
+  }
+  if(below&&(below.t==='honey'||below.t==='soul')&&s.y<below.y+(below.t==='honey'?9/16:5/8)+EPS){
+    s.vx*=F(.4);s.vz*=F(.4);
+  }
   // Entity.travel gravity/drag (no artificial terminal clamp).
-  s.vx*=f4;s.vz*=f4;s.vy=(s.vy-P.grav)*P.vdrag;
+  s.vx*=f4;s.vz*=f4;s.vy=(s.vy-P.grav)*F(P.vdrag);
   // Entity.checkFallDamage: accumulate only the clipped downward movement, reset when grounded.
-  if(s.ground)s.fallDistance=0;else if(r.dy<0)s.fallDistance-=r.dy;
+  if(s.ground)s.fallDistance=0;else if(r.dy<0)s.fallDistance=F(s.fallDistance-r.dy);
 
   // Player.updatePlayerPose runs at the end of the player tick.
   const canStand=noCollision(world,bodyBox(s.x,s.y,s.z,P,'stand'));
-  const canCrouch=noCollision(world,bodyBox(s.x,s.y,s.z,P,'crouch'));
-  const canSwim=noCollision(world,bodyBox(s.x,s.y,s.z,P,'swim'));
+  const canCrouch=canStand||noCollision(world,bodyBox(s.x,s.y,s.z,P,'crouch'));
+  const canSwim=canCrouch||noCollision(world,bodyBox(s.x,s.y,s.z,P,'swim'));
   if(canSwim){
     let pose=sneak||!canStand?'crouch':'stand';
     if(pose==='crouch'&&!canCrouch)pose='swim';

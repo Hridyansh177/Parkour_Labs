@@ -15,6 +15,21 @@ button{cursor:pointer}button:hover{border-color:var(--ac)}button.on{background:v
 .row{display:flex;gap:4px;flex-wrap:wrap}.row input{width:56px}#msg{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#000b;padding:6px 12px;border-radius:8px;display:none;max-width:70%}
 #hint{position:absolute;left:8px;bottom:8px;color:var(--mu);font-size:12px;background:#0008;padding:4px 8px;border-radius:6px;pointer-events:none}
 #pt{position:fixed;inset:44px 0 0 0;display:none;background:#000;z-index:5}#pt iframe{width:100%;height:100%;border:0}
+
+:root{--bg:#0d1120;--pn:#151c30;--ln:#35425e;--mu:#bac6df;--ac:#bcfa63}
+#top{background:linear-gradient(105deg,#31285a,#151c30 45%);overflow-x:auto;white-space:nowrap;gap:6px}
+#top b{padding:0 8px;color:white!important;font-weight:950;letter-spacing:.5px!important;transform:skew(-6deg)}
+#top b:before{content:"";display:inline-block;width:15px;height:15px;background:linear-gradient(var(--ac) 30%,#579e61 30% 50%,#8276bf 50%);vertical-align:-2px;margin-right:9px}
+#left,#right{padding:12px;scrollbar-color:#445174 var(--pn)}
+#left{border-right:1px solid var(--ln)}#right{border-left:1px solid var(--ln)}
+button,select,input,textarea{background:#202a42;border-color:var(--ln);accent-color:var(--ac)}
+button:hover{background:#303d5a}button.on,#bPub{background:var(--ac);color:#11182a;font-weight:700}
+#bPlay{border-color:#72e6ff;color:#72e6ff}
+#pal{gap:6px;margin-top:10px}#pal button{min-height:34px;font-size:12px;overflow-wrap:anywhere}
+#pal i{box-shadow:inset 0 -4px #0003,inset 0 2px #fff4}
+#hint,#msg{background:#10172bef;color:#eef1ff;border:1px solid #445174;padding:7px 10px}
+:focus-visible{outline:2px solid #72e6ff;outline-offset:1px}
+@media(max-width:900px){#left,#right{width:25vw;padding:6px}#pal{grid-template-columns:1fr}}
 </style></head><body>
 <div id="top"><b style="color:var(--ac);letter-spacing:2px">COURSE BUILDER</b>
 <button id="bNew">New</button><button id="bSave">Save draft</button><button id="bUndo">Undo</button><button id="bRedo">Redo</button>

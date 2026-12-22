@@ -1,6 +1,7 @@
 // Development / training courses. NOT part of the campaign: index.html adds them to the menu only when the page is opened
 // with ?dev (e.g. http://localhost:8080/?dev). The campaign list, progression and the 13 original courses are untouched.
 // "Mechanics Lab" has one station per mechanic, written entirely in the course-data schema (see course-builder.js).
+// "Bridge Lab" is the Phase 2 block-placing sandbox: a 10-block gap to bridge with wool.
 import {normalizeCourse} from './course-builder.js';
 
 const MECHANICS_LAB={
@@ -43,4 +44,12 @@ const MECHANICS_LAB={
   ]
 };
 
-export const DEV_COURSES=[MECHANICS_LAB].map(normalizeCourse);
+// Phase 2 sandbox: a 6x6 start at the origin, a 10-block gap, then a 6x6 finish pad. `buildBounds` is
+// read directly by index.html until Phase 3 adds it to the course schema.
+const BRIDGE_LAB={
+  id:'bridge-lab', name:'Bridge Lab', difficulty:'Training', category:'skill', estimate:'2 min', medals:[120,90,60], requires:[],
+  buildBounds:{x0:-6,x1:6,y0:-4,y1:8,z0:-22,z1:6},
+  sections:[{id:'main', steps:[{gap:10, width:6, role:'finish'}]}]
+};
+
+export const DEV_COURSES=[MECHANICS_LAB,BRIDGE_LAB].map(normalizeCourse);

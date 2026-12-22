@@ -1,1 +1,25 @@
-{"name": "parkour-lab", "version": "0.1.0", "type": "module", "scripts": {"test": "node tests/physics-tests.js && node tests/course-tests.js && node tests/mechanics-tests.js && node tests/training-tests.js && node tests/library-tests.js && node tests/editor-tests.js && node tests/lab-tests.js && node tests/practice-hud-tests.js && node tests/trace-tests.js && node tests/remix-tests.js", "probes": "node tests/technique-probes.js", "trace": "node tools/client-trace.js", "start": "node scripts/serve.js"}}
+{
+  "name": "parkour-lab",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-release.js",
+    "preview": "node scripts/release/scripts/serve.js 8081",
+    "test:release": "node tests/release-tests.js",
+    "test:performance": "node tests/performance-tests.js",
+    "test:progression": "node tests/progression-tests.js",
+    "test:rewards": "node tests/rewards-tests.js",
+    "test:profile": "node tests/profile-tests.js",
+    "test:cosmetics": "node tests/cosmetics-tests.js",
+    "test": "node tests/missions-tests.js && node tests/cosmetics-tests.js && node tests/profile-tests.js && node tests/rewards-tests.js && node tests/progression-tests.js && node tests/release-tests.js && node tests/performance-tests.js && node tests/physics-tests.js && node tests/course-tests.js && node tests/mechanics-tests.js && node tests/training-tests.js && node tests/library-tests.js && node tests/editor-tests.js && node tests/practice-hud-tests.js && node tests/trace-tests.js && node tests/remix-tests.js && node scripts/check-html.js && node tests/round-resources-tests.js && node tests/block-skins-tests.js && node tests/box-world-tests.js && node tests/box-parity-tests.js && node tests/building-tests.js && node tests/obstacles-tests.js && node tests/hardness-tests.js && node tests/patterns-tests.js && node tests/java-movement-tests.js && node tests/third-person-tests.js && npm run test:launch && npm run test:trials",
+    "test:resources": "node tests/third-person-tests.js && node tests/round-resources-tests.js && node tests/block-skins-tests.js && node tests/campaign-scenery-tests.js",
+    "test:launch": "node tests/launch-tests.js && node tests/board-tests.js && node tests/launch-ui-tests.js && node tests/menu-credit-tests.js",
+    "test:trials": "node tests/trials-tests.js && node tests/mcc28-tests.js && node tests/trials-route-tests.js",
+    "probes": "node tests/technique-probes.js",
+    "trace": "node tools/client-trace.js",
+    "hardness": "node tools/hardness-report.js",
+    "patterns": "node tools/patterns-report.js",
+    "start": "node scripts/serve.js",
+    "check:html": "node scripts/check-html.js"
+  }
+}

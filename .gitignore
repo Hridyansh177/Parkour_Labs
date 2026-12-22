@@ -1,1 +1,20 @@
+# Generated builds, dependencies and local scores
 Parkour-Lab/
+scripts/release/
+node_modules/
+.parkour-scores.json*
+*.log
+.env
+.env.*
+!.env.example
+
+# Local drafts, review captures and handoffs
+/.local-review/
+/opencode.json
+/docs/opencode/
+/docs/superpowers/
+/docs/CLAUDE-HANDOFF.md
+/*.rar
+/*.patch
+.DS_Store
+Thumbs.db

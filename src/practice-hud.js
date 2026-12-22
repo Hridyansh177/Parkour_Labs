@@ -91,3 +91,26 @@ export function keyRows(down,B){
     [k('Space',B.jump,true)]
   ];
 }
+
+// Keep cumulative times from one completed PB. A shortcut can skip a checkpoint,
+// so compare course numbers rather than the order in which pads were touched.
+export function createSplits(best,saved){
+  const baseline=saved?.time===best?saved?.times:null;
+  const rows=[],times={};
+  const difference=(time,ref)=>Number.isFinite(ref)?Math.round((time-ref)*100)/100:null;
+  return {
+    rows,
+    mark(number,time){
+      times[number]=time;
+      const row={number,time,delta:difference(time,baseline?.[number])};
+      rows.push(row);
+      return row;
+    },
+    finish(time){
+      const pb=best===undefined||time<best;
+      // Old saves have only a finish time. A tie can supply the missing splits.
+      const record=pb||(!baseline&&time===best)?{time,times}:null;
+      return {pb,record,delta:difference(time,best)};
+    }
+  };
+}

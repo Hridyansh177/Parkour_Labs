@@ -5,6 +5,7 @@
 //   Player.POSES / updatePlayerPose.
 // There are no assists in the engine: no jump buffer, wall jump, ladder jump-off or sprint-slide.
 import {PROFILE,createState,tick,sweep} from '../src/physics.js';
+import {BoxWorld} from '../src/box-world.js';
 import {COURSES,build} from '../src/courses.js';
 let pass=0,fail=0;const ok=(n,c,i='')=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+n+(i?'  '+i:''))};
 const near=(a,b,e=1e-6)=>Math.abs(a-b)<e;
@@ -17,7 +18,7 @@ const S0=()=>{const s=createState(0,.01,0);for(let i=0;i<3;i++)tick(s,IDLE,[slab
 
 // 2. Jump apex. 1.18.1 keeps the final 0.003016 tick (threshold .003), unlike 1.8.9 (.005).
 {const s=S0();let max=0;tick(s,{...IDLE,jump:true},[slab]);for(let i=0;i<30;i++){max=Math.max(max,s.y);tick(s,IDLE,[slab])}
- ok('jump apex = 1.252203 (1.18.1)',near(max,1.2522033525119995,1e-9),`apex=${max.toFixed(6)}`)}
+ ok('jump apex = 1.252203 (1.18.1)',near(max,1.2522033402537238,1e-9),`apex=${max.toFixed(6)}`)}
 
 // 3. Jump tick + 11 airborne ticks = 12 loop iterations on a flat jump
 {const s=S0();let n=0;tick(s,{...IDLE,jump:true},[slab]);n=1;while(!s.ground&&n<40){tick(s,IDLE,[slab]);n++}
@@ -77,10 +78,10 @@ const S0=()=>{const s=createState(0,.01,0);for(let i=0;i<3;i++)tick(s,IDLE,[slab
 {const head={x:0,y:3,z:-3,w:6,d:1,t:'wall',th:6},s=S0();s.z=1;
  for(let i=0;i<20;i++)tick(s,{yaw:0,f:true,sprintKey:true},[slab,head]);
  ok('head-on wall cancels sprint',s.sprint===false)}
-const scrape=(yaw)=>{const wall={x:1.2,y:3,z:-1,w:1,d:8,t:'wall',th:6},s=S0();s.x=-1;s.z=2;
+const scrape=(yaw)=>{const wall={x:1.2,y:3,z:-1,w:1,d:24,t:'wall',th:6},s=S0();s.x=.25;s.z=2;
  for(let i=0;i<30;i++)tick(s,{yaw,f:true,sprintKey:true},[slab,wall]);return s};
-{const s=scrape(-.10);ok('glancing scrape < 8 deg keeps sprint',s.sprint===true&&s.lastMinor===true,`minor=${s.lastMinor}`)}
-{const s=scrape(-.25);ok('scrape > 8 deg cancels sprint',s.sprint===false)}
+{const s=scrape(-.10);ok('glancing scrape < 8 deg keeps sprint',s.lastHit&&s.sprint===true&&s.lastMinor===true,`minor=${s.lastMinor}`)}
+{const s=scrape(-.25);ok('scrape > 8 deg cancels sprint',s.lastHit&&!s.lastMinor&&s.sprint===false)}
 
 // 11. Sprint + crouch: a sprint that is already active survives crouching; it cannot start while crouched
 {const s=S0();for(let i=0;i<10;i++)tick(s,{yaw:0,f:true,sprintKey:true},[slab]);
@@ -97,7 +98,7 @@ const scrape=(yaw)=>{const wall={x:1.2,y:3,z:-1,w:1,d:8,t:'wall',th:6},s=S0();s.
 {const slime={x:0,y:0,z:0,w:6,d:6,t:'slime'},s=createState(0,.01,0);for(let i=0;i<30;i++)tick(s,IDLE,[slime]);
  ok('standing on slime settles',s.ground&&s.y===0)}
 {const w={x:0,y:0,z:0,w:6,d:6,t:'slime'},s=createState(0,0,0);s.ground=true;s.on=w;s.vy=-.0784;s.vz=-.5;tick(s,IDLE,[w]);
- const d0=.4+.0784*.2;ok('slime damps horizontal motion by 0.4 + 0.2|vy|',near(Math.abs(s.vz),.5*d0*.8*.91,1e-9),`vz=${Math.abs(s.vz).toFixed(4)}`)}
+ const d0=.4+.0784*.2;ok('slime damps horizontal motion by 0.4 + 0.2|vy|',near(Math.abs(s.vz),.5*d0*Math.fround(Math.fround(.8)*Math.fround(.91)),1e-9),`vz=${Math.abs(s.vz).toFixed(4)}`)}
 {const slime={x:0,y:0,z:0,w:6,d:6,t:'slime'},s=createState(0,6,0);let bounced=false;
  for(let i=0;i<80;i++){const ev=tick(s,{...IDLE,sneak:true},[slime]);if(ev.bounced)bounced=true;if(s.ground)break}
  ok('sneak suppresses the slime bounce',!bounced)}
@@ -151,6 +152,31 @@ const slimeRate=(drop,g,up,w)=>{const P=build({steps:[[3,-drop,0,2,'slime'],[g,u
 {const a=slimeRate(3,2,2,3),b=slimeRate(2,2,1,3);
  ok('slime pattern "drop 3 -> bounce up 2" is completable',a>=60,`${a}% of jump timings`);
  ok('slime pattern "drop 2 -> bounce up 1" is completable',b>=60,`${b}% of jump timings`)}
+
+// 20. BoxWorld parity: tick/onPos/frictionBlock accept an array or a BoxWorld and see the same world
+const sameState=(a,b)=>Object.is(a.x,b.x)&&Object.is(a.y,b.y)&&Object.is(a.z,b.z)&&
+  Object.is(a.vx,b.vx)&&Object.is(a.vy,b.vy)&&Object.is(a.vz,b.vz)&&
+  Object.is(a.fallDistance,b.fallDistance)&&Object.is(a.jcd,b.jcd)&&
+  a.ground===b.ground&&a.sprint===b.sprint&&a.pose===b.pose&&a.on===b.on;
+
+{const stone={x:0,y:0,z:0,w:6,d:6,t:'n'},w=BoxWorld.fromSolids([stone]);
+ const a=createState(0,.01,0),b=createState(0,.01,0);
+ const inp={yaw:.3,f:true,l:true,sprintKey:true,jump:true};
+ let same=true;for(let i=0;i<200;i++){tick(a,inp,[stone]);tick(b,inp,w);if(!sameState(a,b))same=false}
+ ok('tick on a BoxWorld equals tick on the array (stone platform, 200 ticks sprint-jump)',same,
+   same?'':`a=(${a.x},${a.y},${a.z}) b=(${b.x},${b.y},${b.z})`)}
+
+{const ice={x:0,y:0,z:0,w:6,d:6,t:'ice'},stone={x:0,y:0,z:0,w:6,d:6,t:'n'};
+ const arr=[ice,stone],w=BoxWorld.fromSolids(arr),a=createState(0,.01,0),b=createState(0,.01,0);
+ for(let i=0;i<10;i++){tick(a,IDLE,arr);tick(b,IDLE,w)}
+ ok('onPos tie-break: ice and stone with equal tops, array order [ice, stone] → standing state.on is ice in both forms',
+   a.on===ice&&b.on===ice&&a.ground&&b.ground,`array=${a.on?.t} box=${b.on?.t}`)}
+
+{const thick={x:0,y:0,z:0,w:3,d:3,th:5,t:'n'},w=BoxWorld.fromSolids([thick]);
+ const a=createState(0,6,0),b=createState(0,6,0);let same=true;
+ for(let i=0;i<80;i++){tick(a,IDLE,[thick]);tick(b,IDLE,w);if(!sameState(a,b))same=false}
+ ok('thick platform th=5 landing',same&&a.y===0&&b.y===0&&a.ground&&b.ground&&a.on===thick&&b.on===thick,
+   `a=(${a.x},${a.y},${a.z}) b=(${b.x},${b.y},${b.z})`)}
 
 console.log(`\n${pass} passed, ${fail} failed, max gaps: sprint ${mSprint}, walk ${mWalk}, sprint +1 ${mUp}`);
 process.exit(fail?1:0);

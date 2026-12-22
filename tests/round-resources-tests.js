@@ -1,0 +1,227 @@
+import assert from 'node:assert/strict';
+import * as resources from '../src/round-resources.js';
+
+const released=[];
+const pool=resources.createRoundPool(2,item=>released.push(item.id));
+const get=id=>pool.get(id,()=>({id}));
+const a=get('a'),b=get('b');
+assert.equal(get('a'),a);
+pool.endRound();
+assert.equal(get('b'),b);
+assert.equal(get('a'),a);
+get('c');
+assert.deepEqual(released,[],'assets in use survive a large round');
+pool.endRound();
+assert.deepEqual(released,['b'],'least recently used asset released first');
+assert.equal(pool.size,2);
+assert.equal(get('a'),a);
+get('d');
+assert.deepEqual(released,['b','c']);
+assert.equal(pool.owns(a),true);
+assert.equal(pool.owns({}),false);
+for(let i=0;i<100;i++){pool.endRound();get(i)}
+assert.equal(pool.size,2);
+assert.equal(new Set(released).size,released.length);
+console.log('Round resource reuse, eviction and ownership passed');
+
+import {MAIN_ROUTES,buildCourse} from '../src/courses.js';
+import {OBSTACLE_COURSES} from '../src/obstacle-courses.js';
+import {generateClassic} from '../src/remix.js';
+import {RANKS} from '../src/remix-rules.js';
+import {generateMixed,compileMixed} from '../src/mixed.js';
+
+// Unit box in +X, -X, +Y, -Y, +Z, -Z order, with 4 distinct vertices per face.
+const cube={position:[],normal:[],uv:[],index:[],edges:[-.5,-.5,-.5,.5,-.5,-.5]};
+for(let face=0;face<6;face++){
+ const axis=face>>1,n=[0,0,0];n[axis]=face%2?-1:1;
+ for(let i=0;i<4;i++){
+  const p=n.map(v=>v/2);
+  p[axis===0?2:0]=(i%2)-.5;p[axis===1?2:1]=(i>>1)-.5;
+  cube.position.push(...p);cube.normal.push(...n);cube.uv.push(i%2,i>>1);
+ }
+ cube.index.push(...[0,1,2,2,1,3].map(i=>4*face+i));
+}
+const blocks=[{x:2,y:4,z:1,w:2,d:3,th:.5},{x:0,y:0,z:0,w:1,d:1}];
+const buf=resources.packTerrain(cube,blocks,true);
+assert.deepEqual([...buf.edges],[1,3.5,-.5,3,3.5,-.5,-.5,-1,-.5,.5,-1,-.5]);
+assert.deepEqual([...buf.position.slice(0,3)],[3,3.5,-.5]);
+assert.deepEqual([...buf.uv.slice(6,8)],[3,.5]);
+assert.deepEqual([...buf.uv.slice(22,24)],[2,3]);
+assert.deepEqual([...buf.uv.slice(38,40)],[2,.5]);
+// Mixed Insane 307080 has a 2.5-wide landing followed by a 2.25-wide runway.
+const pads=[{x:1,y:0,z:-25.5,w:2.5,d:2},{x:0,y:0,z:0,w:2.25,d:1.75,th:.5}];
+const fitted=resources.packTerrain(cube,pads,true);
+assert.deepEqual([...fitted.edges.slice(0,6)],[-.25,-1,-26.5,2.25,-1,-26.5]);
+assert.deepEqual([...fitted.uv.slice(22,24)],[3,2]);
+assert.deepEqual([...fitted.uv.slice(70,72)],[2,2]);
+assert.deepEqual([...fitted.uv.slice(86,88)],[2,.5]);
+assert.equal(buf.index[36],24);
+assert.deepEqual([...buf.normal.slice(72)],cube.normal);
+assert.equal(resources.packTerrain(cube,blocks,false).edges,null);
+assert.ok(resources.packTerrain(cube,Array(2800).fill(blocks[0]),false).index instanceof Uint32Array);
+
+function checkTiles(platforms,data=resources.packTerrain(cube,platforms,true)){
+ for(const [i,p] of platforms.entries()){
+  // The +X face still reaches the true platform edge, even for fractional widths.
+  assert.equal(data.position[i*72],Math.fround(p.x+p.w/2));
+  assert.equal(data.position[i*72+2],Math.fround(p.z-p.d/2));
+  const width=Math.max(1,Math.round(p.w)),depth=Math.max(1,Math.round(p.d));
+  for(let face=0;face<6;face++){
+   const end=i*48+face*8+6;
+   assert.equal(data.uv[end],face<2?depth:width);
+   assert.equal(data.uv[end+1],face===2||face===3?depth:Math.fround(p.th||1));
+  }
+ }
+}
+// Cover sub-block widths and both sides of rounding boundaries independently of RNG.
+const sizes=Array.from({length:256},(_,i)=>({
+ x:i,y:0,z:-i,w:(i+1)/16,d:(256-i)/16,th:i%2?1:.5
+}));
+checkTiles(sizes);
+checkTiles(sizes,resources.packTerrain(cube,sizes,false));
+for(const difficulty of RANKS)for(const seed of ['307080','31']){
+ const options={seed,difficulty,randomObstacles:true,fullRun:true};
+ checkTiles(buildCourse(generateClassic(options).course).solids);
+ checkTiles(compileMixed(generateMixed(options).course).solids);
+}
+
+const groups=resources.groupTerrain([...blocks,{...blocks[0],z:89}],p=>'same');
+assert.equal(groups.length,2);
+const route={seed:'31',difficulty:'Advanced',randomObstacles:true,fullRun:true};
+for(const [label,courses] of [['Campaign',MAIN_ROUTES],['Obstacles',OBSTACLE_COURSES],
+ ['Classic',[generateClassic(route).course]],['Mixed',[generateMixed(route).course]]]){
+ let count=0,batches=0;
+ for(const c of courses){
+  const solids=(label==='Mixed'?compileMixed(c):buildCourse(c)).solids;
+  const before=JSON.stringify(solids);
+  const chunks=resources.groupTerrain(solids,p=>p.color??p.t);
+  count+=solids.length;batches+=chunks.length;
+  assert.equal(chunks.flatMap(c=>c.blocks).length,solids.length);
+  for(const {blocks} of chunks){
+   const data=resources.packTerrain(cube,blocks,label!=='Obstacles');
+   checkTiles(blocks,data);
+   assert.equal(data.position.length,blocks.length*72);
+   assert.equal(data.index.length,blocks.length*36);
+  }
+  assert.equal(JSON.stringify(solids),before);
+ }
+ assert.ok(batches<count);
+ console.log(label,count,'blocks in',batches,'terrain groups');
+}
+
+import {createCourse,checkpoint,practiceRows} from '../src/mcc28.js';
+const scene=new Set(),built=new Set(),disposed=new Set();
+const tiles=resources.createTileWindow(40,{
+ build(t){const item={t};built.add(item);return item},
+ attach(item){assert.ok(!scene.has(item)&&!disposed.has(item));scene.add(item)},
+ detach(item){assert.ok(scene.delete(item))},
+ release(item){assert.ok(!scene.has(item)&&!disposed.has(item));disposed.add(item)}
+});
+const map=createCourse(),ids=practiceRows.flatMap(row=>row.ids);
+assert.equal(ids.length,37);
+let peak=0;
+for(const detail of [false,true]){
+ map.detail=detail;
+ for(const id of ids){
+  map.near(checkpoint(id));
+  const visible=map.draw.filter(t=>!t.key.startsWith('wave'));
+  tiles.update(visible);
+  assert.ok(visible.filter(t=>t.world).every(t=>[...scene].some(i=>i.t===t)));
+  while(tiles.pending)tiles.prepare();
+  assert.deepEqual(new Set([...scene].map(i=>i.t)),new Set(visible));
+  assert.ok(built.size-disposed.size<=scene.size+40);
+  peak=Math.max(peak,scene.size);
+  const n=built.size;
+  tiles.update(visible);
+  assert.equal(built.size,n,'identical view reuses all tiles');
+ }
+}
+tiles.update([{key:'100,100'},{key:'101,101'}]);
+assert.equal(tiles.pending,2);
+tiles.prepare();
+assert.equal(tiles.pending,1);
+tiles.update([]);
+assert.equal(tiles.pending,0,'warp cancels stale builds');
+tiles.clear();
+assert.equal(scene.size,0);
+assert.equal(disposed.size,built.size);
+console.log('Trials · 37 practice challenges at both detail settings, peak visible tiles',peak);
+
+// Exercise the actual scene switch code with counted GPU stand-ins.
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {courses as trials} from '../src/mcc28.js';
+const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const attached=new Set(),allocated=new Set(),materials=new Set();
+class Resource{
+ constructor(){allocated.add(this)}
+ dispose(){assert.ok(allocated.delete(this),'double disposal')}
+}
+class Mesh extends Resource{
+ constructor(geometry,material){
+  super();this.isInstancedMesh=true;this.geometry=geometry;this.material=material;
+  this.instanceMatrix={setUsage(){}};this.instanceColor={};
+ }
+ setMatrixAt(){}
+ setColorAt(){}
+ traverse(fn){fn(this)}
+}
+class Vector{
+ set(){return this}
+ makeScale(){return this}
+ makeTranslation(){return this}
+ setPosition(){return this}
+ setHex(){return this}
+ expandByPoint(){}
+ getBoundingSphere(s){return s}
+}
+const ctx={...resources,createCourse,checkpoint,trials,G:{trial:{cp:ids[0]}},S:{scenery:false},
+ document:{createElement:()=>({getContext:()=>({fillRect(){}})})},
+ scene:{fog:{},add(o){attached.add(o)},remove(o){assert.ok(attached.delete(o))}},
+ THREE:{BoxGeometry:Resource,InstancedMesh:Mesh,Matrix4:Vector,Box3:Vector,Vector3:Vector,Color:Vector,Sphere:Vector,
+  CanvasTexture:Resource,MeshLambertMaterial:class extends Resource{constructor(p){super();this.map=p.map;materials.add(this)}},
+  MeshBasicMaterial:Resource},
+ assets:resources.createRoundPool(96,()=>assert.fail('unexpected eviction')),
+ geo:{},world:[],courseMeshes:[],disposeWool(){},campaignScene:()=>null,shownCourse:null,backdrop:null,
+ cpPads:[],cpTotal:0,routeA:null,routeB:null,rt:null,plats:[]};
+// Capture the Trials texture coordinates alongside each actual instance batch.
+import * as skins from '../src/block-skins.js';
+Object.assign(ctx,skins);
+const atlasSlots=new Set();
+ctx.THREE.InstancedBufferAttribute=class {
+ constructor(values,size){
+  assert.equal(size,2);
+  for(let i=0;i<values.length;i+=2){
+   assert.ok(values[i]>=0&&values[i]<4&&values[i+1]>=0&&values[i+1]<4);
+   atlasSlots.add(values[i]+4*(3-values[i+1]));
+  }
+ }
+};
+Resource.prototype.setAttribute=function(name,data){
+ if(name==='skinCell')this.skinCell=data;
+};
+const start=page.indexOf('let circuit=null;'),end=page.indexOf('function addTerrain(');
+runInNewContext(page.slice(start,end)+';this.switchCourse=load;this.teardown=disposeWorld;this.current=()=>circuit',ctx);
+for(let lap=0;lap<2;lap++){
+ let circuit;
+ for(const id of ids){
+  ctx.G.trial.cp=id;
+  ctx.switchCourse(trials[0]);
+  circuit??=ctx.current();
+  assert.equal(ctx.current(),circuit);
+  assert.equal(ctx.plats[0].z,checkpoint(id).z);
+  for(let i=0;i<25;i++)circuit.prepare();
+  assert.ok(attached.size>0);
+ }
+ ctx.teardown();
+ assert.equal(attached.size,0);
+ assert.equal(allocated.size,4,'only three shared materials and one texture stay warm');
+}
+assert.equal(materials.size,2,'switching rounds reuses Trials materials');
+console.log('74 Trials switches and both teardowns passed');
+assert.ok(atlasSlots.has(skins.skinFor('stone').tile)&&atlasSlots.size>=10,'Trials uses distinct skin cells');
+const shader={vertexShader:'#include <uv_vertex>'};
+[...materials].find(m=>m.map).onBeforeCompile(shader);
+assert.match(shader.vertexShader,/attribute vec2 skinCell/);
+assert.match(shader.vertexShader,/vUv = .*skinCell/);
+console.log(atlasSlots.size,'skin cells used across Trials');

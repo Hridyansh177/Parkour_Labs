@@ -1,0 +1,46 @@
+import {mkdirSync,readFileSync,writeFileSync,existsSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+
+const source=new URL('../',import.meta.url),out=new URL('release/',import.meta.url);
+function content(file){
+  const text=readFileSync(new URL(file,source),'utf8');
+  return file==='index.html'?text.replace(/\/\/ dev-only:start[\s\S]*?\/\/ dev-only:end/,'const DEV=false,DEV_COURSES=[];'):text;
+}
+
+// Follow this project's literal imports, including the worker's own module graph.
+export function graph(entries,initial=false){
+  const files=new Map();
+  function visit(file){
+    if(files.has(file))return;
+    if(!/^(?:src\/[\w-]+\.js|scripts\/mixed-worker\.js|index\.html|editor\.html|icon\.svg|launch\.css)$/.test(file))throw Error('Unexpected public file '+file);
+    const data=content(file);
+    files.set(file,data);
+    const url=new URL(file,source);
+    for(const [,kind,path] of data.matchAll(/\b(from\s+|import\s+|import\s*\(\s*|new Worker\(\s*|href=|src=)['"]((?:\.\.?\/)[\w./-]+\.js|icon\.svg|launch\.css)['"]/g)){
+      if(initial&&kind.includes('('))continue;
+      const dep=new URL(path,url);
+      if(!dep.href.startsWith(source.href))throw Error(path);
+      visit(dep.href.slice(source.href.length));
+    }
+  }
+  entries.forEach(visit);
+  return files;
+}
+
+export function build(){
+  const files=graph(['index.html','editor.html']);
+  const manifest='scripts/assets.json';
+  if(existsSync(out)&&!existsSync(new URL(manifest,out)))throw Error('Unrecognized release directory');
+  function write(file,data){
+    const url=new URL(file,out);
+    mkdirSync(new URL('.',url),{recursive:true});
+    writeFileSync(url,data);
+  }
+  write(manifest,JSON.stringify([...files.keys()].sort(),null,2));
+  for(const [file,data] of files)write(file,data);
+  for(const file of ['scripts/boards.js','scripts/serve.js'])write(file,content(file));
+  const {name,version,type}=JSON.parse(content('package.json'));
+  write('package.json',JSON.stringify({name,version,type,private:true,scripts:{start:'node scripts/serve.js'}},null,2));
+  return out;
+}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)console.log('Built',build().href);

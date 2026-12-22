@@ -188,6 +188,7 @@ export function inputFor(record,meta){
   const k=record.keys||{};
   return {
     yaw:engineYaw(record,meta),
+    javaYaw:meta.yawConvention==='minecraft'&&record.yaw!==undefined?(meta.yawUnits==='deg'?record.yaw:record.yaw/DEG):undefined,
     f:bool(k.forward??k.f),
     b:bool(k.back??k.b),
     l:bool(k.left??k.l),

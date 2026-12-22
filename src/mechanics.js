@@ -5,6 +5,7 @@
 //   * a ladder is a real block with a 3/16 collision panel mounted on the wall side; the block cell is CLIMBABLE;
 //   * a trapdoor is a 3/16 slab (closed) or a full-height 3/16 plate on the hinge side (open); both solid.
 import {bounds,PROFILE} from './physics.js';
+import {BoxWorld} from './box-world.js';
 
 export const TRAPDOOR_REACH=3;       // blocks: fallback targeting (no look pitch): distance from the eye to the nearest point
 export const TRAPDOOR_RAY_REACH=4.5; // blocks: crosshair targeting range
@@ -68,17 +69,82 @@ function rayBox(o,d,box){
     t0=Math.max(t0,a);t1=Math.min(t1,b);if(t0>t1)return null}
   return t0}
 
+// Trials uses the current outline for picking, including open gates. Keep
+// legacy course targeting and cooldown rules separate from these interactions.
+function trialDevices(rt,items){
+  const {world,env,ladderCells}=rt;
+  const devices=rt.devices=items.map(i=>{
+    const gate=i.kind==='gate',ns=i.hinge==='N'||i.hinge==='S';
+    const outline={x:i.x,y:i.y,z:i.z,w:ns?1:.25,d:ns?.25:1,th:1};
+    const {closed,open}=gate?{closed:{...outline,y:i.y+.5,th:1.5,t:'n',kind:'gate'},open:null}:trapdoorBoxes(i);
+    const td={...i,initialOpen:i.open,closedBox:closed,openBox:open,outline,collider:null};
+    if(!gate){
+      // Trapdoor facing is opposite the occupied edge. Only a matching
+      // ladder directly below makes the open cell climbable.
+      const facing={N:'S',S:'N',E:'W',W:'E'}[i.hinge];
+      const top=i.y+(i.half==='bottom'?13/16:0);
+      if(ladderCells.some(c=>c.facing===facing&&c.y===top-1&&Math.abs(i.x-c.x)<=c.w/2-.5&&Math.abs(i.z-c.z)<=c.d/2-.5))
+        td.extension={x:i.x,y:top,z:i.z,w:1,d:1,th:1,facing,kind:'ladder'};
+    }
+    return td;
+  });
+  let local=ladderCells;
+  rt.setNearby=cells=>{
+    local=cells;env.climbables=cells.concat(devices.filter(d=>d.extension&&d.open).map(d=>d.extension));
+  };
+  rt.setOpen=(td,open)=>{
+    if(td.collider)world.remove(td.collider);
+    td.open=open;td.collider=open?td.openBox:td.closedBox;
+    if(td.collider)world.add(td.collider);
+    if(td.extension)rt.setNearby(local);
+    if(rt.onTrapdoor)rt.onTrapdoor(td);
+  };
+  rt.reset=()=>{for(const td of devices)rt.setOpen(td,td.initialOpen)};
+  rt.reset();
+  rt.tick=()=>{};
+  rt.prompt=(s,yaw,pitch=0)=>{
+    const eye=[s.x,s.y+(s.pose==='swim'?.4:s.pose==='crouch'?1.27:EYE),s.z];
+    const dir=[-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];
+    let best=null,dist=TRAPDOOR_RAY_REACH;
+    for(const td of devices){
+      const hit=rayBox(eye,dir,td.kind==='gate'?td.outline:td.collider);
+      if(hit!==null&&hit<=dist){dist=hit;best=td}
+    }
+    if(!best)return null;
+    const hit=world.raycast(eye,dir,dist);
+    if(hit&&hit.src!==best.collider&&hit.t<dist-EP)return null;
+    return {td:best,action:best.open?'close':'open'};
+  };
+  rt.interact=(s,yaw,pitch)=>{
+    const target=rt.prompt(s,yaw,pitch);
+    if(!target)return {ok:false,reason:'none'};
+    const {td}=target;
+    if(td.kind==='gate'&&!td.open)td.reverse=td.turn?Math.sin(yaw)*td.turn>0:Math.cos(yaw)<0;
+    // Allow an overhead hatch to close over the player. updatePlayerPose
+    // resolves the new clearance at the end of the movement tick.
+    rt.setOpen(td,!td.open);
+    return {ok:true,td,open:td.open};
+  };
+  return rt;
+}
+
+export function mouseInteracts(mode='both',button){
+  return button===0?(mode==='both'||mode==='left'):button===2&&(mode==='both'||mode==='right');
+}
+
 export function createRuntime(compiled){
-  const world=compiled.solids.slice();
+  const world=BoxWorld.fromSolids(compiled.solids);
   const ladders=compiled.volumes.filter(v=>v.kind==='ladder').map(v=>({...v}));
   const cells=ladders.flatMap(ladderCells);
   const climbables=cells.filter(c=>c.enabled);
-  const trapdoors=compiled.interactives.filter(i=>i.kind==='trapdoor').map(makeTrapdoor);
+  const trapdoors=compiled.trial?[]:compiled.interactives.filter(i=>i.kind==='trapdoor').map(makeTrapdoor);
   const rt={world,ladders,ladderCells:cells,trapdoors,env:{climbables},onTrapdoor:null};
-  for(const c of climbables)world.push(ladderPanel(c));
-  for(const td of trapdoors)world.push(td.collider);
+  for(const c of climbables)world.add(ladderPanel(c));
+  if(compiled.trial)return trialDevices(rt,compiled.interactives);
+  for(const td of trapdoors)world.add(td.collider);
 
-  const swap=(td,open)=>{const from=td.collider;td.open=open;const at=world.indexOf(from);if(at>=0)world.splice(at,1);world.push(td.collider)};
+  // remove + add also moves the collider to the end of seq order, like the old splice + push.
+  const swap=(td,open)=>{const from=td.collider;td.open=open;world.remove(from);world.add(td.collider)};
   const overlapsPlayer=(box,s,P)=>{const[x0,x1,y0,y1,z0,z1]=bounds(box),w=P.w/2,h=s.pose==='crouch'?P.crouchH:s.pose==='swim'?P.swimH:P.h;
     return s.x+w>x0+EP&&s.x-w<x1-EP&&s.y+h>y0+EP&&s.y<y1-EP&&s.z+w>z0+EP&&s.z-w<z1-EP};
   // Would switching `td` put the new collision box inside the player? (never allowed: the player would be stuck in a solid)

@@ -232,6 +232,35 @@ The frozen 1.8.9 campaign tuples remain in `src/course-legacy.js` and
 `tests/fixtures/legacy-geometry.json` as adapter-test input only. The playable campaign uses the
 migrated definitions in `src/courses.js`.
 
+## Box world
+
+The runtime no longer scans the world as one array on every collision query. `src/box-world.js`
+clips each source solid into unit cells (the same idea as `VoxelShape`), stores the pieces in a
+`Map` keyed by `(ix,iz)` and `iy`, and `query` / `columnPieces` / `raycast` visit only the cells an
+AABB, a point column or a ray touches. Sources over 4,096 cells (the huge ground planes) are kept
+unclipped in an `oversized` list and tested directly, so loading stays bounded.
+
+`src/physics.js` keeps the array path byte-for-byte as the oracle. Internal adapters select it with
+`Array.isArray(world)`; for a `BoxWorld`, `boxesIn` merges the pieces of one source back into a
+single box (spec 7.3 rule 6) so a sweep that starts inside a large solid still behaves like the
+whole solid, and `supportIn` applies the point rules to `columnPieces`: half-open x/z, lowest `seq`
+wins a containing piece, otherwise the highest top at or below with earliest `seq` on ties. The
+returned support is always `piece.src`, never a piece.
+
+Clipping arithmetic is limited to `Math.min`/`Math.max` against integer cell edges. Every piece edge
+is therefore bit-identical to a source edge or an integer. A platform centred on an integer
+coordinate can split into half-block cells, so the parity gate includes `x = 0.0 / 0.5 / 1.0` and
+every platform edge, not only ordinary starts.
+
+`tests/box-world-tests.js` pins the index (clipping, strict queries, half-open columns, raycast,
+removal, oversized loading). `tests/box-parity-tests.js` is the gate: 101 worlds (campaign,
+library, training, dev, 15 Remix, every Technique Lab base/mastery) are driven for 1,500 ticks from
+the start and every checkpoint with identical seeded input; every numeric state field is
+`Object.is`-equal every tick, `state.on` matches by id and `solids.indexOf`, and
+`{jumped,landed,landSpeed,bounced,fell}` matches every tick. It also fuzzes 5,000 sweeps on the five
+largest worlds, runs the seam starts, requires at least 60% of compared ticks above the void line,
+and checks that a BoxWorld tick is not more than 3x the array tick on the largest course.
+
 ## Verification and tests
 
 `npm test` runs the whole suite against the same code the game runs:
@@ -248,11 +277,13 @@ migrated definitions in `src/courses.js`.
   head-hitter cap, ladder ascent, 4-block clearability, per-gap route feasibility.
 - `tests/library-tests.js` — the 15 block-grid library courses, geometry/labels, and replay of one
   stored start-to-finish input sequence per course through the current engine.
-- `tests/lab-tests.js` — the 21 Technique Labs, stage courses, overlap, reachability, head-hitter
-  cap, neo line geometry and landing searches, recovery behaviour.
 - `tests/editor-tests.js`, `tests/practice-hud-tests.js` — editor and HUD regression.
 - `tests/trace-tests.js` — parser/replayer self-tests on synthetic traces. This is harness
   determinism, not real-client evidence.
+- `tests/box-world-tests.js` — BoxWorld clipping, strict queries, half-open column lookups, free
+  cells, raycast, removal and oversized-source loading.
+- `tests/box-parity-tests.js` — array-vs-BoxWorld parity over every course, 5,000-sweep fuzzing per
+  large course, seam starts, void-line coverage and tick performance.
 - `npm run probes` — a report (not a pass/fail suite) of what the engine can currently do per
   technique.
 
@@ -261,7 +292,7 @@ reference and session archive in [`validation/`](validation/README.md). It repla
 per-tick client states through the same engine and reports the first divergent tick. No session has
 been recorded yet, so nothing has moved from **SIM** to **GAME**.
 
-Current state (2026-12-06): all suites pass (906 checks). The library analysis fixture was
+Current state (2026-12-10): all suites pass (1,174 checks). The library analysis fixture was
 regenerated against the current engine; every stored start-to-finish witness replays, including the
 six courses whose 1.8.9-era witnesses no longer matched. That is SIM evidence only.
 
