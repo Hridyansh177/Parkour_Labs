@@ -2,7 +2,7 @@
 
 A first-person browser parkour game by [Hridyansh Sethi](https://github.com/Hridyansh177). Learn a route, race your best ghost, or share a seed and see who can clear it fastest.
 
-[Launch roadmap](docs/ROADMAP.md) · [Player guide](docs/LAUNCH.md) · [Report a bug](https://github.com/Hridyansh177/Parkour_Labs/issues/new)
+[Launch roadmap](docs/ROADMAP.md) · [Multiplayer plan](MULTIPLAYER.md) · [Player guide](docs/LAUNCH.md) · [Report a bug](https://github.com/Hridyansh177/Parkour_Labs/issues/new)
 
 ## Play locally
 

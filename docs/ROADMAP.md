@@ -9,12 +9,12 @@ Unchecked items include playtests for features already available. Check them off
 ### 1. Gameplay HUD
 
 - [ ] Keep the timer, checkpoint count and next medal target readable without covering a landing. Test at 1280×720 and 1920×1080.
-- [ ] Add a minimal HUD and optional medal pace. Keep coordinates, timing diagnostics and keystrokes available on demand.
+- [x] Add a minimal HUD and optional medal countdown. Keep coordinates, timing diagnostics and keystrokes available on demand.
 
 ### 2. Finish and retry
 
-- [ ] Show the medal, time gained or lost against the personal best and the most costly split. Handle a first clear without a previous time.
-- [ ] Make retry immediate from the keyboard. Check that skipping the medal animation and enabling reduced motion both work.
+- [x] Show the medal, time gained or lost against the personal best and the most costly split. Handle a first clear without a previous time.
+- [x] Make retry immediate from the keyboard. Check that skipping the medal animation and enabling reduced motion both work.
 
 ### 3. First run and settings
 
@@ -57,5 +57,7 @@ Unchecked items include playtests for features already available. Check them off
 - [ ] Expand local boards into hosted leaderboards with score validation.
 - [ ] Share ghost races with friends asynchronously.
 - [ ] Support community maps with version checks and reporting.
-- [ ] Prototype live multiplayer races.
+- [x] Document [private rooms and ranked multiplayer](../MULTIPLAYER.md) in Phase 0.
+- [ ] Build the dedicated service and verify two local clients can connect without affecting solo play.
+- [ ] Playtest private races, then validate ranked Sprint with test accounts before enabling live ratings.
 - [ ] Rotate seasonal Parkour Trials events.

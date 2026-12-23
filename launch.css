@@ -183,3 +183,68 @@
 .swatches i{flex:1}
 .gearStage{position:relative;background:radial-gradient(ellipse at 50% 80%,#325749,transparent 70%),#102822}
 .gearStage .turnRunner{position:absolute;bottom:6px;left:6px;font-size:12px;padding:5px 8px;background:#142822;color:#f5ffef;border:1px solid #618578;box-shadow:none}
+
+/* Run HUD. Keep the center clear for jumps and the Obstacles countdown. */
+#hud{align-items:flex-start;gap:10px;color:#fff8e7;font:600 13px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.runPlate{background:#0b191aeb;padding:9px 13px;border-radius:3px;max-width:min(315px,46vw);box-sizing:border-box;overflow-wrap:anywhere}
+.runPlate:first-child{border-left:3px solid #ffd15a}
+.runPlate:last-child{border-right:3px solid #74e4bd}
+.clockRow,.routeRow{display:flex;align-items:center;gap:8px}
+.clockRow{color:#ffd15a;flex-wrap:wrap;row-gap:0}
+#hud #timer{font:800 26px/1.2 Consolas,monospace;letter-spacing:-.03em}
+#bestTime,#hud #fps,#ghostPace{font:600 12px/1.4 Consolas,monospace;color:#bad8ce}
+#runName{font-weight:750}
+#pace,#limit,#runRules,#hud #info,#right{font-weight:500;color:#dcece6}
+#limit,#pace{color:#ffe19a}
+#hud #info:not(:empty){margin-top:5px;max-width:32ch}
+#hud #split:not(:empty){font-size:13px}
+#routeStats{min-width:min(191px,38vw)}
+.routeRow{color:#8ef0cc}
+.routeRow>:last-child{margin-left:auto}
+.routeTrack{height:4px;background:#39534e;margin:6px 0}
+#routeFill{display:block;height:100%;background:#74e4bd;transform-origin:left}
+.details{color:#e0eee9;font-size:12px;white-space:nowrap}
+#hud.trial :is(#routeStats,#pace,#limit,#runRules),#hud:not(.trial) :is(#right,#trialMotion),
+#hud.minimal:not(.trial) :is(#runName,#bestTime,#pace,#info,#ghostPace,#velocity,#runRules),
+#hud.minimal:not(.limited) .details,
+#hud .clockRow span:empty{display:none}
+#hud.minimal .routeTrack{margin-bottom:0}
+#hud.minimal #routeStats{min-width:min(126px,36vw)}
+@media(max-width:850px){
+ #hud{inset:7px 7px auto;font-size:12px}
+ .runPlate{padding:6px 8px;max-width:45vw}
+ #hud #timer{font-size:22px}
+ .routeRow{flex-wrap:wrap;row-gap:0}
+ #hud.obstacle .runPlate{max-width:calc(50vw - 92px)}
+ #hud.obstacle #routeStats{min-width:0}
+}
+
+/* Finish recap. All actions are available during the medal reveal. */
+#ov .recap{max-width:580px;padding:20px clamp(14px,3vw,30px);border-top:3px solid #ffd15a}
+.recap h2{font:750 21px/1.25 system-ui;margin:0 0 12px;overflow-wrap:anywhere;color:#fff8e7}
+.recap>.award{display:flex;justify-content:center;align-items:center;gap:14px;text-align:left;color:var(--metal);margin-bottom:10px}
+.recap>.award strong{display:block;font:800 clamp(30px,5vw,46px)/1.08 Consolas,monospace;letter-spacing:-.035em;color:#fff8e7}
+.recap>.award span{font-size:14px;font-weight:700;color:var(--metal)}
+.runComparison{font-weight:750;font-variant-numeric:tabular-nums}
+.runComparison span,.runSummary,.ghostNote{font-size:14px;font-weight:500;color:#bad8ce}
+.runSummary,.runBonus{margin-top:4px}
+.runBonus{color:#ffda79}
+.recap .resultActions{margin:16px 0 0}
+#ov button[data-retry]::after{content:var(--retry-key);display:inline-block;margin-left:10px;font:700 13px/1.2 Consolas,monospace;border:1px solid currentColor;border-bottom-width:2px;padding:1px 5px;border-radius:3px}
+.runSplits{margin-top:14px;text-align:left}
+.legLoss{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px;color:#bfdacf;font-size:14px;margin:0 0 6px}
+.legLoss b{color:#fff8e7}
+.legLoss span{font:700 14px Consolas,monospace}
+.recap .splitTable{margin:0;width:100%}
+.recap .splitTable th,.recap .splitTable td{padding:5px 0}
+.recap .splitTable thead{font:600 13px system-ui}
+.recap .xpPanel{max-width:none;margin:14px 0 6px;padding:8px 12px}
+.recap .xpPanel progress{height:7px}
+.resultLinks:not(:empty){display:flex;justify-content:center;flex-wrap:wrap;gap:4px;margin-top:6px}
+.resultLinks button{font-size:14px;background:transparent;color:#9aebce;border:0;box-shadow:none;margin:0;padding:7px 10px}
+.resultLinks button:hover,.resultLinks button:focus-visible{text-decoration:underline;color:#fff}
+@media(max-height:720px){
+ #ov .recap{padding-block:14px}
+ .recap h2,.recap>.award{margin-bottom:6px}
+ .recap .resultActions,.recap .xpPanel,.runSplits{margin-top:10px}
+}

@@ -3,32 +3,67 @@
 export const skinNames=['stone','cobble','masonry','brick','plank','bark','wool','ice',
  'slime','metal','turf','dirt','sand','snow','basalt','grain'];
 
+// Trials' instance colors are also the defaults for ordinary terrain. Keep
+// palettes and matchers outside the lookup so every mode shares one copy.
+const dyes={white:0xf8fbff,light_gray:0xc1c4cb,gray:0x606577,black:0x292338,brown:0x805135,
+ red:0xd73944,orange:0xf98933,yellow:0xffd435,lime:0x96d34b,green:0x368352,cyan:0x28aead,
+ light_blue:0x74d7ff,blue:0x3558ca,purple:0x9145bf,pink:0xf395c0,magenta:0xce5abc};
+const colors={clay:0xc0c8dd,barrier:0,nether_portal:0xb252ff,
+ water:0x37a5ee,honey_block:0xffb434,chain:0x464758,sea_lantern:0xbaffec,
+ lantern:0xffcb54,red_glazed_terracotta:0xba3440,rail:0x684638,hay_block:0xe7ae34,
+ magma_block:0xff6123,beehive:0xebae50,bee_nest:0xf4ad40,honeycomb_block:0xf18c26,lava:0xff7a24,
+ fire:0xffbf46,cobweb:0xf3f4fa,bamboo:0x95c655,player_head:0xca9269,player_wall_head:0xce9a6c,
+ flower_pot:0xb94e30,gravel:0x857f7b,obsidian:0x251c38};
+const families=[
+ [/prismarine|warped|oxidized/,0x349797],[/leaf|leaves|moss|grass|vine|azalea|cactus|lily|roots/,0x65a848],
+ [/dark_oak/,0x60412b],[/spruce|barrel|ladder|chest/,0x98673d],[/birch|sandstone/,0xf7db9c],[/jungle|oak|planks|acacia/,0xc38b57],
+ [/nether|crimson/,0x643744],[/granite|brick$|^brick|terracotta|copper/,0xb9614c],
+ [/dirt|farmland|dripstone/,0x905935],[/diorite|calcite|quartz|wool/,0xf4efeb],[/glass/,0xb1e9ff],
+ [/blackstone|coal|bedrock/,0x423e52],[/amethyst|purpur/,0xad82cb],[/andesite|cobble/,0x858691]
+];
+function defaultTint(name){
+ if(Object.hasOwn(colors,name))return colors[name];
+ const dye=name.match(/^(light_blue|light_gray|[a-z]+)_/);
+ if(dye&&Object.hasOwn(dyes,dye[1]))return dyes[dye[1]];
+ for(const [pattern,color] of families)if(pattern.test(name))return color;
+ return 0xa2a2ad;
+}
+const aliases={
+ wood:'oak_planks',plank:'oak_planks',boards:'oak_planks',trapdoor:'oak_trapdoor',
+ fence:'oak_fence',gate:'oak_fence_gate',fence_gate:'oak_fence_gate',pot:'flower_pot',carpet:'white_carpet',
+ cobble:'cobblestone',masonry:'stone_bricks',bark:'oak_log'
+};
+
 export function skinFor(name,tint){
- const skin=(kind,color=tint??0xaaaeb3)=>({tile:skinNames.indexOf(kind),color});
+ if(Object.hasOwn(aliases,name))name=aliases[name];
+ const skin=(kind,color=tint??defaultTint(name))=>({tile:skinNames.indexOf(kind),color});
  if(name==='n'||/^stone(_slab|_stairs)?$/.test(name))return skin('stone',0xa6aaad);
  if(/andesite|diorite|granite|dripstone|deepslate/.test(name))return skin('stone');
- if(name==='smooth_stone')return skin('stone',0xc6c8c9);
+ if(name==='smooth_stone'||name==='smooth_stone_slab')return skin('stone',0xc6c8c9);
  if(name.includes('cobblestone'))return skin('cobble',name.startsWith('mossy')?0x899677:0x939699);
  if(/stone_brick/.test(name))return skin('masonry',0x9fa3a4);
  if(/brick/.test(name))return skin('brick');
- if(/blackstone|basalt|coal/.test(name))return skin('basalt',tint??0x514f5f);
- if(name==='wood'||name==='oak_planks'||name==='trapdoor'||name==='oak_trapdoor')return skin('plank',0xc79860);
+ if(name.includes('basalt'))return skin('basalt',tint??0x514f5f);
+ if(/blackstone|coal|obsidian/.test(name))return skin('basalt');
+ if(name==='gravel')return skin('dirt');
+ if(/^oak_(planks|trapdoor|slab|stairs|fence|fence_gate)$/.test(name))return skin('plank',0xc79860);
  if(/wood|log|hyphae|stem/.test(name))return skin('bark');
- if(/leaves|grass$|vine|azalea|moss_block/.test(name))return skin('turf');
+ if(/leaves|grass$|vine|azalea|moss_block|moss_carpet/.test(name))return skin('turf');
  if(/^(oak|dark_oak|acacia|birch|spruce|jungle|mangrove|warped|crimson|cherry)_/.test(name)||
     /planks|ladder/.test(name))return skin('plank');
- if(name==='white_wool'||name==='wool')return skin('wool',0xffffff);
- if(name.endsWith('_wool'))return skin('wool');
- if(name==='ice'||name==='packed_ice')return skin('ice',0x96dbff);
+ if(name==='white_wool'||name==='white_carpet'||name==='wool')return skin('wool',0xffffff);
+ if(name.endsWith('_wool')||name.endsWith('_carpet'))return skin('wool');
+ if(name==='ice'||name==='packed_ice'||name==='blue_ice')return skin('ice',0x96dbff);
  if(name==='slime'||name==='slime_block')return skin('slime',0x85e973);
  if(/iron_|metal/.test(name))return skin('metal',0xdce2e6);
  if(/copper|chain|anvil/.test(name))return skin('metal');
  if(/quartz/.test(name))return skin('snow',0xf1eae1);
  if(/glazed_terracotta/.test(name))return skin('masonry');
- if(/terracotta/.test(name))return skin('brick');
+ if(name==='flower_pot'||name.includes('terracotta'))return skin('brick');
  if(name==='grass_block'||name==='turf')return skin('turf',0x91cd60);
  if(name==='dirt')return skin('dirt',0x98643f);
- if(name.includes('sand'))return skin('sand',tint??0xffdfa2);
+ if(name==='sand')return skin('sand',tint??0xffdfa2);
+ if(name.includes('sand'))return skin('sand');
  if(name.includes('snow'))return skin('snow',0xf0faff);
  return skin('grain');
 }

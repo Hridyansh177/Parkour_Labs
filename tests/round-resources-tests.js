@@ -186,7 +186,9 @@ const ctx={...resources,createCourse,checkpoint,trials,G:{trial:{cp:ids[0]}},S:{
  cpPads:[],cpTotal:0,routeA:null,routeB:null,rt:null,plats:[]};
 // Capture the Trials texture coordinates alongside each actual instance batch.
 import * as skins from '../src/block-skins.js';
-Object.assign(ctx,skins);
+import * as textures from '../src/block-textures.js';
+import * as library from '../src/block-library.js';
+Object.assign(ctx,skins,textures,library);
 const atlasSlots=new Set();
 ctx.THREE.InstancedBufferAttribute=class {
  constructor(values,size){

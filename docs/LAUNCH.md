@@ -4,6 +4,10 @@ Run `npm start` and open http://localhost:8080. Use `npm run test:launch` for th
 
 ## Player guide
 
+- Press the restart key (T by default) on the results screen to retry immediately. Trials practice repeats the same challenge. Split rows compare cumulative times with the previous best. Most time lost compares individual sections, so you can lose time on one section and still set a record.
+
+- Settings → Run HUD switches between Standard and Minimal. Standard shows personal best, speed, falls and a medal target when available. The optional countdown shows time left to earn that medal. Minimal keeps the timer, checkpoint splits, progress and essential challenge limits. Trials keeps its challenge and scoring instructions. Press G for diagnostics and K for keystrokes by default.
+
 - Campaign has How to play, the daily Mixed challenge, Leaderboard and Profile. The daily changes at midnight UTC. Daily results use the date at generation, even if the run finishes after midnight. The server accepts today's board only.
 - Remix → Copy link includes the style, seed, difficulty, generation options and modifiers. Opening the link selects the route for generation. Shared links require the same game version. Localhost links work only for someone running a local copy.
 - R returns to a checkpoint. P saves a manual practice point on a stable platform in Campaign, Remix or a custom course. This makes the current run unranked. T starts a fresh ranked attempt. These keys are rebindable. Trials uses its challenge selector. Building courses use their own checkpoints.

@@ -29,3 +29,71 @@ assert.equal(saved.ghostKey,'');
 assert.equal(saved.replay,null);
 assert.match(hud.split.textContent,/Unranked/);
 console.log('Launch UI and gameplay loop checks passed');
+
+// Exercise the run display without WebGL and count text/markup writes on idle updates.
+{
+ let writes=0;
+ const nodes={};
+ function element(id){
+  return nodes[id]??={style:{},get textContent(){return this.value??''},
+   set textContent(value){this.value=value;writes++},set innerHTML(value){this.value=value;writes++}};
+ }
+ const settings={},state={tab:'campaign',t:5,falls:1,rules:{checkpointsActive:true,lives:Infinity},splits:{rows:[1]}};
+ const course={name:'Run',medals:[40,30,20],objective:'Jump'};
+ const display=new Function('document','hud','G','S','UI',`
+ let hudAt,timerAt,keysAt;
+ const PR={best:{id:35}},fmt=t=>t.toFixed(2)+'s',LIBRARY_COURSES=[],PS={sprint:true},
+ cpTotal=2,progress=()=>40,replay=null,trialHud=()=>['Trial','10 points'],rhythmHud=()=>'',
+ courseGoal=()=>G.obs?'Bridge':'',MODIFIER_IDS=[];
+ ${page.slice(page.indexOf('const runUI='),page.indexOf('function trialHud('))}
+ return {setupHud,updateRunHud};`)({getElementById:element},{classList:{toggle(){}}},state,settings,{info:element('info'),right:element('right')});
+ const start=c=>{display.setupHud(c,'id');display.updateRunHud(c,{})};
+ start(course);
+ assert.equal(nodes.checkCount.value,'CP 1/2');
+ assert.match(nodes.pace.value,/Silver.*25.0s left/);
+ assert.equal(nodes.info.value,'Jump');
+ writes=0;
+ for(let i=0;i<100;i++)display.updateRunHud(course,{});
+ assert.equal(writes,0);
+ state.t=13;settings.medalPace=false;
+ display.updateRunHud(course,{});
+ assert.equal(nodes.info.value,'');
+ assert.equal(nodes.pace.value,'Silver · 30.00s');
+ state.trial={};start({});
+ assert.equal(nodes.info.value,'Trial');
+ state.trial=null;state.obs={};start({});
+ assert.equal(nodes.info.value,'Bridge');
+ state.obs=null;start(course);
+ assert.equal(nodes.info.value,'Jump');
+ settings.minimalHud=true;state.rules.lives=3;state.tab='remix';
+ start({name:'Mixed',remix:{mods:{}}});
+ assert.equal(nodes.fallCount.value,'Falls 1/3');
+ console.log('HUD transitions and unchanged display checks passed');
+}
+
+// Compare individual legs against the previous PB, including a faster overall run.
+{
+ const view=new Function(page.slice(page.indexOf('function finishHeader('),page.indexOf('function finish(){'))+';return finishHeader')();
+ const course={name:'Sprint',medals:[22,16,12]};
+ assert.match(view(course,12,undefined,0),/First clear/);
+ assert.doesNotMatch(view(course,12,undefined,0),/Previous best/);
+ assert.match(view(course,12,12,0),/Matched personal best/);
+ assert.match(view(course,12,14,0),/−2.00s/);
+ assert.match(view(course,14,12,1),/\+2.00s/);
+ const recap=new Function('G','PR','bestKey','fmt',page.slice(page.indexOf('function splitLabel('),page.indexOf('function runXP('))+';return finishSplits()');
+ const finish=rows=>recap({course,t:12,splits:{rows,finish:()=>({delta:-1})}},{},()=>'',t=>t.toFixed(2)+'s').html;
+ assert.match(finish([{number:1,time:4,delta:-2},{number:2,time:9,delta:-.5}]),/CP 1 → CP 2.*\+1.50s/);
+ assert.doesNotMatch(finish([{number:2,time:6,delta:null}]),/Most time lost/);
+ let clicks=0;
+ const overlay={querySelector:()=>({click(){clicks++}})};
+ const retry=new Function('ov','G','B',page.slice(page.indexOf('function retryFromResult('),page.indexOf('function quickRetry('))+';return retryFromResult')(overlay,{done:true,paused:true},{restart:'KeyY'});
+ const event={code:'KeyY',preventDefault(){}};
+ assert.equal(retry({...event,code:'KeyT'}),false);
+ assert.equal(retry({...event,repeat:true}),false);
+ assert.equal(retry({...event,target:{matches:()=>true}}),false);
+ assert.equal(retry(event),true);
+ overlay.querySelector=()=>null;
+ assert.equal(retry(event),false);
+ assert.equal(clicks,1);
+ console.log('Finish comparisons, segment loss and remapped retry passed');
+}

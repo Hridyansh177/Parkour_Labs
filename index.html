@@ -7,7 +7,6 @@
 html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
 canvas{display:block;width:100%;height:100%}
 #hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;font-variant-numeric:tabular-nums}
-.box{background:rgba(16,20,26,.78);border:1px solid #2a3442;border-radius:8px;padding:8px 12px;font-size:14px;line-height:1.5}
 #timer{font-size:28px;font-weight:700;color:var(--ac)}#info{max-width:360px}
 .rhythm{display:grid;grid-template-columns:122px 1fr;align-items:center;gap:3px 8px;margin-top:7px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--beat)}
 .rhythm span{background:#ffffff26;height:5px;border-radius:2px;overflow:hidden;min-width:70px}.rhythm i{display:block;height:100%;background:currentColor}
@@ -107,7 +106,6 @@ button:active:enabled{transform:translateY(2px)}
 .sub,.card small,.filters label{color:#c1d3cb}.sub,code{overflow-wrap:anywhere}
 .track{display:flex;gap:14px;align-items:center;margin:14px 0}.track progress{flex:1;height:10px}
 .route{text-align:left;padding:14px;margin:0;overflow-wrap:anywhere}.route .cardtop{color:var(--ac);margin-bottom:8px}.route small{margin-top:5px}
-#hud{align-items:flex-start}.box{background:#0d1b18dc;border:0;border-radius:3px}#timer{font-size:28px}
 .result{text-align:center}.award{display:block;color:var(--ac);margin-bottom:10px}.result small{display:block;font-size:14px}
 @media(prefers-reduced-motion:no-preference){.vista svg{animation:arrive .24s ease-out}@keyframes arrive{from{opacity:.65;transform:translateY(5px)}}}
 @media(max-width:760px){
@@ -115,7 +113,7 @@ button:active:enabled{transform:translateY(2px)}
  .chooser nav{display:flex;overflow:auto}.chooser nav button{flex:none;width:auto;min-height:42px}
  .brief{padding:18px 0 20px 18px}.brief h2{font-size:26px}.brief p{font-size:13px}
  .chooser .line{padding:10px 6px;gap:8px}.line small{text-align:right}
- .pn.wide:not(:has(#feature)){padding:12px}.box{font-size:12px;max-width:43vw}
+ .pn.wide:not(:has(#feature)){padding:12px}
 }
 @media(max-width:510px){#feature{display:block;position:relative;min-height:0}.vista{width:52%;position:absolute;right:0;bottom:0;pointer-events:none}.brief{padding-right:12px}.brief p{margin-bottom:22px}.brief button.pri{padding:10px 14px}.chooser{margin-top:10px}.line span:last-child{display:none}}
 .trialStrip{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;margin:18px 0;padding-bottom:14px;border-bottom:1px solid #41584e;font-weight:700}
@@ -137,7 +135,26 @@ button:active:enabled{transform:translateY(2px)}
 <link rel="icon" href="icon.svg"><link rel="stylesheet" href="launch.css"></head><body>
 <div id="dbg"></div>
 <div id="ks"></div>
-<div id="hud" style="display:none"><div class="box"><div id="timer">0.00</div><div id="fps"></div><div id="lesson"></div><div id="split" role="status"></div><div id="info"></div></div><div class="box" id="right"></div></div>
+<div id="hud" style="display:none">
+ <div class="runPlate">
+  <div id="runName"></div>
+  <div class="clockRow">
+   <svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M6 0h6v2h-2v2h3v2h2V4h2v3h-2v1h2v8h-2v2h-2v2H5v-2H3v-2H1V8h2V6h2V4h3V2H6zM5 8H3v8h2v2h8v-2h2V8h-2V6H5z"/><path d="M8 8h2v4h3v2H8z"/></svg>
+   <span id="timer">0.00</span><span id="bestTime"></span><span id="fps"></span>
+  </div>
+  <div id="split" role="status"></div><div id="lesson"></div>
+  <div id="pace"></div><div id="limit"></div><div id="runRules"></div><div id="info"></div>
+ </div>
+ <div class="runPlate">
+  <div id="right"></div><div id="trialMotion"></div>
+  <div id="routeStats">
+   <div class="routeRow"><svg width="14" height="16" viewBox="0 0 14 16" fill="currentColor" aria-hidden="true"><path d="M1 0h2v1h6v2h5v7H8V8H3v8H1z"/></svg><span id="checkCount"></span><b id="routePct"></b></div>
+   <div class="routeTrack"><i id="routeFill"></i></div>
+   <div class="routeRow details"><span id="velocity"></span><span id="fallCount"></span></div>
+   <div id="ghostPace"></div>
+  </div>
+ </div>
+</div>
 <div id="obsTier"></div><div id="obsClock"></div>
 <div id="toast"></div><div id="prompt"></div>
 <div id="xh"></div>
@@ -146,7 +163,10 @@ button:active:enabled{transform:translateY(2px)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="module">
 import {createRoundPool,groupTerrain,packTerrain,createTileWindow} from './src/round-resources.js';
-import {skinFor,skinPixels,skinNames} from './src/block-skins.js';
+import {skinFor} from './src/block-skins.js';
+import {createSkinTextures,createBlockAtlas} from './src/block-textures.js';
+import {appendMapBlock,blockBatch,courseModels} from './src/block-library.js';
+import {editorSkin} from './src/editor-skins.js';
 import {createProgress,validProgress,levelInfo,credit,prestige} from './src/progression.js';
 import {missionBoard,validMissions} from './src/missions.js';
 import {items,slots,available,choose,equipped,validCosmetics,makeTrail,trailLimit} from './src/cosmetics.js';
@@ -192,7 +212,7 @@ import {ROOFTOP,FIRE_ESCAPE} from './src/courses.js';
 import {TRAINING_COURSES} from './src/training-courses.js';
 import {randomSeed,runRules,RANKS,MODIFIERS,MODIFIER_IDS} from './src/remix-rules.js';
 let generateRemix,remixId,mixedId,obstacleLayout,compileMixed,classicThemes,themeForSeed,mixedScenery;
-import {createRuntime,ladderPanelBox,mouseInteracts} from './src/mechanics.js';
+import {createRuntime,mouseInteracts} from './src/mechanics.js';
 import {createTimingTracker,overlayLines,keyRows,createSplits} from './src/practice-hud.js';
 import {createRun,multiplierFor,formatClock,formatTier} from './src/obstacle-run.js';
 let trials=[],trialRun,createCourse,checkpoint,courseData,practiceRows,createPractice;
@@ -243,7 +263,12 @@ if(S.mousePercent===undefined){
  // Keep customised turn rates close to the old linear slider on migration.
  S.mousePercent=S.sens===1?100:Math.max(0,Math.min(200,Math.round((Math.cbrt(.0022*(S.sens||1)*180/Math.PI/1.2)-.2)*200/.6)));
  if(S.fov===75)S.fov=70;
- S.bob=S.shake!==false;
+ L.set('pl_set',S);
+}
+// Older saves enabled bobbing automatically. Start steady until the player opts in.
+if(!S.bobDefaultUpdated){
+ S.bob=false;
+ S.bobDefaultUpdated=true;
  L.set('pl_set',S);
 }
 const BD={f:'KeyW',b:'KeyS',l:'KeyA',r:'KeyD',jump:'Space',sneak:'ShiftLeft',sprint:'ControlLeft',view:'KeyV',resp:'KeyR',restart:'KeyT',mark:'KeyP',use:'KeyE',leave:'KeyQ',dbg:'KeyG',keys:'KeyK'};
@@ -539,18 +564,21 @@ function createTrailView(){
  return {draw,clear,select,get mesh(){return mesh},get enabled(){return !!item}};
 }
 const trailView=createTrailView();
-// Keep small immutable assets warm between courses. A textured material owns
-// its map. Per-run instance buffers, signs and merged terrain stay local.
-const assets=createRoundPool(96,item=>{item.map?.dispose();item.dispose()});
+// The 16 repeatable block textures outlive pooled tint materials. The atlas
+// belongs to its material. Instance buffers and merged terrain stay local.
+const skinTexture=createSkinTextures(THREE,document);
+const assets=createRoundPool(96,item=>{
+ if(item.map&&!skinTexture.owns(item.map))item.map.dispose();
+ item.dispose();
+});
 const plainBox=(w,h,d)=>assets.get('box:'+w+','+h+','+d,()=>new THREE.BoxGeometry(w,h,d));
 const outlineFor=g=>assets.owns(g)?assets.get('edge:'+g.uuid,()=>new THREE.EdgesGeometry(g)):new THREE.EdgesGeometry(g);
 const pillar=()=>assets.get('pillar',()=>new THREE.CylinderGeometry(.5,.5,6,12,1,true));
 const unitEdges=new THREE.EdgesGeometry(geo);
 const unitCube={position:geo.attributes.position.array,normal:geo.attributes.normal.array,
  uv:geo.attributes.uv.array,index:geo.index.array,edges:unitEdges.attributes.position.array};
-const mat=t=>t==='trapdoor'?skinMaterial(t):assets.get('role:'+t,()=>new THREE.MeshLambertMaterial({color:MAT[t]}));
-const cmat=c=>assets.get('color:'+c,()=>new THREE.MeshLambertMaterial({color:c}));
-const zoneMat=new THREE.MeshBasicMaterial({color:0xc89a5c,transparent:true,opacity:.1,depthWrite:false});
+const mat=t=>MAT[t]===undefined?skinMaterial('stone'):tintedSkin(skinFor('metal').tile,MAT[t]);
+const cmat=color=>tintedSkin(skinFor('stone').tile,color);
 const beamMat=t=>assets.get('beam:'+t,()=>new THREE.MeshBasicMaterial({color:MAT[t],transparent:true,opacity:.25,side:2}));
 let world=[],plats=[],rt=null,builder=null,woolMesh=null,woolOutline=null,heldWool=null,swingStart=-Infinity,swingBreak=false;
 // Placed blocks: one InstancedMesh for every wool block. Slots below count stay packed; removal
@@ -565,7 +593,7 @@ function woolRemove(s){if(!woolMesh)return;const slot=woolSlot.get(s);if(slot===
 function ensureWoolMesh(){
  if(woolMesh)return;
  woolFree.length=0;for(let i=WOOL_CAP-1;i>=0;i--)woolFree.push(i);woolAt.length=0;woolSlot.clear();
- woolMesh=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:BUILD.WOOL.color,map:assets.get('wool',()=>skinTexture(skinFor('wool').tile))}),WOOL_CAP);
+ woolMesh=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:BUILD.WOOL.color,map:skinTexture(skinFor('wool').tile)}),WOOL_CAP);
  woolMesh.count=0;woolMesh.castShadow=woolMesh.receiveShadow=true;woolMesh.frustumCulled=false;scene.add(woolMesh);
  // Outline only the struck unit cell. The held block and the placed instances
  // share a texture, but the hand uses fixed face shading and no depth writes.
@@ -644,31 +672,29 @@ const landscapes={
 const baseSky=scene.background,baseFog=scene.fog;
 let backdrop=null,shownCourse=null;
 const courseMeshes=[];
-function skinTexture(tile){
- const canvas=document.createElement('canvas');canvas.width=canvas.height=16;
- paintSkin(canvas.getContext('2d'),tile,0,0);
- const texture=new THREE.CanvasTexture(canvas);
- texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
- texture.magFilter=THREE.NearestFilter;
- return texture;
+function tintedSkin(tile,color,vertexColors=false){
+ return assets.get('skin:'+tile+':'+color+':'+vertexColors,
+  ()=>new THREE.MeshLambertMaterial({color,map:skinTexture(tile),vertexColors}));
 }
 function skinMaterial(name){
  const {tile,color}=skinFor(name);
- return assets.get('skin:'+tile+':'+color,()=>new THREE.MeshLambertMaterial({color,map:skinTexture(tile)}));
+ return tintedSkin(tile,color);
 }
 function surfaceFor(p){
+ if(G.tab==='custom'){
+  const skin=editorSkin(p.color??(p.t==='start'?MAT.start:undefined));
+  if(skin)return tintedSkin(skin.tile,skin.color);
+ }
  if(backdrop?.pads&&p.kind==='platform')return backdrop.pads[p.t]||backdrop.top;
  // Tint the shared riveted tile instead of flooding the view with a flat color.
  if((p.t==='cp'||p.t==='finish'||p.t==='start')&&G.course?.id?.startsWith('route-')&&MAIN.includes(G.course)){
   const tint=p.t==='cp'?0x35bfc6:p.t==='finish'?0xf5b632:0x91c75b;
-  return assets.get('campaign-pad:'+p.t,()=>new THREE.MeshLambertMaterial({color:tint,map:skinTexture(skinFor('metal').tile)}));
+  return tintedSkin(skinFor('metal').tile,tint);
  }
  if(G.course?.remix?.mixed&&backdrop&&p.kind!=='platform')return backdrop.side;
  if(G.course?.id==='route-city-skate'&&p.kind==='block')return cmat(parseInt(gateColor(p),16));
- if(p.id==='mixed-fence')return cmat(0x88512b);
- if(p.id==='mixed-pot')return cmat(0xb94e30);
  if(G.course?.id==='route-city-vault'&&p.color===0xffbf38)
-  return assets.get('vault-gold',()=>new THREE.MeshLambertMaterial({color:p.color,map:skinTexture(skinFor('metal').tile)}));
+  return tintedSkin(skinFor('metal').tile,p.color);
  if(p.color!==undefined)return cmat(p.color);
  const skin=backdrop?.routeSkin;
  if(G.course?.id==='route-city-summit'){
@@ -683,7 +709,7 @@ function surfaceFor(p){
   if(p.kind==='block')return cmat(0x653935);
   if(p.t==='n'&&(p.y>=15||p.id==='main.p9')){
    const tint=p.id==='main.p17'?0xffdc73:p.id==='main.p9'?0x5bac9d:0xe59c41;
-   return assets.get('clock:'+tint,()=>new THREE.MeshLambertMaterial({color:tint,map:skinTexture(skinFor('metal').tile)}));
+   return tintedSkin(skinFor('metal').tile,tint);
   }
  }
  if(G.course?.id==='route-city-thaw'){
@@ -700,7 +726,7 @@ function surfaceFor(p){
   if(p.t==='n')return skinMaterial('basalt');
  }
  if(G.course?.id==='route-city-pinch'){
-  if(p.kind==='block')return assets.get('needle:clay',()=>new THREE.MeshLambertMaterial({color:0xc56846,map:skinTexture(skinFor('brick').tile)}));
+  if(p.kind==='block')return tintedSkin(skinFor('brick').tile,0xc56846);
   if(p.kind==='ceiling')return cmat(0x663747);
   if(p.t==='n')return skinMaterial('sandstone');
  }
@@ -709,12 +735,12 @@ function surfaceFor(p){
   if(p.t==='n'){
    if(p.id==='landing-12')return skinMaterial('wood');
    const tint=p.y<0?0x80c7d2:p.y===2?0xf2ca80:0xb5c6d1;
-   return assets.get('freight:'+tint,()=>new THREE.MeshLambertMaterial({color:tint,map:skinTexture(skinFor('metal').tile)}));
+   return tintedSkin(skinFor('metal').tile,tint);
   }
  }
  if(G.course?.id==='route-city-wire'&&p.t==='n'){
   const tint=({'main.p9':0xff723c,'main.p10':0x62bcca,'main.p12':0xf48346,'main.p13':0x62bcca})[p.id]??0xffc34b;
-  return assets.get('crane:'+tint,()=>new THREE.MeshLambertMaterial({color:tint,map:skinTexture(skinFor('metal').tile)}));
+  return tintedSkin(skinFor('metal').tile,tint);
  }
  if(skin&&p.t==='n')return skinMaterial(skin);
  if(skin&&p.kind==='ceiling')return cmat(G.course.id==='route-city-vault'?0x916632:0xb84a32);
@@ -765,21 +791,8 @@ function landscapeFor(c){
  if(c.remix?.theme)return c.remix.theme.palette;
  return trials.includes(c)?landscapes[c.theme]:MAIN.includes(c)?landscapes[c.id==='route-quay-v2'?'quay':c.id.replace(/^route-(city-)?/,'')]:null;
 }
-function tileTexture(pattern,seed){
- const canvas=document.createElement('canvas');canvas.width=canvas.height=32;
- const ctx=canvas.getContext('2d');
- for(let y=0;y<32;y++)for(let x=0;x<32;x++){
-  seed=(Math.imul(1664525,seed)+1013904223)>>>0;
-  const row=Math.floor(y/8),u=(x+row%2*8)%16,v=y%8;
-  let tone=226+(seed>>>28);
-  if(pattern==='brick')tone=!v||!u?159:v===1?255:tone-row*3;
-  if(pattern==='boards')tone=!v?143:v===1?253:(x%13<6&&y%3===0)?201:tone;
-  if(pattern==='grate')tone=x%8<3&&y%8<5?125:x%8===3?255:tone;
-  if(pattern==='stone')tone=!x||!y?181:x===1||y===1?246:tone-((x>>2)^(y>>2))*2;
-  ctx.fillStyle='rgb('+tone+','+tone+','+tone+')';ctx.fillRect(x,y,1,1);
- }
- const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.NearestFilter;
- return t;
+function tileTexture(pattern){
+ return skinFor(pattern==='grate'?'metal':pattern).tile;
 }
 function campaignScene(c,solids,detailed=S.scenery===true){
  const theme=landscapeFor(c);if(!theme)return null;
@@ -801,12 +814,9 @@ function campaignScene(c,solids,detailed=S.scenery===true){
  if(!detailed&&!mixed&&!obstacles&&!routeSkins[c.id]&&!['quay','beacon','duct','delta','spillway','spring','tunnel','skate','bell','corner'].includes(id))return {top:cmat(hex(deck)),side:cmat(hex(frame)),batches:[],dispose(){
   scene.background=baseSky;scene.fog=baseFog;cloudMat.opacity=.7;
  }};
- const material=(color,tile)=>assets.get('tile:'+seed+':'+tile+':'+color,
-  ()=>new THREE.MeshLambertMaterial({color:hex(color),map:tileTexture(tile,seed)}));
- const block=(color,kind,vertexColors=false)=>assets.get('block:'+kind+':'+color+':'+vertexColors,
-  ()=>new THREE.MeshLambertMaterial({color:hex(color),map:skinTexture(skinFor(kind).tile),vertexColors}));
+ const block=(color,kind,vertexColors=false)=>tintedSkin(tileTexture(kind),hex(color),vertexColors);
  const top=obstacles?block('ffffff',pattern,true):null;
- const side=obstacles&&pattern==='basalt'?block(frame,pattern):material(frame,pattern==='boards'?'boards':'brick');
+ const side=block(frame,obstacles&&pattern==='basalt'?'basalt':pattern==='boards'?'boards':'brick');
  const pads=obstacles?{cp:block('51e5ed','metal'),finish:block('ffcf36','metal')}:null;
  const left=Math.min(...solids.map(s=>s.x-s.w/2)),right=Math.max(...solids.map(s=>s.x+s.w/2));
  const north=Math.min(...solids.map(s=>s.z-s.d/2)),south=Math.max(...solids.map(s=>s.z+s.d/2));
@@ -1047,103 +1057,28 @@ function campaignScene(c,solids,detailed=S.scenery===true){
 // Group static blocks by location. Moving across a fork changes visibility,
 // never the collision world or the geometry buffers.
 let circuit=null;
-function paintSkin(ctx,tile,x,y){
- const pixels=skinPixels(skinNames[tile]);
- for(let i=0;i<256;i++){
-  const v=pixels[i];ctx.fillStyle='rgb('+v+','+v+','+v+')';
-  ctx.fillRect(x+i%16,y+(i>>4),1,1);
- }
-}
-// Trials keeps one opaque draw per tile. A cell offset on each instance
-// selects its 16px pattern without duplicating meshes or materials.
-function trialAtlas(){
- const cv=document.createElement('canvas');cv.width=cv.height=64;
- const ctx=cv.getContext('2d');
- for(let i=0;i<skinNames.length;i++)paintSkin(ctx,i,i%4*16,(i>>2)*16);
- const map=new THREE.CanvasTexture(cv);
- map.generateMipmaps=false;map.minFilter=map.magFilter=THREE.NearestFilter;
- const material=new THREE.MeshLambertMaterial({map});
- material.onBeforeCompile=shader=>{
-  shader.vertexShader='attribute vec2 skinCell;\n'+shader.vertexShader.replace('#include <uv_vertex>',
-   '#include <uv_vertex>\n vUv = (skinCell + clamp(vUv, 0.001, 0.999)) * 0.25;');
- };
- return material;
+function detailMaterial(){
+ return assets.get('blocks:atlas',()=>createBlockAtlas(THREE,document));
 }
 function loadCircuit(){
  const map=circuit=createCourse();
  rt=map.rt;plats=[checkpoint(G.trial.cp)];
  trialSky(trials[0]);
  // Tile geometry has individual bounds, but all tiles use these same materials.
- const solid=assets.get('trial:solid',trialAtlas);
+ const solid=detailMaterial();
  const glass=assets.get('trial:glass',()=>new THREE.MeshLambertMaterial({transparent:true,opacity:.55,depthWrite:false}));
  const glow=assets.get('trial:glow',()=>new THREE.MeshBasicMaterial());
  const materials=[solid,glass,glow];
- const dyes={white:0xf8fbff,light_gray:0xc1c4cb,gray:0x606577,black:0x292338,brown:0x805135,
-  red:0xd73944,orange:0xf98933,yellow:0xffd435,lime:0x96d34b,green:0x368352,cyan:0x28aead,
-  light_blue:0x74d7ff,blue:0x3558ca,purple:0x9145bf,pink:0xf395c0,magenta:0xce5abc};
- const colors={grass_block:0x79b748,clay:0xc0c8dd,barrier:0,nether_portal:0xb252ff,
-  water:0x37a5ee,slime_block:0x88ed65,honey_block:0xffb434,packed_ice:0x88cdff,
-  chain:0x464758,iron_bars:0x828796,iron_trapdoor:0xe3e4e4,sea_lantern:0xbaffec,
-  lantern:0xffcb54,red_glazed_terracotta:0xba3440,rail:0x684638,hay_block:0xe7ae34,
-  magma_block:0xff6123,beehive:0xebae50,bee_nest:0xf4ad40,honeycomb_block:0xf18c26,lava:0xff7a24,
-  fire:0xffbf46,cobweb:0xf3f4fa,bamboo:0x95c655,player_head:0xca9269,player_wall_head:0xce9a6c};
- function tint(n){
-  if(colors[n]!==undefined)return colors[n];
-  const dye=n.match(/^(light_blue|light_gray|[a-z]+)_/);
-  if(dye&&dyes[dye[1]])return dyes[dye[1]];
-  for(const [re,c] of [[/prismarine|warped|oxidized/,0x349797],[/leaf|leaves|moss|grass|vine|azalea|cactus|lily|roots/,0x65a848],
-    [/spruce|barrel|ladder|chest/,0x98673d],[/birch|sandstone/,0xf7db9c],[/jungle|oak|planks|acacia/,0xc38b57],
-    [/nether|crimson/,0x643744],[/granite|brick$|^brick|terracotta|copper/,0xb9614c],
-    [/dirt|farmland|dripstone/,0x905935],[/diorite|calcite|quartz|wool/,0xf4efeb],[/glass/,0xb1e9ff],
-    [/blackstone|coal|bedrock/,0x423e52],[/amethyst|purpur/,0xad82cb],[/andesite|cobble/,0x858691]])
-   if(re.test(n))return c;
-  return 0xa2a2ad;
- }
- const matrix=new THREE.Matrix4(),color=new THREE.Color(),tints=new Map(),dirt=skinFor('dirt');
+ const matrix=new THREE.Matrix4(),color=new THREE.Color(),tints=new Map();
  function build(tile){
   const groups=[[],[],[]];
   for(const p of tile.blocks){
-   const {x,y,z,w,th:h,d,name:n}=p;
-   if(!tints.has(n))tints.set(n,skinFor(n,tint(n)));
-   const {color:c,tile:slot}=tints.get(n);
-   if(n==='ladder'){
-    const side=w<d;
-    for(const sign of [-1,1])groups[0].push([x+(side?0:sign*.39),y-.5,z+(side?sign*.39:0),.11,1,.11,0xa36b36,slot]);
-    for(let j=0;j<3;j++)groups[0].push([x,y-(j+.5)/3,z,w,.105,d,0xf5be6d,slot]);
-    continue;
-   }
-   const group=/glass|water|cobweb/.test(n)?1:/portal|lantern|lava|fire/.test(n)?2:0;
-   const height=/_fence$|_wall$/.test(n)&&h===1.5?1:h;
-   const cy=y-h+height/2;
-   if(n==='grass_block'){
-    groups[0].push([x,y-.61,z,w,.78,d,dirt.color,dirt.tile],[x,y-.11,z,w,.22,d,c,slot]);
-   }else if(n.endsWith('_trapdoor')){
-    const vertical=h===1;
-    for(let k=-1;k<=1;k++){
-     const offset=k*.34375;
-     groups[0].push([x+(vertical||w<1?0:offset),cy+(vertical?offset:0),z,vertical?w:.3125,vertical?.3125:h,d,c,slot]);
-    }
-   }else groups[group].push([x,cy,z,w,height,d,c,slot]);
+   if(!tints.has(p.name))tints.set(p.name,skinFor(p.name));
+   appendMapBlock(groups,p,tints.get(p.name));
   }
   const meshes=[];
   groups.forEach((boxes,k)=>{
-   if(!boxes.length)return;
-   const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),materials[k],boxes.length);
-   mesh.matrixAutoUpdate=false; // Only the instance matrices move.
-   // Three r128 tests the geometry sphere, so include every instance in this batch.
-   const bounds=new THREE.Box3(),corner=new THREE.Vector3();
-   const cells=k===0?new Uint8Array(boxes.length*2):null;
-   boxes.forEach(([x,y,z,w,h,d,c,slot],i)=>{
-    if(cells){cells[i*2]=slot%4;cells[i*2+1]=3-(slot>>2)}
-    bounds.expandByPoint(corner.set(x-w/2,y-h/2,z-d/2));
-    bounds.expandByPoint(corner.set(x+w/2,y+h/2,z+d/2));
-    mesh.setMatrixAt(i,matrix.makeScale(w,h,d).setPosition(x,y,z));
-    mesh.setColorAt(i,color.setHex(c));
-   });
-   if(cells)mesh.geometry.setAttribute('skinCell',new THREE.InstancedBufferAttribute(cells,2));
-   mesh.geometry.boundingSphere=bounds.getBoundingSphere(new THREE.Sphere());
-   mesh.frustumCulled=true;
-   meshes.push(mesh);
+   if(boxes.length)meshes.push(blockBatch(THREE,boxes,materials[k],k===0));
   });
   return meshes;
  }
@@ -1243,20 +1178,21 @@ function load(c){
  const rdx=routeB&&routeA?routeB.x-routeA.x:0,rdz=routeB&&routeA?routeB.z-routeA.z:0;
  routeDx=rdx;routeDz=rdz;routeDen=Math.max(1,rdx*rdx+rdz*rdz);
  cpPads=plats.filter(q=>q.t==='cp');cpTotal=cpPads.length;
- addTerrain();addMechanics(comp);
- if(c.remix?.mixed)addMixedDetails();
+ const {terrain,mesh}=courseModels(THREE,plats,rt,detailMaterial);
+ if(mesh){scene.add(mesh);world.push(mesh)}
+ addTerrain(c,terrain);addMechanics(comp);
  R.shadowMap.needsUpdate=true;
 }
 // Only static terrain is batched. Mechanisms, beams and the collision world
 // retain their separate identities.
-function addTerrain(){
+function addTerrain(c,terrain){
  const pads=backdrop?.pads;
  for(const p of plats)if(p.t==='cp'||p.t==='finish'){
   const beam=new THREE.Mesh(pads?plainBox(.55,6,.55):pillar(),beamMat(p.t));
   beam.position.set(p.x,p.y+3,p.z);scene.add(beam);world.push(beam);
  }
  const attr=(array,size)=>new THREE.BufferAttribute(array,size);
- for(const {material,blocks} of groupTerrain(plats,surfaceFor)){
+ for(const {material,blocks} of groupTerrain(terrain,surfaceFor)){
   const data=packTerrain(unitCube,blocks,!pads);
   const batch=new THREE.BufferGeometry();
   batch.setAttribute('position',attr(data.position,3));
@@ -1283,41 +1219,9 @@ function addTerrain(){
   courseMeshes.push(mesh);scene.add(mesh);world.push(mesh);
  }
 }
-// Static detail shares one draw call. The actual landings and hatch use runtime collision boxes.
-function addMixedDetails(){
- const boxes=[];
- const pot=plats.find(p=>p.id==='mixed-pot'),post=plats.find(p=>p.id==='mixed-fence');
- if(pot){
-  boxes.push([pot.x,pot.y-.06,pot.z,.39,.12,.39,0xf08451],
-   [pot.x,pot.y+.002,pot.z,.26,.004,.26,0x532d20]);
- }
- if(post)boxes.push([post.x,post.y-.075,post.z,.26,.15,.26,0xf5bd69]);
- for(const l of rt.ladders){
-  const q=ladderPanelBox(l),across=l.facing==='W'||l.facing==='E';
-  const rung=(offset,y,w,h,d,color)=>boxes.push(across?
-   [q.cx+(l.facing==='E'?1:-1)*q.sx/2,y,q.cz+offset,d,h,w,color]:
-   [q.cx+offset,y,q.cz+q.sz/2,w,h,d,color]);
-  for(const side of [-1,1])rung(side*.4,q.cy,.09,q.sy,.035,0x824421);
-  for(let i=0;i<l.th*3;i++)rung(0,l.y-(i+.5)/3,.84,.095,.045,0xffcb70);
- }
- if(!boxes.length)return;
- const mesh=new THREE.InstancedMesh(geo,cmat(0xffffff),boxes.length);
- const matrix=new THREE.Matrix4(),color=new THREE.Color();
- boxes.forEach(([x,y,z,w,h,d,c],i)=>{
-  mesh.setMatrixAt(i,matrix.makeScale(w,h,d).setPosition(x,y,z));
-  mesh.setColorAt(i,color.setHex(c));
- });
- mesh.frustumCulled=false;scene.add(mesh);world.push(mesh);
-}
-// Ladders (panel on the wall side + faint climb zone) and trapdoors (closed slab / flipped-up open plate; visuals only, collision lives in rt.world)
+// Mechanisms are batched by courseModels. Remaining decorations have no collision.
 function addMechanics(comp){
  const add=(geo,m,x,y,z,edges)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(edges)o.add(new THREE.LineSegments(outlineFor(geo),edge));scene.add(o);world.push(o);return o};
- for(const l of rt.ladders){const q=ladderPanelBox(l);add(plainBox(q.sx,q.sy,q.sz),mat('ladder'),q.cx,q.cy,q.cz,true);
-  if(l.enabled)add(plainBox(l.w,l.th,l.d),zoneMat,l.x,l.y-l.th/2,l.z,false)}
- for(const td of rt.trapdoors){const c=td.closedBox,o=td.openBox; // drawn from the very boxes used for collision
-  td.mClosed=add(plainBox(c.w,c.th,c.d),mat('trapdoor'),c.x,c.y-c.th/2,c.z,true);
-  td.mOpen=add(plainBox(o.w,o.th,o.d),mat('trapdoor'),o.x,o.y-o.th/2,o.z,true);
-  td.mClosed.visible=!td.open;td.mOpen.visible=td.open}
  const campaign=MAIN.includes(shownCourse);
  if(campaign&&comp.decor.length){
   const paint=routePaint(comp.decor,shownCourse.id==='route-city-spring');
@@ -1333,7 +1237,7 @@ function addMechanics(comp){
   if(dc.kind==='sign')addSign(dc,add);
   else if(!campaign)addArrow(dc,add);
  }
- rt.onTrapdoor=td=>{td.mClosed.visible=!td.open;td.mOpen.visible=td.open}}
+}
 // Decor: instruction signs (canvas text on a plane) and direction arrows (shaft + cone). Visual only, never collide.
 function addSign(s,add){
  const W=1024,H=Math.round(W*s.height/s.width),cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
@@ -1528,7 +1432,8 @@ function beginCourse(c,{list=ACTIVE,idx=0,practice=null,reuse=false}={}){
  UI.split.textContent='';UI.split.className='';
  const key=bestKey(c);
  G.splits=G.trial?null:createSplits(PR.best[key],PR.splits?.[key]);
- G.yaw=0;G.pitch=0;respawn(false);G.s0={x:PS.x,y:PS.y,z:PS.z};beginGhost(c);
+ G.yaw=0;G.pitch=0;respawn(false);G.s0={x:PS.x,y:PS.y,z:PS.z};beginGhost(c);setupHud(c,key);
+ syncRetryKey();
  if(!practice){PR.attempts++;save()}
  ov.style.display='none';hud.style.display='flex';G.paused=false;G.started=true;trackPlay();lockMouse();
 }
@@ -1602,7 +1507,7 @@ function failRun(msg){stopPlay(true);G.done=true;G.run=false;sfx('fall');if(docu
  const remix=G.tab==='remix';
  ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>${msg}</h2><div class="sub">${G.course.name}</div>
  <p>Time: ${G.t.toFixed(2)}s · Falls: ${G.falls}</p>
- <button class="pri" id="f1">${remix?'Retry same seed':'Retry'}</button>${remix?'<button id="f2">New seed</button>':''}<button id="f3">Course select</button></div>`;
+ <button class="pri" data-retry id="f1">${remix?'Retry same seed':'Retry'}</button>${remix?'<button id="f2">New seed</button>':''}<button id="f3">Course select</button></div>`;
  f1.onclick=quickRetry;if(remix)f2.onclick=()=>remixPlay(true);f3.onclick=()=>menu(remix?'remix':G.tab||'campaign')}
 // Layout changes keep unlocks, but the original straight spans have different times.
 const bestKey=c=>c.mode==='obstacles'?c.id+'@routes2':c.id;
@@ -1622,9 +1527,22 @@ function finishSplits(){
   if(G.splits.rows.length)(PR.splits??={})[key]=record;
   else if(PR.splits)delete PR.splits[key];
  }
- const line=(label,time,d)=>`<tr><th scope="row">${label}</th><td>${fmt(time)}</td><td class="${splitColor(d)}">${splitLabel(d)}</td></tr>`;
- const rows=G.splits.rows.map(r=>line('CP '+r.number,r.time,r.delta)).join('');
- const html=rows||delta!==null?`<table class="splitTable"><thead><tr><th>Split</th><th>Time</th><th>vs PB</th></tr></thead><tbody>${rows}${line('Finish',G.t,delta)}</tbody></table>`:'';
+ const rows=G.splits.rows;
+ const finishRow={time:G.t,delta};
+ const checkpoints=[...rows,finishRow];
+ const label=r=>r===finishRow?'Finish':'CP '+r.number;
+ // Split deltas are cumulative. Subtract the previous one to isolate each leg.
+ let loss=0,segment='';
+ const body=checkpoints.map((r,i)=>{
+  const prev=checkpoints[i-1];
+  if(rows.length&&r.delta!==null&&(!prev||prev.delta!==null)){
+   const lost=Math.round((r.delta-(prev?.delta??0))*100);
+   if(lost>loss){loss=lost;segment=(prev?label(prev):'Start')+' → '+label(r)}
+  }
+  return `<tr><th scope="row">${label(r)}</th><td>${fmt(r.time)}</td><td class="${splitColor(r.delta)}">${splitLabel(r.delta)}</td></tr>`;
+ }).join('');
+ const note=loss?`<p class="legLoss">Most time lost <b>${segment}</b> <span class="behind">+${fmt(loss/100)}</span></p>`:'';
+ const html=rows.length?`<section class="runSplits">${note}<table class="splitTable"><thead><tr><th>Split</th><th>Time</th><th>vs PB</th></tr></thead><tbody>${body}</tbody></table></section>`:'';
  return {pb,html};
 }
 function runXP(previous,pb){
@@ -1637,6 +1555,26 @@ function runXP(previous,pb){
   first:previous===undefined,pb,clean:!G.falls,medal,mixed:c.remix?.mixed,
   day:c.remix?.day===utcDay()?c.remix.day:null};
  return {...credit(PR.progress,run),run};
+}
+function finishHeader(c,time,previous,falls,count=0){
+ const tier=time<=c.medals[2]?3:time<=c.medals[1]?2:time<=c.medals[0]?1:0;
+ const color=['#91e5c5','#f4a673','#d3e5f1','#ffcf57'][tier];
+ const delta=previous===undefined?null:Math.round((time-previous)*100);
+ const status=delta===null?'First clear':delta===0?'Matched personal best':delta<0?'New personal best':'Behind personal best';
+ const difference=delta?`<b class="${delta<0?'ahead':'behind'}">${delta<0?'−':'+'}${(Math.abs(delta)/100).toFixed(2)}s</b>`:'';
+ const target=tier<3?` · ${['Bronze','Silver','Gold'][tier]} at ${c.medals[tier].toFixed(2)}s`:'';
+ const title=String(c.name).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ return `<h2>${title}</h2>
+ <div class="award" style="--metal:${color}">
+ <svg viewBox="0 0 32 36" width="64" height="72" aria-hidden="true" shape-rendering="crispEdges">
+ <path fill="#41b798" d="M1 0h10l10 15H11z"/><path fill="#9df2d2" d="M21 0h10L21 15H11z"/>
+ <path fill="var(--metal)" d="M10 10h12v2h4v4h2v14h-3v3h-4v2H11v-2H7v-3H4V16h2v-4h4z"/>
+ <path fill="#100e1844" d="M4 26h3v3h4v2h10v-2h4v-3h3v4h-3v3h-4v2H11v-2H7v-3H4z"/>
+ <path fill="#fff9" d="M10 12h9v2h-9v3H8v4H6v-5h2v-2h2z"/>
+ <path fill="#362510" d="M15 15h2v4h5v3h-2v2h-2v4l-2-2-2 2v-4h-2v-2h-2v-3h5z"/>
+ </svg><div><strong>${time.toFixed(2)}s</strong><span>${['Course complete','Bronze','Silver','Gold'][tier]}${target}</span></div></div>
+ <div class="runComparison">${status} ${difference}${delta!==null?` <span>· Previous best ${previous.toFixed(2)}s</span>`:''}</div>
+ <div class="runSummary">${falls?falls+(falls===1?' fall':' falls'):'Clean run · Zero falls'}${count?' · '+count+(count===1?' checkpoint':' checkpoints'):''}</div>`;
 }
 function finish(){
  if(G.done)return;
@@ -1651,16 +1589,15 @@ function finish(){
  if(G.tab==='campaign'&&!G.falls){PR.clean??={};PR.clean[c.id]=true}
  if(xp.before)awardFinish(PR,xp.run,xp,MAIN,PRACTICE,utcDay());
  save();
- // PLACEHOLDER: multiplierFor is the stand-in from spec section 12; shown only on a completed Obstacles tier.
- const mult=c.mode==='obstacles'?`<p style="color:#ffd23f;font-weight:700">Multiplier! ${multiplierFor(t,c.par).toFixed(1)}</p>`:'';
+ const mult=c.mode==='obstacles'?`<div class="runBonus">Multiplier ${multiplierFor(t,c.par).toFixed(1)}×</div>`:'';
  if(document.pointerLockElement)document.exitPointerLock();G.paused=true;
  const list=G.list||COURSES,nxt=G.idx+1<(list===COURSES?MAIN.length:list.length);
- ov.style.display='flex';ov.innerHTML=`<div class="pn result" data-celebrate="${pb}"><span class="award">${medalOf(c,t)}</span><h2>${c.mode==='obstacles'?'Obstacles Complete!':'Course Complete'}</h2><div class="sub">${c.name}</div>
- <p style="font-size:32px;margin:0;color:var(--ac)">${t.toFixed(2)}s ${pb?'<small style="color:var(--cy)">NEW PERSONAL BEST</small>':''}</p>
- <nav class="resultActions" aria-label="Course actions"><button class="pri" id="b1">Retry</button>${nxt?'<button id="b2">Next course</button>':G.tab==='remix'?'<button id="b2">New seed</button>':''}<button id="b3">Course select</button></nav>
- ${xpPanel(xp)}
- ${html}<p>Falls: ${G.falls} · Checkpoints: ${G.cp?G.splits.rows.length:0}</p>${mult}${ghostResult?`<p style="color:var(--cy)">${ghostResult}</p>`:''}${G.tab==='campaign'&&!G.falls?'<p style="color:var(--ac)">Clean run / Zero falls</p>':''}
- ${replay?'<button id="viewReplay">Watch best ghost</button>':''}${boardKey?'<button id="postTime">Compare times</button>':''}${c.remix?'<button id="shareFinish">Copy course link</button>':''}</div>`;
+ ov.style.display='flex';ov.innerHTML=`<div class="pn result recap" data-celebrate="${pb}">
+ ${finishHeader(c,t,b,G.falls,G.splits?.rows.length)}${mult}
+ <nav class="resultActions" aria-label="Course actions"><button class="pri" id="b1" data-retry>${c.remix?'Retry same seed':'Retry'}</button>${nxt?'<button id="b2">Next course</button>':G.tab==='remix'?'<button id="b2">New seed</button>':''}<button id="b3">Course select</button></nav>
+ ${html}${xpPanel(xp)}
+ ${ghostResult?`<div class="ghostNote">${ghostResult}</div>`:''}
+ <div class="resultLinks">${replay?'<button id="viewReplay">Watch best ghost</button>':''}${boardKey?'<button id="postTime">Compare times</button>':''}${c.remix?'<button id="shareFinish">Copy course link</button>':''}</div></div>`;
  if(replay)findUI('viewReplay').onclick=watchReplay;
  if(boardKey)findUI('postTime').onclick=()=>showBoard(boardKey,Math.round(t/TICK));
  if(c.remix)findUI('shareFinish').onclick=copyRoute;
@@ -1867,7 +1804,7 @@ function practiceResult(r){
  sfx('win');ov.style.display='flex';
  ov.innerHTML=`<div class="pn result"><small>PRACTICE COMPLETE · ${practiceRows[r.leg].label}</small>
  <h2>${courseData.names[r.cp]}</h2><p>${G.falls===0?'Clean run':G.falls+' fall'+(G.falls===1?'':'s')}</p>
- <button class="pri" id="retryDrill">Try again</button>${r.next?'<button id="nextDrill">Next challenge</button>':''}<button id="pickDrill">Choose challenge</button></div>`;
+ <button class="pri" data-retry id="retryDrill">Try again</button>${r.next?'<button id="nextDrill">Next challenge</button>':''}<button id="pickDrill">Choose challenge</button></div>`;
  ov.querySelector('#retryDrill').onclick=retryPractice;
  if(r.next)ov.querySelector('#nextDrill').onclick=()=>startPractice(r.next);
  ov.querySelector('#pickDrill').onclick=practiceMenu;
@@ -1888,8 +1825,8 @@ function trialResult(){
  sfx(r.multiplier===1?'fall':record?'record':'win');
  ov.style.display='flex';
  ov.innerHTML=`<div class="pn result" data-celebrate="${record}"><small>PARKOUR TRIALS &nbsp; / &nbsp; ${r.multiplier===1?'TIME UP':G.course.name.toUpperCase()+' FINISH'}</small>
- <h2>${r.score} / 90</h2><strong class="award">${record?'New personal best':'Best '+best}</strong>
- <nav class="resultActions" aria-label="Trials actions"><button class="pri">Run again</button><button>Trials menu</button></nav>
+ <h2>${r.score} / 90</h2><strong class="award">${best===undefined?'First score':r.score===best?'Matched personal best':record?'New personal best · +'+(r.score-best)+' pts':(best-r.score)+' pts behind best'}</strong>
+ <nav class="resultActions" aria-label="Trials actions"><button class="pri" data-retry>Run again</button><button>Trials menu</button></nav>
  ${xpPanel(xp)}
  <p>${medalLine(r)}</p><p>${r.points} points × ${r.multiplier} &nbsp; · &nbsp; ${G.falls} falls</p></div>`;
  const [again,back]=ov.querySelectorAll('button');again.onclick=()=>start(0);back.onclick=()=>menu('trials');
@@ -1930,6 +1867,74 @@ function rhythmHud(id){
  return `<div class="rhythm" style="--beat:${tone}"><b>${label}</b><span><i style="width:${Math.round(ticks/period*100)}%"></i></span>
  <small>${G.run?legend:rhythmHints[id]}</small></div>`;
 }
+// Cache HUD nodes once. Only update a value when its displayed precision changes.
+const runUI={};
+for(const id of ['trialMotion','runName','bestTime','pace','limit','runRules','checkCount','routePct','routeFill','velocity','fallCount','ghostPace'])
+ runUI[id]=document.getElementById(id);
+function hudText(el,value){
+ if(el.textContent!==value)el.textContent=value;
+}
+function hudMarkup(el,value){
+ if(el._html!==value){el._html=value;el.innerHTML=value}
+}
+let medalTarget=null,lastHint='',hintUntil=0,lastProgress=-1;
+function setupHud(c,key){
+ hud.classList.toggle('minimal',!!S.minimalHud);
+ hud.classList.toggle('obstacle',!!G.obs);
+ hud.classList.toggle('limited',G.rules.lives<Infinity);
+ hud.classList.toggle('trial',!!G.trial);
+ hudText(runUI.runName,G.trial?'':c.name);
+ const best=PR.best[key];
+ hudText(runUI.bestTime,G.trial||best===undefined?'':'PB '+fmt(best));
+ const mods=c.remix?MODIFIER_IDS.filter(k=>c.remix.mods[k]).map(k=>MODIFIERS[k].label).join(' · '):'';
+ hudText(runUI.runRules,mods);
+ medalTarget=null;
+ if(!G.trial&&G.tab==='campaign'&&c.medals&&!LIBRARY_COURSES.includes(c)){
+  const i=c.medals.findIndex(t=>(best??Infinity)>t);
+  if(i>=0)medalTarget={name:['Bronze','Silver','Gold'][i],time:c.medals[i]};
+ }
+ lastHint='';hintUntil=0;lastProgress=-1;
+ hudAt=timerAt=keysAt=-Infinity;
+}
+function updateRunHud(c,p){
+ if(G.trial){
+  const [title,score]=trialHud(G.trial);
+  hudMarkup(UI.info,title+rhythmHud(G.trial.cp));
+  hudMarkup(UI.right,score);
+  hudText(runUI.trialMotion,G.trial.practice||S.minimalHud?'':G.falls+' falls · '+(G.speed||0).toFixed(1)+' b/s');
+  return;
+ }
+ const rules=G.rules;
+ hudText(runUI.checkCount,rules.checkpointsActive?'CP '+G.splits.rows.length+'/'+cpTotal:'CP off');
+ hudText(runUI.limit,rules.timeLimit<Infinity?'Time left '+Math.max(0,rules.timeLimit-G.t).toFixed(1)+'s':'');
+ const pct=Math.min(100,Math.max(0,progress(p)));
+ if(pct!==lastProgress){
+  lastProgress=pct;
+  hudText(runUI.routePct,pct+'%');
+  runUI.routeFill.style.transform='scaleX('+pct/100+')';
+ }
+ if(!S.minimalHud||rules.lives<Infinity)hudText(runUI.fallCount,rules.lives<Infinity?'Falls '+G.falls+'/'+rules.lives:G.falls+(G.falls===1?' fall':' falls'));
+ if(S.minimalHud)return;
+ const falls=G.falls;
+ hudText(runUI.velocity,(PS.sprint?'Sprint ':keys[B.sneak]?'Sneak ':'')+(G.speed||0).toFixed(1)+' b/s');
+ hudText(runUI.ghostPace,replay&&S.ghost!==false?'Ghost '+fmt(replay.time):'');
+ let pace='';
+ if(medalTarget){
+  const left=medalTarget.time-G.t;
+  pace=medalTarget.name+' · '+fmt(medalTarget.time);
+  if(S.medalPace!==false&&G.t>0)pace+='  /  '+Math.abs(left).toFixed(1)+(left>=0?'s left':'s over');
+ }else if(!G.obs)pace=courseGoal(c,G.tab,falls);
+ hudText(runUI.pace,pace);
+ const hint=G.obs?courseGoal(c,G.tab,falls):(G.onCut?G.guide?.cut:G.guide?.[G.routeStep])||c.objective||c.drill?.objective||'';
+ if(lastHint!==hint){lastHint=hint;hintUntil=G.t+7}
+ if(G.obs)hudMarkup(UI.info,hint);
+ else{
+  const text=G.t<hintUntil?hint:'';
+  if(UI.info._html!==null){UI.info._html=null;UI.info.textContent=''}
+  hudText(UI.info,text);
+ }
+}
+
 function trialHud(r){
  if(r.practice)return [`<b>Practice · ${practiceRows[r.leg].label}</b><br>${courseData.names[r.cp]}`,
   `Falls · ${G.falls}<br><kbd>${kn(B.resp)}</kbd> Retry · <kbd>${kn(B.leave)}</kbd> Choose challenge`];
@@ -1937,7 +1942,7 @@ function trialHud(r){
  const title=courseData.names[r.cp]||({start:'Reach the first junction',fork:'Main ahead · Bonus right',approach:'Approach the final junction',pick:'Easy left · Medium ahead · Hard right'})[r.phase];
  const exit=bonus||ending?`<br><kbd>${kn(B.leave)}</kbd> ${bonus?'Return to junction':'Switch ending'}`:'';
  return [`<b>MCC 28 · ${G.course.name}${bonus?' / Bonus':''}</b><br>${title||'Finish'}${exit}`,
-  `<b style="color:var(--ac)">${r.points} pts</b> · ${r.medals[0]} / 15 main<br>${medalLine(r)}<br>${G.falls} falls · ${(G.speed||0).toFixed(1)} b/s`];
+  `<b style="color:var(--ac)">${r.points} pts</b> · ${r.medals[0]} / 15 main<br>${medalLine(r)}`];
 }
 
 // ---------- Remix tab ----------
@@ -2334,7 +2339,7 @@ const BL=[['f','Forward'],['b','Back'],['l','Left'],['r','Right'],['jump','Jump'
 let ctrlBack=menu;
 function controlsPanel(b){if(b)ctrlBack=b;ov.style.display='flex';
  ov.innerHTML=`<div class="pn"><h2>Controls</h2><div class="sub">Click an action, then press its new key (Esc cancels). Ladders: face the wall and hold Forward or Jump to climb, release to slide down, Sneak to hold position. There is no ladder jump-off in 1.18.1. Aim at a wooden hatch or gate and press Interact. Choose either mouse button or keyboard only in Settings. To crawl, walk against the raised hatch and close it over your head. Look up on ladders to open the top hatch. Sneak slows you and stops you falling off edges; a 1.5-high crouch also fits under low ceilings. Sprint with the Sprint key or double-tap Forward; it stops when you let go of Forward or hit a wall head-on (glancing hits under 8 degrees keep it). Respawn returns to the last checkpoint; Restart resets the whole course. Ctrl+W closes the browser tab, so double-tap W is safer.</div>`+BL.map(([k,n])=>`<label style="display:flex;justify-content:space-between;align-items:center">${n}<button data-k="${k}" style="min-width:140px">${bindCap===k?'Press a key\u2026':kn(B[k])}</button></label>`).join('')+`<button class="pri" id="bk">Back</button><button id="rs">Reset defaults</button></div>`;
- ov.querySelectorAll('[data-k]').forEach(e=>e.onclick=()=>{bindCap=e.dataset.k;controlsPanel()});bk.onclick=()=>{bindCap=null;ctrlBack()};rs.onclick=()=>{B={...BD};L.set('pl_keys',B);controlsPanel()}}
+ ov.querySelectorAll('[data-k]').forEach(e=>e.onclick=()=>{bindCap=e.dataset.k;controlsPanel()});bk.onclick=()=>{bindCap=null;ctrlBack()};rs.onclick=()=>{B={...BD};syncRetryKey();L.set('pl_keys',B);controlsPanel()}}
 // Previews only use HTML and SVG. The course renderer stays idle in the profile.
 function wardrobe(){
  return `<div class="locker"><div><label>Cosmetics <select id="slotPick">${Object.entries(slots).map(([key,name])=>`<option value="${key}">${name}</option>`).join('')}</select></label>
@@ -2469,12 +2474,18 @@ function videoSettings(){
  <button type="button" id="runnerReset">Reset body</button></fieldset>
  <label>Sleeve & wool <select id="outfit">${styles.map(([name],i)=>`<option value="${i}" ${i>count?'disabled':''}>${name}${i>count?' · '+i+' achievements':''}</option>`).join('')}</select></label>
  ${runner.palette||runner.kit?'<small>Changing a color or outfit replaces its equipped cosmetic.</small>':''}
+ <label>Run HUD <select id="hudStyle"><option value="standard">Standard</option><option value="minimal">Minimal</option></select></label>
+ <label><input type="checkbox" id="medalPace" ${S.medalPace!==false?'checked':''}> Show medal countdown in Standard HUD</label>
+ <small>${kn(B.dbg)} toggles diagnostics · ${kn(B.keys)} toggles keystrokes</small>
  <label><input type="checkbox" id="fpsMeter" ${S.fps?'checked':''}> Show FPS</label>
  <label><input type="checkbox" id="bridgeHelp" ${S.assist!==false?'checked':''}> Bridge aim assist</label>
  <label><input type="checkbox" id="landingHelp" ${S.landing?'checked':''}> Mark ground directly below while airborne (standard courses)</label>
  <button id="expandGame">Toggle fullscreen</button>`;
 }
 function bindVideo(){
+ findUI('hudStyle').value=S.minimalHud?'minimal':'standard';
+ findUI('hudStyle').onchange=e=>{S.minimalHud=e.target.value==='minimal';hud.classList.toggle('minimal',S.minimalHud);save()};
+ findUI('medalPace').onchange=e=>{S.medalPace=e.target.checked;save()};
  findUI('quality').value=S.quality;
  findUI('quality').onchange=e=>{S.quality=e.target.value;updateDetail(S.quality==='high')};
  const refreshRunner=bindRunner();
@@ -2520,8 +2531,18 @@ function practiceDone(){
  G.done=true;G.paused=true;G.run=false;
  if(document.pointerLockElement)document.exitPointerLock();
  ov.style.display='flex';
- ov.innerHTML=`<div class="pn result"><h2>Practice complete</h2><p>This run did not change your best time.</p><button class="pri" id="rankedRetry">Restart ranked</button><button id="leavePractice">Course select</button></div>`;
+ ov.innerHTML=`<div class="pn result"><h2>Practice complete</h2><p>This run did not change your best time.</p><button class="pri" data-retry id="rankedRetry">Restart ranked</button><button id="leavePractice">Course select</button></div>`;
  findUI('rankedRetry').onclick=quickRetry;findUI('leavePractice').onclick=()=>menu(G.tab);
+}
+function syncRetryKey(){ov.style.setProperty('--retry-key',JSON.stringify(kn(B.restart)));}
+function retryFromResult(e){
+ if(!G.done||!G.paused||e.code!==B.restart||e.repeat||e.isComposing||e.defaultPrevented)return false;
+ if(e.metaKey||e.ctrlKey&&!e.code.startsWith('Control')||e.altKey&&!e.code.startsWith('Alt'))return false;
+ const retry=ov.querySelector(':scope > .pn:not([hidden]) [data-retry]');
+ if(!retry||e.target?.matches?.('input,select,textarea,[contenteditable]'))return false;
+ e.preventDefault();
+ retry.click();
+ return true;
 }
 function quickRetry(){
  if(G.trial)return start(G.idx);
@@ -2584,7 +2605,7 @@ addEventListener('wheel',e=>{
  S.chase=zoom(S.chase,e.deltaY);
  clearTimeout(zoomSave);zoomSave=setTimeout(()=>L.set('pl_set',S),300);
 },{passive:false});
-addEventListener('keydown',e=>{if(viewer){if(e.code==='Escape')findUI('exitReplay').click();return}if(bindCap){e.preventDefault();if(e.code!=='Escape'){B[bindCap]=e.code;L.set('pl_keys',B)}bindCap=null;controlsPanel();return}keys[e.code]=true;if(e.code==='Escape'&&G.started&&!G.paused&&!G.done){pause();return}if(G.paused)return;
+addEventListener('keydown',e=>{if(viewer){if(e.code==='Escape')findUI('exitReplay').click();return}if(bindCap){e.preventDefault();if(e.code!=='Escape'){B[bindCap]=e.code;if(bindCap==='restart')syncRetryKey();L.set('pl_keys',B)}bindCap=null;controlsPanel();return}if(G.done&&retryFromResult(e))return;keys[e.code]=true;if(e.code==='Escape'&&G.started&&!G.paused&&!G.done){pause();return}if(G.paused)return;
  if(G.trial?.practice&&!e.repeat){
   if(e.code===B.leave)return practiceMenu();
   if(e.code===B.restart)return retryPractice();
@@ -2598,7 +2619,7 @@ addEventListener('keydown',e=>{if(viewer){if(e.code==='Escape')findUI('exitRepla
  if(e.code===B.restart&&!e.repeat)return quickRetry();
  if(e.code===B.use&&!e.repeat&&rt)useDevice()});
 addEventListener('keyup',e=>keys[e.code]=false);
-addEventListener('keydown',e=>{if(e.repeat||e.defaultPrevented)return;if(e.code===B.dbg&&G.course&&!G.paused){S.dbg=S.dbg===false;save();toast(S.dbg===false?'Practice overlay off':'Practice overlay on')}else if(e.code===B.keys){S.keys=S.keys===false;save();if(G.course)toast(S.keys===false?'Keystrokes off':'Keystrokes on')}});
+addEventListener('keydown',e=>{if(e.repeat||e.defaultPrevented)return;if(e.code===B.dbg&&G.course&&!G.paused){S.dbg=!S.dbg;save();toast(S.dbg===false?'Practice overlay off':'Practice overlay on')}else if(e.code===B.keys){S.keys=!S.keys;save();if(G.course)toast(S.keys===false?'Keystrokes off':'Keystrokes on')}});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;builder?.cancel();G.useDown=false;G.usePressed=false});
 addEventListener('mousemove',e=>{
  if(document.pointerLockElement!==R.domElement||G.paused)return;
@@ -2697,18 +2718,11 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d
   if(S.fps)measureFrames(now);
   // Timer and HUD are display-only; 20 Hz / 10 Hz is far cheaper than rewriting
   // innerHTML at render rate and is indistinguishable during play.
-  if(now-timerAt>=50){timerAt=now;UI.timer.textContent=G.trial?.practice?'Practice':G.trial?formatClock(Math.ceil(G.trial.remaining)):G.t.toFixed(2);
+  if(now-timerAt>=50){timerAt=now;hudText(UI.timer,G.trial?.practice?'Practice':G.trial?formatClock(Math.ceil(G.trial.remaining)):G.t.toFixed(2));
    if(G.trial)UI.timer.classList.toggle('urgent',G.trial.remaining<=60);
-   if(G.obs&&!G.done){UI.obsTier.textContent=formatTier(G.idx+1,G.course.par,G.obs.elapsed());const rem=G.obs.remaining();UI.obsClock.textContent=formatClock(rem);UI.obsClock.classList.toggle('low',rem<60)}}
+   if(G.obs&&!G.done){hudText(UI.obsTier,formatTier(G.idx+1,G.course.par,G.obs.elapsed()));const rem=G.obs.remaining();hudText(UI.obsClock,formatClock(rem));UI.obsClock.classList.toggle('low',rem<60)}}
   show(UI.obsTier,!!G.obs&&!G.done);show(UI.obsClock,!!G.obs&&!G.done);
-  if(now-hudAt>=100){hudAt=now;const c=G.course,b=PR.best[bestKey(c)];
-   const trialText=G.trial&&trialHud(G.trial);
-   if(trialText)trialText[0]+=rhythmHud(G.trial.cp);
-   const tip=(G.onCut?G.guide?.cut:G.guide?.[G.routeStep])||c.objective||c.drill?.objective;
-   const infoHtml=trialText?trialText[0]:`${c.name}<br>${courseGoal(c,G.tab,G.falls)}${c.remix?`<br><span style="color:var(--cy);font-size:12px">Rules: ${MODIFIER_IDS.filter(k=>c.remix.mods[k]).map(k=>MODIFIERS[k].label).join(', ')||'none'}</span>`:''}<br>Falls: ${G.falls}${G.rules.lives<Infinity?` / ${G.rules.lives}`:''}${G.rules.timeLimit<Infinity?`<br>Time left: ${Math.max(0,G.rules.timeLimit-G.t).toFixed(1)}s`:''}${tip?`<br><span style="color:#c2d9ce;font-size:12px">${tip}</span>`:''}`;
-   if(UI.info._html!==infoHtml){UI.info._html=infoHtml;UI.info.innerHTML=infoHtml}
-   const rightHtml=trialText?trialText[1]:`Checkpoint: ${G.rules.checkpointsActive?`${G.splits.rows.length}/${cpTotal}`:'off'}<br>PB: ${fmt(b)}${replay&&S.ghost!==false?`<br><span style="color:var(--cy)">Ghost · ${fmt(replay.time)}</span>`:''}<br>Speed: ${(G.speed||0).toFixed(1)} b/s${PS.sprint?' (sprinting)':keys[B.sneak]?' (sneaking)':''}<br>Progress: ${progress(p)}%`;
-   if(UI.right._html!==rightHtml){UI.right._html=rightHtml;UI.right.innerHTML=rightHtml}
+  if(now-hudAt>=100){hudAt=now;updateRunHud(G.course,p);
    const pr=rt&&rt.prompt(PS,G.yaw,G.pitch);let msg='';
    if(G.course.remix?.mixed&&rt.trapdoors[0]?.id==='mixed-hatch'&&!rt.trapdoors[0].open&&Math.abs(PS.x-rt.trapdoors[0].x)<2&&Math.abs(PS.z-rt.trapdoors[0].z)<3&&PS.y<rt.trapdoors[0].y)
     msg=`Look up · ${interactHint()} to open the hatch`;
@@ -2723,10 +2737,10 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d
    else if(pr)msg=pr.blocked?'Something is in the way':`[${interactHint()}] ${pr.action==='open'?'Open':'Close'} trapdoor`;
    if(UI.prompt._msg!==msg){UI.prompt._msg=msg;UI.prompt.textContent=msg}
    const op=msg?1:0;if(UI.prompt._op!==op){UI.prompt._op=op;UI.prompt.style.opacity=op}
-   const dbgOn=S.dbg!==false;show(UI.dbg,dbgOn);
+   const dbgOn=!!S.dbg;show(UI.dbg,dbgOn);
    if(dbgOn){const rows=overlayLines({x:PS.x,y:PS.y,z:PS.z,yawRad:G.yaw,timing:TM.last}),dh=rows.join('<br>');
     if(UI.dbg._html!==dh){UI.dbg._html=dh;UI.dbg.innerHTML=dh}}}
-  if(now-keysAt>=50){keysAt=now;const onK=!!(S.keys!==false);show(UI.ks,onK);
+  if(now-keysAt>=50){keysAt=now;const onK=!!S.keys;show(UI.ks,onK);
    if(onK){const rs=keyRows(c=>keys[c],B),sig=rs.map(r=>r.map(x=>x.on?1:0).join('')).join('|')+B.f+B.l+B.b+B.r+B.sneak+B.sprint+B.jump;
     if(UI.ks._sig!==sig){UI.ks._sig=sig;UI.ks.innerHTML=rs.map(r=>'<div class="kr">'+r.map(x=>`<span class="kk${x.wide?' wide':''}${x.on?' on':''}">${x.label}</span>`).join('')+'</div>').join('')}}}
  }

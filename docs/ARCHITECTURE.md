@@ -93,3 +93,13 @@ when it is a pure accessor change forced by an API move; expectations must never
 - Geometry lattice: library courses and the editor are on whole blocks. Campaign, training and Remix courses sit on a
   **half-block** lattice (odd-width platforms centred on integers, half-block slabs). Never assume integer-aligned edges
   outside code that was written for the block grid.
+
+## Shared block rendering
+
+- `src/block-skins.js` resolves block names, aliases and default colors. Use the existing 16 texture slots for new variants. The atlas and repeatable terrain textures use the same grayscale pixels.
+- `src/block-textures.js` caches one repeatable map per requested slot for the renderer lifetime. Only the atlas belongs to a pooled material. Changing a theme tint does not regenerate pixels.
+- `src/block-models.js` and `src/block-props.js` emit centered visual boxes. `src/block-library.js` batches them per course or streamed Trials tile. Both hinge poses contribute to culling bounds. Changing a door only updates its instance matrices.
+- Keep the original solids in the movement runtime, including any props replaced by detailed meshes. Connected Trials fences use the map's baked shapes. Mixed posts retain their authored landing height.
+- `src/editor-skins.js` translates saved Course Builder colors to the shared palette without migrating level data. Themed pads and scenery retain their own colors.
+
+Run `npm run test:blocks` for model, palette, hinge and editor checks. Run `npm run test:resources` to include Trials streaming and disposal.
