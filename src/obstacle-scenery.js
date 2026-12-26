@@ -13,7 +13,12 @@ export function obstacleScenery(course,detailed){
   let seed=Number(course.id.slice(-1));
   const roll=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n)};
   put(0,floor-1,-15,144,1,160,water,hot);
-  for(let i=0;i<20;i++)put(roll(26)-13,floor,6-roll(56),1+roll(4),.06,.4,hot?'ffac29':'93d5e9',hot);
+  const glints=hot?['ff9220','ffbd31','ce361b','ffde57']:['71c9e0','98dfe9','459bc0','acebfa'];
+  for(let i=0;i<20;i++){
+    const x=roll(26)-13,z=6-roll(56),width=1+roll(4);
+    put(x,floor,z,width,.06,hot?.52:.23,glints[i%4],hot);
+    if(detailed)put(x+.5,floor,z+.56,width*.55,.045,.15,glints[(i+1)%4],hot);
+  }
 
   function landmark(x,y,z){
     if(kind==='turf'||ice){
@@ -59,6 +64,12 @@ export function obstacleScenery(course,detailed){
     put(x,floor,z,9,8-floor,9,rock);
     put(x,8,z,9,1,9,cap);
     put(x,floor,z+5,2,9-floor,1,hot?'ff8023':'47b5eb',true);
+    if(detailed){
+      // Two narrow vertical streaks and a broken line of foam at the base.
+      put(x-.57,floor,z+5.54,.24,8.5-floor,.08,glints[1],true);
+      put(x+.48,floor,z+5.54,.33,5-floor,.08,glints[0],true);
+      for(let i=-1;i<=1;i++)put(x+i,floor,z+5.9,1,i?.42:.66,1.4,glints[i+2],true);
+    }
     landmark(x,9,z);
     gate(side*4,floor,0,2,5-floor,2,rock);
     gate(side*4,5,0,2,1,2,light,true);

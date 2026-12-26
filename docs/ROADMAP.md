@@ -58,6 +58,9 @@ Unchecked items include playtests for features already available. Check them off
 - [ ] Share ghost races with friends asynchronously.
 - [ ] Support community maps with version checks and reporting.
 - [x] Document [private rooms and ranked multiplayer](../MULTIPLAYER.md) in Phase 0.
-- [ ] Build the dedicated service and verify two local clients can connect without affecting solo play.
+- [x] Build the [Phase 1 service](../multiplayer/README.md) and verify two local clients can connect without affecting solo play.
+- [x] Add local private room invitations, readiness, host transfer and reconnects.
+- [x] Compare multiplayer movement with solo replay inputs.
+- [x] Add remote players, private races, seeded rounds, Trials and local ranked rehearsal.
 - [ ] Playtest private races, then validate ranked Sprint with test accounts before enabling live ratings.
 - [ ] Rotate seasonal Parkour Trials events.

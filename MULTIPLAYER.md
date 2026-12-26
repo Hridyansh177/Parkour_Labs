@@ -1,8 +1,8 @@
 # Parkour Lab multiplayer
 
-**Phase 0 · Design proposal** | [Launch roadmap](docs/ROADMAP.md) | [Current architecture](docs/ARCHITECTURE.md)
+**Local multiplayer beta** | [Launch roadmap](docs/ROADMAP.md) | [Current architecture](docs/ARCHITECTURE.md)
 
-Play with friends without an account, or queue for a competitive match with a persistent rating. Both paths use the same movement, course definitions and server-verified results. Multiplayer is planned. This document does not enable online play.
+Play with friends without an account, or queue for a competitive match with a persistent rating. Both paths use the same movement, course definitions and server-verified results. The [local service](multiplayer/README.md) supports private rooms, lobby settings, invitations and short reconnects on one computer. Race simulation, private matches and local ranked rehearsal are implemented. Public hosting and rated matchmaking are pending. The following sections describe the target experience.
 
 ## Two ways to race
 
@@ -148,4 +148,4 @@ Measure these targets before launch. Compare identical builds, courses, graphics
 - Replay equal inputs from different frame rates under 0, 50, 100 and 200 ms round-trip latency, jitter, stalls and disconnects. Require matching outcomes for identical accepted inputs. Measure how often network conditions change accepted inputs before enabling ranked.
 - Test a finish on the deadline, both players finishing on the same tick, an unready player, two concurrent reconnects, a duplicate results delivery, a failed database commit and a server restart. Verify the ledger and the explanation shown to each player.
 
-**First implementation task** — Build Phase 1 as a standalone service with a loopback integration test. Keep real accounts, deployment, UI changes and live ratings out of that change.
+Pending launch work includes persistent authenticated accounts, replay review, durable failure recovery, real network and GPU measurements, deployment and public pool approval.

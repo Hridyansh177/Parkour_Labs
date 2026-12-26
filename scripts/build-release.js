@@ -12,9 +12,10 @@ export function graph(entries,initial=false){
   const files=new Map();
   function visit(file){
     if(files.has(file))return;
-    if(!/^(?:src\/[\w-]+\.js|scripts\/mixed-worker\.js|index\.html|editor\.html|icon\.svg|launch\.css)$/.test(file))throw Error('Unexpected public file '+file);
+    if(!/^(?:src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css)|index\.html|editor\.html|icon\.svg|launch\.css)$/.test(file))throw Error('Unexpected public file '+file);
     const data=content(file);
     files.set(file,data);
+    if(file==='multiplayer/lobby.js')visit('multiplayer/lobby.css');
     const url=new URL(file,source);
     for(const [,kind,path] of data.matchAll(/\b(from\s+|import\s+|import\s*\(\s*|new Worker\(\s*|href=|src=)['"]((?:\.\.?\/)[\w./-]+\.js|icon\.svg|launch\.css)['"]/g)){
       if(initial&&kind.includes('('))continue;

@@ -1,0 +1,13 @@
+{
+  "name": "parkour-lab-multiplayer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-timeout=15000",
+    "check": "node check.js"
+  },
+  "dependencies": { "ws": "8.23.0" }
+}

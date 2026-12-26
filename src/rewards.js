@@ -85,6 +85,7 @@ const metrics=new Set(catalog.map(a=>a.metric));
 export function validRewards(r){
  const unique=(a,n,test)=>Array.isArray(a)&&a.length<=n&&new Set(a).size===a.length&&a.every(test);
  return !!r&&r.version===1&&unique(r.earned,catalog.length,id=>byId.has(id))
+  &&(r.showcase===undefined||unique(r.showcase,3,id=>r.earned.includes(id)))
   &&(r.title===''||r.earned.includes(r.title)&&!!byId.get(r.title)?.title)
   &&unique(r.seeds,100,s=>typeof s==='string'&&s.length>0&&s.length<=256)
   &&unique(r.cleanTiers,4,id=>typeof id==='string'&&/^obs-[1-4]$/.test(id))

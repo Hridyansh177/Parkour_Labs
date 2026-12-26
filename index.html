@@ -6,6 +6,10 @@
 @media (prefers-color-scheme:dark){:root{--bg:#10141a;--panel:#171d26;--tx:#e8eef5}}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
 canvas{display:block;width:100%;height:100%}
+@media(prefers-reduced-motion:no-preference){
+ #ov>.pn:not(.loading):not(.result){animation:openPanel .14s ease-out}
+ @keyframes openPanel{from{opacity:.56;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
 #hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;font-variant-numeric:tabular-nums}
 #timer{font-size:28px;font-weight:700;color:var(--ac)}#info{max-width:360px}
 .rhythm{display:grid;grid-template-columns:122px 1fr;align-items:center;gap:3px 8px;margin-top:7px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--beat)}
@@ -43,7 +47,7 @@ button:hover:not(:disabled){border-color:var(--ac)}button.pri{background:var(--a
 .pn.wide{max-width:980px}
 .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
 .tabs button{background:#232c38;color:var(--tx);border:1px solid #34414f;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer;margin:0}
-.tabs button.on{background:var(--ac);color:#10141a;border-color:var(--ac);font-weight:700}
+.tabs button[data-tab=multiplayer]{color:var(--cy);font-weight:700}.tabs button.on{background:var(--ac);color:#10141a;border-color:var(--ac);font-weight:700}
 .filters{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:0 0 14px}
 .filters label{display:flex;gap:6px;align-items:center;margin:0;font-size:13px;color:#aab7c7}
 select{background:#232c38;color:var(--tx);border:1px solid #34414f;border-radius:6px;padding:6px 8px;font-size:13px}
@@ -166,13 +170,15 @@ import {createRoundPool,groupTerrain,packTerrain,createTileWindow} from './src/r
 import {skinFor} from './src/block-skins.js';
 import {createSkinTextures,createBlockAtlas} from './src/block-textures.js';
 import {appendMapBlock,blockBatch,courseModels} from './src/block-library.js';
+import {skyTexture,cloudBank,impactPool} from './src/world-effects.js';
 import {editorSkin} from './src/editor-skins.js';
 import {createProgress,validProgress,levelInfo,credit,prestige} from './src/progression.js';
 import {missionBoard,validMissions} from './src/missions.js';
-import {items,slots,available,choose,equipped,validCosmetics,makeTrail,trailLimit} from './src/cosmetics.js';
+import {items,slots,available,choose,equipped,validCosmetics,makeTrail,trailLimit,drawAura} from './src/cosmetics.js';
 import {catalog as rewardCatalog} from './src/rewards.js';
 import {newProfile,validProfile,validName,playClock,playTime,summary,recordRows} from './src/profile.js';
 import {validRewards,initRewards,syncChapters,awardFinish,collection,titleOf,equip} from './src/rewards.js';
+import {notebook,recordCup,courseKey} from './src/run-records.js';
 import {daily,routeQuery,readRoute,awards,recordRun,saveKeys,backup,restore} from './src/launch.js';
 // Physics and course data live in src/ (single source of truth, covered by tests/physics-tests.js).
 import {PROFILE,createState,tick as phTick} from './src/physics.js';
@@ -217,7 +223,13 @@ import {createTimingTracker,overlayLines,keyRows,createSplits} from './src/pract
 import {createRun,multiplierFor,formatClock,formatTier} from './src/obstacle-run.js';
 let trials=[],trialRun,createCourse,checkpoint,courseData,practiceRows,createPractice;
 let obstacleThemes,obstacleScenery,OBSTACLE_COURSES=[];
+let openLobby,closeLobby;
 const modeImports={
+ multiplayer:async()=>{
+  const lobby=await import('./multiplayer/lobby.js');
+  await lobby.loadStyles();
+  openLobby=lobby.openLobby;
+ },
  trials:async()=>{
   ({courses:trials,createRace:trialRun,createCourse,checkpoint,courseData,practiceRows,createPractice}=await import('./src/mcc28.js'));
  },
@@ -279,6 +291,23 @@ function interactHint(){
 }
 let B={...BD,...L.get('pl_keys',BD)},bindCap=null;
 const kn=c=>String(c).replace(/^(Key|Digit)/,'').replace(/(Left|Right)$/,' $1');
+// Take one recoverable snapshot at startup, never inside movement or render ticks.
+let recoveredProgress=false;
+try{
+ const current=localStorage.getItem('pl_prog');
+ if(current&&localStorage.getItem('pl_migrate')==='1.18.1'){
+  let value;
+  try{value=JSON.parse(current)}catch{}
+  if(value?.best&&value?.done&&Number.isFinite(value.attempts)&&Number.isFinite(value.falls)){
+   const snapshot=backup({pl_prog:value});
+   restore(snapshot);
+   localStorage.setItem('pl_recovery',snapshot);
+  }else{
+   const prior=restore(localStorage.getItem('pl_recovery'));
+   localStorage.setItem('pl_prog',JSON.stringify(prior.pl_prog));recoveredProgress=true;
+  }
+ }
+}catch{}
 let PR=L.get('pl_prog',{best:{},done:{},falls:0,attempts:0});
 let RX=L.get('pl_remix',{seed:randomSeed(),difficulty:'Intermediate',mods:{},mirror:true,slabs:true,jitter:true});RX.mods=RX.mods||{};
 const saveRX=()=>L.set('pl_remix',RX);
@@ -359,8 +388,10 @@ if(!R){ov.innerHTML='<div class="pn"><h2>WebGL unavailable</h2><p>Parkour Lab ne
 R.shadowMap.enabled=S.scenery===true;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;document.body.prepend(R.domElement);
 const scene=new THREE.Scene();{const k=document.createElement('canvas');k.width=2;k.height=256;const x=k.getContext('2d'),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#3f86d6');g.addColorStop(1,'#c4e3f7');x.fillStyle=g;x.fillRect(0,0,2,256);scene.background=new THREE.CanvasTexture(k)}scene.fog=new THREE.Fog(0x7fb8e8,40,160);
 const cam=new THREE.PerspectiveCamera(S.fov,1,.1,300);
-scene.add(new THREE.HemisphereLight(0xdfefff,0x44505c,.9));
-const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(20,40,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+const hemisphere=new THREE.HemisphereLight(0xdfefff,0x586474,.76);
+scene.add(hemisphere);
+const sun=new THREE.DirectionalLight(0xffffff,.66);sun.position.set(20,40,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+sun.shadow.normalBias=.025;sun.shadow.bias=-.0001;
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,far:150});scene.add(sun,sun.target);
 // Keep our own sleeve and hand. Bake the Java empty-hand resting transform once.
 const hand=new THREE.Group(),handPose=new THREE.Group(),armJoint=new THREE.Group();
@@ -378,9 +409,11 @@ function armPart(width,height,y,color){
 armPart(4,5,7.5,0xe0a97a);armPart(4.25,7,1.5,0xe8523b);
 handPose.add(armJoint);hand.add(handPose);cam.add(hand);scene.add(cam);
 hand.matrixAutoUpdate=false;
-const PT=[],pg=new THREE.BoxGeometry(.12,.12,.12),pm=new THREE.MeshBasicMaterial({color:0xe6e6e6});
-for(let i=0;i<30;i++){const m=new THREE.Mesh(pg,pm);m.visible=false;m.life=0;m.vel=new THREE.Vector3();scene.add(m);PT.push(m)}
-function burst(x,y,z,count=12){let k=0;for(const m of PT){if(m.life<=0&&k<count){k++;m.life=.5;m.position.set(x,y+.05,z);m.vel.set((Math.random()-.5)*2.5,Math.random()*2+.5,(Math.random()-.5)*2.5);m.visible=true}}}
+const impacts=impactPool(THREE,scene);
+function burst(x,y,z,count=12,kind='checkpoint'){
+ if(reducedMotion.matches||lowGraphics())return;
+ impacts.burst(x,y,z,count,kind);
+}
 // Build each short sound once. Playing a footstep only needs a buffer source and a gain.
 let AC=null;
 const samples=new Map(),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -439,7 +472,7 @@ function movementFeedback(ev){
   sfx(ev.bounced?'bounce':sound,.48+force*.6,ev.bounced?1:1.04-force*.3);
   if(!ev.bounced&&force>.45)sfx('thump',(force-.45)*.85);
   stride=0;
-  if(surface!=='cp'&&surface!=='finish'&&!reducedMotion.matches)burst(PS.x,PS.y,PS.z,Math.round(2+force*10));
+  if(surface!=='cp'&&surface!=='finish'&&force>.06)burst(PS.x,PS.y,PS.z,Math.round(3+force*5),sound);
  }else if(!PS.ground||PS.ladder){stride=0}
  else if(G.speed>.1){
   stride+=G.speed*TICK;
@@ -449,8 +482,16 @@ function movementFeedback(ev){
   }
  }
 }
-const cloudGeo=new THREE.BoxGeometry(14,2,8),cloudMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.7});
-for(let i=0;i<14;i++){const m=new THREE.Mesh(cloudGeo,cloudMat);m.position.set((Math.random()-.5)*300,40+Math.random()*20,-Math.random()*250);scene.add(m)}
+const clouds=cloudBank(THREE,scene),cloudMat=clouds.material;
+function daylight(sky=0xdfefff,haze=0xffffff,ground=0x586474){
+ const tint=new THREE.Color();
+ hemisphere.color.setHex(0xdfefff).lerp(tint.setHex(sky),.21);
+ hemisphere.groundColor.setHex(0x586474).lerp(tint.setHex(ground),.26);
+ sun.color.setHex(0xffffff).lerp(tint.setHex(haze),.18);
+ cloudMat.color.setHex(0xffffff).lerp(tint,.4);
+ cloudMat.opacity=.42;
+}
+daylight();
 const geo=new THREE.BoxGeometry(1,1,1),edge=new THREE.LineBasicMaterial({color:0x10141a});
 // The translucent runner and its optional wool share one instanced draw.
 function makeRunner(){
@@ -528,40 +569,46 @@ function makeRunner(){
 const runner=makeRunner(),player=runner.mesh,runnerMotion=createRunnerMotion();
 // One lazy batch shared across courses. Keep it separate from landing bursts and replays.
 function createTrailView(){
- let path,item,mesh,matrix,color,last=-Infinity,live=false;
+ let path,item,aura,mesh,matrix,color,last=-Infinity,live=false;
  function clear(){
   if(!live)return;
   path.clear();live=false;last=-Infinity;
   if(mesh)mesh.visible=false;
  }
- function select(choice){
-  clear();item=lowGraphics()?null:choice;
+ function select(choice,glow){
+  clear();item=lowGraphics()?null:choice;aura=lowGraphics()?null:glow;
  }
- function draw(now,p,visible){
-  if(!item||!visible||reducedMotion.matches){clear();return}
+ function put(x,y,z,side,tint){
+  mesh.setMatrixAt(mesh.count,matrix.makeScale(side,side,side).setPosition(x,y,z));
+  mesh.setColorAt(mesh.count++,color.setHex(tint));
+ }
+ function draw(now,p,visible,height){
+  if(!(item||aura)||!visible||reducedMotion.matches){clear();return}
   if(now-last<33)return;
   last=now;live=true;
   path??=makeTrail();
-  path.sample(now,p.x,p.y,p.z,item);
-  if(!path.count){if(mesh)mesh.visible=false;return}
+  if(item)path.sample(now,p.x,p.y,p.z,item);
+  if(!path.count&&!aura){if(mesh)mesh.visible=false;return}
   if(!mesh){
    mesh=new THREE.InstancedMesh(geo,new THREE.MeshBasicMaterial(),trailLimit);
    mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;
    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
    matrix=new THREE.Matrix4();color=new THREE.Color();scene.add(mesh);
   }
-  const [life,drift,,size]=item.motion;
   mesh.visible=true;mesh.count=0;
-  for(const point of path.points){
-   const age=(now-point.born)/life;
-   if(age>=1)continue;
-   const side=size*(1-age);
-   mesh.setMatrixAt(mesh.count,matrix.makeScale(side,side,side).setPosition(point.x,point.y+age*drift,point.z));
-   mesh.setColorAt(mesh.count++,color.setHex(point.color));
+  if(aura)drawAura(aura,now,p,height,put);
+  if(item){
+   const [life,drift,,size]=item.motion;
+   for(const point of path.points){
+    if(mesh.count===trailLimit)break;
+    const age=(now-point.born)/life;
+    if(age>=1)continue;
+    put(point.x,point.y+age*drift,point.z,size*(1-age),point.color);
+   }
   }
   mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;
  }
- return {draw,clear,select,get mesh(){return mesh},get enabled(){return !!item}};
+ return {draw,clear,select,get mesh(){return mesh},get enabled(){return !!(item||aura)}};
 }
 const trailView=createTrailView();
 // The 16 repeatable block textures outlive pooled tint materials. The atlas
@@ -778,7 +825,7 @@ function surfaceFor(p){
  return mat(p.t);
 }
 function updateDetail(enabled){
- trailView.select(equipped(PR,'trail'));
+ trailView.select(equipped(PR,'trail'),equipped(PR,'aura'));
  S.scenery=enabled;save();
  R.shadowMap.enabled=enabled;resize();
  if(backdrop)backdrop.dispose();
@@ -801,18 +848,13 @@ function campaignScene(c,solids,detailed=S.scenery===true){
  const hex=s=>parseInt(s,16);
  let seed=hex(deck);
  const rnd=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
- scene.background=assets.get('sky:'+sky+haze+ground,()=>{
- const canvas=document.createElement('canvas');canvas.width=2;canvas.height=256;
- const ctx=canvas.getContext('2d'),g=ctx.createLinearGradient(0,0,0,256);
- g.addColorStop(0,'#'+sky);g.addColorStop(.66,'#'+haze);g.addColorStop(1,'#'+ground);
- ctx.fillStyle=g;ctx.fillRect(0,0,2,256);
- return new THREE.CanvasTexture(canvas);
- });
+ scene.background=assets.get('sky:'+sky+haze+ground,()=>skyTexture(THREE,document,sky,haze,ground));
+ daylight(hex(sky),hex(haze),hex(ground));
  scene.fog=new THREE.Fog(hex(haze),24,107);
  cloudMat.opacity=['duct','vault','spring','spire','drift','relay','keep','city','ruins','spore','orbit','watcher','obs-4'].includes(id)?0:.48;
  // Keep the sky and palette without building scenery, pixel textures or extra draw calls.
- if(!detailed&&!mixed&&!obstacles&&!routeSkins[c.id]&&!['quay','beacon','duct','delta','spillway','spring','tunnel','skate','bell','corner'].includes(id))return {top:cmat(hex(deck)),side:cmat(hex(frame)),batches:[],dispose(){
-  scene.background=baseSky;scene.fog=baseFog;cloudMat.opacity=.7;
+ if(!solids.length||!detailed&&!mixed&&!obstacles&&!routeSkins[c.id]&&!['quay','beacon','duct','delta','spillway','spring','tunnel','skate','bell','corner'].includes(id))return {top:cmat(hex(deck)),side:cmat(hex(frame)),batches:[],dispose(){
+  scene.background=baseSky;scene.fog=baseFog;daylight();
  }};
  const block=(color,kind,vertexColors=false)=>tintedSkin(tileTexture(kind),hex(color),vertexColors);
  const top=obstacles?block('ffffff',pattern,true):null;
@@ -1050,7 +1092,7 @@ function campaignScene(c,solids,detailed=S.scenery===true){
  }).filter(Boolean);
  return {top,side,pads,base,batches,routeSkin:routeSkins[c.id],dispose(){
   for(const m of batches){scene.remove(m);m.dispose?.()}
-  scene.background=baseSky;scene.fog=baseFog;cloudMat.opacity=.7;
+  scene.background=baseSky;scene.fog=baseFog;daylight();
  }};
  }
 }
@@ -1060,8 +1102,8 @@ let circuit=null;
 function detailMaterial(){
  return assets.get('blocks:atlas',()=>createBlockAtlas(THREE,document));
 }
-function loadCircuit(){
- const map=circuit=createCourse();
+function loadCircuit(shared){
+ const map=circuit=shared||createCourse();
  rt=map.rt;plats=[checkpoint(G.trial.cp)];
  trialSky(trials[0]);
  // Tile geometry has individual bounds, but all tiles use these same materials.
@@ -1141,7 +1183,7 @@ function loadCircuit(){
   if(bridge?.count)bridge.instanceMatrix.needsUpdate=true;
  };
  map.dispose=tiles.clear;
- map.near(plats[0]);
+ map.near(plats[0]);if(shared&&map.draw)map.onDraw(map.draw);
 }
 function trialSky(c){
  if(shownCourse?.theme===c.theme)return;
@@ -1161,16 +1203,16 @@ function disposeWorld(){
  world=[];
  disposeWool();assets.endRound();
 }
-function load(c){
+function load(c,shared){
  // Challenges on the same continuous map share tile data. beginCourse resets
  // the runner and race separately, and near() selects the new collision tiles.
- if(circuit&&trials.includes(c)){
+ if(!shared&&circuit&&trials.includes(c)){
   circuit.beat=0;plats=[checkpoint(G.trial.cp)];
   circuit.near(plats[0]);circuit.showRhythm(G.trial.cp,plats[0]);
   return;
  }
  disposeWorld();
- if(trials.includes(c)){cpPads=[];cpTotal=0;routeA=routeB=null;return loadCircuit()}
+ if(trials.includes(c)){cpPads=[];cpTotal=0;routeA=routeB=null;return loadCircuit(shared)}
  const comp=c.remix?.fullRun?compileMixed(c):buildCourse(c);plats=comp.solids;rt=createRuntime(comp);
  shownCourse=c;backdrop=campaignScene(c,plats);
  const route=plats.filter(q=>q.kind==='platform');
@@ -1256,7 +1298,7 @@ function addArrow(a,add){
 // ---------- Game state ----------
 const activeTime=playClock();
 function trackPlay(){
- if(!PLAYTEST&&!document.hidden&&!G.paused&&!G.done)activeTime.start(G.tab,performance.now());
+ if(!G.online&&!PLAYTEST&&!document.hidden&&!G.paused&&!G.done)activeTime.start(G.tab,performance.now());
 }
 function stopPlay(persist=false){
  if(activeTime.stop(PR.profile,performance.now())&&persist)L.set('pl_prog',PR);
@@ -1292,19 +1334,17 @@ function clearGhosts(){
 }
 function beginGhost(c){
  ghostBody.visible=false;replay=null;ghostCount=0;ghostJump=false;ghostKey='';
- if(G.trial||S.ghost===false||PLAYTEST)return;
+ if(G.trial||S.ghost===false&&!G.friend||PLAYTEST)return;
  // Ignore saved replays when a layout changes, including edited custom maps.
- let hash=2166136261;
- const layout=JSON.stringify(c.sections);
- for(let i=0;i<layout.length;i++)hash=Math.imul(hash^layout.charCodeAt(i),16777619);
- const key=ghostKey=c.id+'@'+(hash>>>0);
+ const key=ghostKey=courseKey(c);
  recording??=new Float32Array(ghostLimit*ghostStride);
+ if(G.friend){replay=G.friend;return}
  if(lastGhost?.key===key)replay=lastGhost;
  openGhostDB().then(db=>{
   const req=db.transaction('runs').objectStore('runs').get(key);
   req.onsuccess=()=>{
    const r=req.result;
-   if(ghostKey===key&&r?.frames instanceof Float32Array&&r.frames.length>=10&&
+   if(!G.friend&&ghostKey===key&&r?.frames instanceof Float32Array&&r.frames.length>=10&&
       r.frames.length<=recording.length&&r.frames.length%ghostStride===0&&(!replay||r.time<replay.time))replay=r;
   };
  }).catch(()=>{}); // Private browsing can still race the most recent run in memory.
@@ -1317,15 +1357,16 @@ function captureGhost(){
  recording[i+4]=ghostJump?-height:height;ghostJump=false;
 }
 function saveGhost(){
- if(!ghostKey||ghostCount<2||G.t>=ghostLimit*TICK||replay&&G.t>=replay.time)return '';
+ if(!ghostKey||ghostCount<2||G.t>=ghostLimit*TICK||replay&&!G.friend&&G.t>=replay.time)return '';
  const run={key:ghostKey,time:G.t,frames:recording.slice(0,ghostCount*ghostStride)};
  const first=!replay;
- lastGhost=replay=run;
+ if(!G.friend)lastGhost=replay=run;
  // Compare inside the transaction too, in case another tab finished first.
  openGhostDB().then(db=>{
   const store=db.transaction('runs','readwrite').objectStore('runs'),req=store.get(run.key);
   req.onsuccess=()=>{if(!req.result||run.time<req.result.time)store.put(run,run.key)};
  }).catch(()=>{});
+ if(G.friend)return G.t<G.friend.time?'You beat the ghost!':G.t===G.friend.time?'Tie with the ghost':'Ghost ahead by '+fmt(G.t-G.friend.time);
  return first?'Ghost ready · Retry to race':'Faster ghost recorded';
 }
 // The viewer borrows the saved runner. The live clock and physics remain paused.
@@ -1365,7 +1406,7 @@ function replayFrame(dt){
 }
 function ghostFrame(active,alpha,p){
  ghostBody.visible=false;
- if(!viewer&&(!active||!G.run||!replay||S.ghost===false))return;
+ if(!viewer&&(!active||!G.run||!replay||S.ghost===false&&!G.friend))return;
  const f=replay.frames,t=viewer?Math.min(viewer.time/TICK,f.length/ghostStride-1):Math.max(0,G.t/TICK-2+alpha),i=Math.floor(t)*ghostStride,j=viewer?Math.min(i+ghostStride,f.length-ghostStride):i+ghostStride;
  if(j>=f.length)return;
  // Never sweep across the map during a checkpoint teleport.
@@ -1411,12 +1452,41 @@ function respawn(count){trailView.clear();if(G.run)ghostJump=true;stride=0;G.spe
  if(G.manual){G.yaw=p.yaw;G.pitch=p.pitch;rt.reset()}
  cameraMotion.reset(G.yaw,G.pitch);runnerMotion.reset();cameraRange=4;
  Object.assign(PS,{medium:'',priorForward:false,priorSneak:false,sprintWindow:0,lastHit:false,lastMinor:false,x:p.x,y:p.y+.01,z:p.z,vx:0,vy:0,vz:0,ground:false,jcd:0,sprint:false,pose:'stand',fallDistance:0,ladder:null});G.pp={x:PS.x,y:PS.y,z:PS.z};if(count){G.falls++;if(!G.trial?.practice&&!G.manual){PR.falls++;save()}}}
+function myRuns(tab){
+ const panel=ov.firstElementChild;
+ import('./src/run-book.js').then(({openBook})=>{
+  if(!panel?.isConnected||!G.paused)return;
+  notebook(PR);
+  openBook({ov,main:MAIN,courses:COURSES,profile:PR,tab,save,toast,tutorial,backup:downloadSave,restore:importSave,
+   back:()=>menu(MENU_TAB),play(c,r,friend){
+    if(r){
+     const launch=()=>{RX=r;saveRX();MENU_TAB='remix';remixPlay(false)};
+     if(!requestMode('remix',launch))launch();
+    }else{
+     ACTIVE=COURSES;MENU_TAB='campaign';G.friend=friend;
+     start(COURSES.indexOf(c));
+    }
+   }});
+ }).catch(()=>toast('Could not open My runs. Refresh and try again.'));
+}
+function favorite(ref,button){
+ const book=notebook(PR),on=book.stars.includes(ref);
+ if(!on&&book.stars.length>=60)return toast('Remove a favorite first');
+ book.stars=on?book.stars.filter(x=>x!==ref):[ref,...book.stars];
+ button.textContent=on?'☆ Favorite':'★ Saved';save();
+}
 function start(i){
  if(ACTIVE===COURSES)chapterIndex=null;
  beginCourse(ACTIVE[i],{list:ACTIVE,idx:i})}
 function beginCourse(c,{list=ACTIVE,idx=0,practice=null,reuse=false}={}){
  stopPlay();
  cancelGeneration();
+ G.runRef=PLAYTEST?null:list===COURSES?c.id:list===REMIX?routeQuery(RX):null;
+ if(G.runRef&&!reuse){
+  const book=notebook(PR);
+  book.recent=[G.runRef,...book.recent.filter(x=>x!==G.runRef)].slice(0,12);
+ }
+ if(G.friend && (list!==COURSES||G.friend.key!==courseKey(c)))G.friend=null;
  G.trial=list===trials?(practice??trialRun()):null;UI.timer.classList.remove('urgent');
  G.idx=idx;G.course=c;G.list=list;G.tab=tabOf(list);G.rules=runRules(c.remix?c.remix.mods:{},c);
  G.guide=MAIN.includes(c)?routeGuide(c):null;
@@ -1586,6 +1656,10 @@ function finish(){
  const xp=runXP(b,pb);
  recordRun(PR,{mode:G.tab,day,time:t,clean:!G.falls,gold:t<=c.medals[2],nightmare:c.remix?.difficulty==='Nightmare'});
  PR.done[c.id]=true;
+ if(!PLAYTEST && MAIN.includes(c)){
+  recordCup(notebook(PR),MAIN,c,t);
+  if(!G.falls&&t<=c.medals[2])PR.book.perfect=(PR.book.perfect||0)+1;
+ }
  if(G.tab==='campaign'&&!G.falls){PR.clean??={};PR.clean[c.id]=true}
  if(xp.before)awardFinish(PR,xp.run,xp,MAIN,PRACTICE,utcDay());
  save();
@@ -1597,7 +1671,23 @@ function finish(){
  <nav class="resultActions" aria-label="Course actions"><button class="pri" id="b1" data-retry>${c.remix?'Retry same seed':'Retry'}</button>${nxt?'<button id="b2">Next course</button>':G.tab==='remix'?'<button id="b2">New seed</button>':''}<button id="b3">Course select</button></nav>
  ${html}${xpPanel(xp)}
  ${ghostResult?`<div class="ghostNote">${ghostResult}</div>`:''}
- <div class="resultLinks">${replay?'<button id="viewReplay">Watch best ghost</button>':''}${boardKey?'<button id="postTime">Compare times</button>':''}${c.remix?'<button id="shareFinish">Copy course link</button>':''}</div></div>`;
+ <div class="resultLinks"><button id="copyScore">Copy result</button>${replay?'<button id="viewReplay">Watch best ghost</button>':''}${boardKey?'<button id="postTime">Compare times</button>':''}${c.remix?'<button id="shareFinish">Copy course link</button>':''}</div></div>`;
+ const links=ov.querySelector('.resultLinks');
+ findUI('copyScore').onclick=async()=>{
+  const link=c.remix?'\n'+location.origin+location.pathname+'?'+G.runRef:'';
+  const text=[ 'Parkour Lab',c.name,fmt(t),medalOf(c,t),G.falls+' falls'].join(' / ')+link;
+  (await import('./src/run-book.js')).copyText(text,toast);
+ };
+ if(G.runRef){
+  const star=document.createElement('button');links.append(star);
+  star.textContent=PR.book.stars.includes(G.runRef)?'★ Saved':'☆ Favorite';
+  star.onclick=()=>favorite(G.runRef,star);
+ }
+ if(replay&&!G.friend&&COURSES.includes(c)){
+  const run=replay,button=document.createElement('button');links.append(button);
+  button.textContent='Export best ghost';
+  button.onclick=async()=>{(await import('./src/run-book.js')).downloadGhost(c,run)};
+ }
  if(replay)findUI('viewReplay').onclick=watchReplay;
  if(boardKey)findUI('postTime').onclick=()=>showBoard(boardKey,Math.round(t/TICK));
  if(c.remix)findUI('shareFinish').onclick=copyRoute;
@@ -1607,7 +1697,7 @@ const fmt=t=>t===undefined?'—':t.toFixed(2)+'s';
 const medalOf=(c,t)=>t===undefined?'':t<=c.medals[2]?'🥇 Gold':t<=c.medals[1]?'🥈 Silver':t<=c.medals[0]?'🥉 Bronze':'Finished';
 let MENU_TAB='campaign';
 const TABS=[['campaign','Campaign'],['trials','Parkour Trials'],['remix','Remix'],['obstacles','Obstacles'],['custom','My courses']];
-const tabBar=()=>`<div class="tabs">${TABS.map(([k,n])=>`<button class="${MENU_TAB===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}<a href="editor.html">Course Builder ↗</a></div>`;
+const tabBar=()=>`<div class="tabs">${TABS.map(([k,n])=>`<button class="${MENU_TAB===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}<button data-tab="multiplayer">Multiplayer</button><a href="editor.html">Course Builder ↗</a></div>`;
 const TAB_SUB={trials:'15 mandatory challenges · 15 optional medals · 3 endings',campaign:'Five chapters · Take the main route or pick any course to practise.',remix:'Endless seeded courses remixed from the hand-made ones · same seed, same course · optional rule modifiers',obstacles:'Build your own path with unlimited wool · reach the gold pad before the countdown ends',custom:'Courses you built and published in the Course Builder'};
 const menuCredit=`<footer class="credit">Made with
  <svg role="img" aria-label="love" width="22" height="20" viewBox="0 0 11 10" shape-rendering="crispEdges">
@@ -1705,7 +1795,7 @@ function courseGrid(courses,offset=0){
 const pendingModes=new Map();
 function requestMode(tab,resume){
  if(!Object.hasOwn(modeImports,tab))return false;
- ov.innerHTML='<div class="pn loading"><h2>Loading '+TABS.find(([id])=>id===tab)[1]+'…</h2><button>Back to Campaign</button></div>';
+ ov.innerHTML='<div class="pn loading"><h2>Loading '+(tab==='multiplayer'?'Multiplayer':TABS.find(([id])=>id===tab)[1])+'…</h2><button>Back to Campaign</button></div>';
  const panel=ov.firstElementChild;
  panel.querySelector('button').onclick=()=>menu('campaign');
  if(!pendingModes.has(tab))pendingModes.set(tab,modeImports[tab]().then(()=>{delete modeImports[tab]},err=>{pendingModes.delete(tab);throw err}));
@@ -1719,13 +1809,42 @@ function requestMode(tab,resume){
  });
  return true;
 }
-function menu(tab=MENU_TAB){stopPlay(true);cancelGeneration();if(typeof tab!=='string')tab=MENU_TAB;G.paused=true;hud.style.display='none';if(document.pointerLockElement)document.exitPointerLock();ov.style.display='flex';
+function menu(tab=MENU_TAB){G.friend=null;stopPlay(true);cancelGeneration();if(typeof tab!=='string')tab=MENU_TAB;G.paused=true;hud.style.display='none';if(document.pointerLockElement)document.exitPointerLock();ov.style.display='flex';
+ if(closeLobby){closeLobby();closeLobby=null}
  if(requestMode(tab,()=>menu(tab)))return;
+ if(tab==='multiplayer'){
+  const code=inviteCode;
+  inviteCode='';
+  closeLobby=openLobby(ov,MAIN,RANKS,code,()=>menu(MENU_TAB),{
+   G,PS,B,kn,THREE,scene,geo,lowGraphics,playerName:PR.profile.name,
+   async prepare(mode){
+    const key=mode==='trials'?'trials':mode==='campaign'?null:'remix';
+    if(key&&modeImports[key]){await modeImports[key]();delete modeImports[key]}
+   },
+   canvas:R.domElement,cameraMotion,runnerMotion,
+   toggleView:()=>setThirdPerson(!tpv),
+   enter(course,preview,sim){
+    G.trial=G.obs=G.manual=G.guide=G.splits=null;
+    G.course=course;G.run=G.done=G.paused=false;G.started=true;
+    G.t=G.falls=G.cp=G.speed=acc=0;
+    ghostBody.visible=false;replay=null;ghostKey='';landingMarker.visible=false;
+    G.trial=sim.trial||null;
+    load(course,sim.map);G.online=preview;
+    ov.style.display='none';return rt;
+   },
+   exit(){
+    G.online=null;G.trial=null;G.paused=true;G.started=false;acc=0;
+    if(document.pointerLockElement)document.exitPointerLock();
+    ov.style.display='flex';
+   }
+  });
+  return;
+ }
  MENU_TAB=tab;ACTIVE=listFor(tab);
 
  if(tab==='trials')return trialMenu();
  if(tab==='remix')return remixMenu();
- ov.innerHTML=`<div class="pn wide">${mast(MENU_TAB)}${tab==='campaign'?campaignGrid():courseGrid(ACTIVE)}${tab==='campaign'?`<div class="dailyBar"><div><b>Daily challenge</b><br>Mixed · Advanced · ${utcDay()} UTC · Best ${fmt(PR.daily?.[utcDay()])}</div><button class="pri" id="dailyRun">Play daily</button><button id="board">Leaderboard</button></div>`:''}<button id="learn">How to play</button><button id="st">Profile · ${PR.profile.name?PR.profile.name+' · ':''}${xpLabel()}${titleOf(PR)?' · ✦ '+titleOf(PR):''}</button><button id="se">Settings</button><button id="co">Controls</button>${menuCredit}</div>`;
+ ov.innerHTML=`<div class="pn wide">${mast(MENU_TAB)}${tab==='campaign'?campaignGrid():courseGrid(ACTIVE)}${tab==='campaign'?`<div class="dailyBar"><div><b>Daily challenge</b><br>Mixed · Advanced · ${utcDay()} UTC · Best ${fmt(PR.daily?.[utcDay()])}</div><button class="pri" id="dailyRun">Play daily</button><button id="cup">Weekly cup</button><button id="board">Leaderboard</button></div>`:''}<button id="myRuns">My runs</button><button id="learn">How to play</button><button id="getHelp">Help &amp; backups</button><button id="st">Profile · ${PR.profile.name?PR.profile.name+' · ':''}${xpLabel()}${titleOf(PR)?' · ✦ '+titleOf(PR):''}</button><button id="se">Settings</button><button id="co">Controls</button>${menuCredit}</div>`;
  ov.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>menu(e.dataset.tab));
  ov.querySelectorAll('button[data-i]:enabled').forEach(e=>e.onclick=()=>start(+e.dataset.i));
  const feature=ov.querySelector('#feature');
@@ -1741,7 +1860,17 @@ function menu(tab=MENU_TAB){stopPlay(true);cancelGeneration();if(typeof tab!=='s
    feature.querySelector('button').onclick=()=>start(+e.dataset.i);
   });
  }
+ if(recoveredProgress){toast('Recovered your previous profile');recoveredProgress=false}
+ if(!window.matchMedia('(any-pointer: fine)').matches||!R.domElement.requestPointerLock){
+  const hint=document.createElement('p');hint.className='deviceHint';
+  hint.textContent='Parkour Lab needs a desktop browser with a keyboard and mouse for full camera control.';
+  ov.querySelector('.pn').prepend(hint);
+ }
  if(findUI('dailyRun')){findUI('dailyRun').onclick=dailyRun;findUI('board').onclick=()=>showBoard()}
+ findUI('myRuns').onclick=()=>myRuns();
+ findUI('getHelp').onclick=()=>myRuns('Help');
+ if(findUI('cup'))findUI('cup').onclick=()=>myRuns('Weekly cup');
+ if(!PR.attempts){findUI('learn').textContent='Start tutorial';findUI('learn').classList.add('pri')}
  findUI('learn').onclick=tutorial;st.onclick=stats;se.onclick=()=>settings(menu);co.onclick=()=>controlsPanel(menu)}
 // Trials uses one clock and one score across the entire map.
 const medalNames=['Stone','Bronze','Silver','Gold'];
@@ -1842,6 +1971,7 @@ function trialLanding(){
  if(prev===r.cp&&r.phase!=='done')return;
  if(r.phase!=='done'){
   const gain=r.points-points;
+  if(!warp)burst(PS.x,PS.y,PS.z,gain?12:6);
   toast(gain?medalNames[warp?3:r.phase==='bonus'?gain:0]+' +'+gain:'Checkpoint');
   sfx('cp');
  }
@@ -1917,7 +2047,7 @@ function updateRunHud(c,p){
  if(S.minimalHud)return;
  const falls=G.falls;
  hudText(runUI.velocity,(PS.sprint?'Sprint ':keys[B.sneak]?'Sneak ':'')+(G.speed||0).toFixed(1)+' b/s');
- hudText(runUI.ghostPace,replay&&S.ghost!==false?'Ghost '+fmt(replay.time):'');
+ hudText(runUI.ghostPace,G.friend&&!G.manual?'Friend '+fmt(G.friend.time):replay&&S.ghost!==false?'Ghost '+fmt(replay.time):'');
  let pace='';
  if(medalTarget){
   const left=medalTarget.time-G.t;
@@ -2047,7 +2177,7 @@ function remixMenu(){
  <div><b>Rule modifiers</b>${MODIFIER_IDS.map(k=>chk('m:'+k,MODIFIERS[k].label,MODIFIERS[k].desc,RX.mods[k])).join('')}</div>
  <div><b>Generation</b>${chk('o:mirror','Mirror sections','Flip sections left or right.',RX.mirror)}${chk('o:slabs','Slabs','Include half-block landings.',RX.slabs)}${chk('o:jitter','Per-step variation','Vary gaps, widths and sideways offsets.',RX.jitter)}</div></div>
  <div id="rxRecord" class="sub" style="margin:0 0 10px">Course id <code>${id}</code> · Best: ${fmt(pb)}${pb!==undefined?'':' (not played)'} · same seed + settings = same course</div>
- <button class="pri" id="rxp">Generate &amp; play</button><button id="se">Settings</button><button id="co">Controls</button>${menuCredit}</div>`;
+ <button class="pri" id="rxp">Generate &amp; play</button><button id="rxFav">Favorite seed</button><button id="rxRuns">My runs</button><button id="rxChallenge">Weekly modifier</button><button id="se">Settings</button><button id="co">Controls</button>${menuCredit}</div>`;
  ov.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>menu(e.dataset.tab));
  const sync=()=>{RX.difficulty=rxd.value;RX.seed=(rxs.value.trim()||randomSeed());saveRX()};
  rxstyle.onchange=()=>{RX.style=rxstyle.value;sync();remixMenu()};
@@ -2061,6 +2191,17 @@ function remixMenu(){
  findUI('copyRoute').onclick=()=>{sync();copyRoute()};
  rxn.onclick=()=>{RX.seed=randomSeed();saveRX();remixMenu()};
  ov.querySelectorAll('input[data-k]').forEach(e=>e.onchange=()=>{const [t,k]=e.dataset.k.split(':');if(t==='m'){if(e.checked)RX.mods[k]=true;else delete RX.mods[k]}else RX[k]=e.checked;sync();remixMenu()});
+ findUI('rxRuns').onclick=()=>myRuns();
+ findUI('rxChallenge').onclick=()=>{
+  const n=Math.floor((Date.now()/86400000-4)/7);
+  const mod=['oneLife','noCheckpoints','threeLives','timeAttack','goldOrBust'][n%5];
+  RX={...daily(utcDay()),seed:'weekly-'+n,mods:{[mod]:true}};
+  saveRX();remixMenu();toast('Weekly modifier / '+MODIFIERS[mod].label);
+ };
+ const fav=findUI('rxFav');
+ const showStar=()=>{fav.textContent=notebook(PR).stars.includes(routeQuery(RX))?'★ Saved':'☆ Favorite seed'};
+ showStar();rxs.addEventListener('change',showStar);
+ fav.onclick=()=>{sync();if(!readRoute(routeQuery(RX)))return toast('Check the seed before saving');favorite(routeQuery(RX),fav)};
  rxp.onclick=()=>{sync();rxp.textContent='Generating…';rxp.disabled=true;remixPlay(false)};
  se.onclick=()=>settings(menu);co.onclick=()=>controlsPanel(menu)}
 const utcDay=()=>new Date().toISOString().slice(0,10);
@@ -2181,6 +2322,9 @@ function badgeBook(){
  const sections=[...new Set(badges.map(a=>a.section))];
  return `<label class="titlePicker">Equipped title <select id="playerTitle">
  <option value="">No title</option>${titles.map(a=>`<option value="${a.id}" ${a.id===PR.rewards.title?'selected':''}>${a.title}</option>`).join('')}</select></label>
+ <h3>Achievement showcase</h3>
+ <div id="badgeShelf" aria-live="polite">${showcase()}</div>
+ <small>Pin up to three earned achievements. Friends see these in your multiplayer lobby.</small>
  <h3>Achievements · ${PR.rewards.earned.length} / ${badges.length}</h3>
  ${sections.map(section=>{
   const all=badges.filter(a=>a.section===section);
@@ -2190,8 +2334,16 @@ function badgeBook(){
    `<div><b class="${a.earned?'ahead':''}">${a.earned?'◆':'◇'} ${a.name}</b>
    <small>${a.goal}</small>
    <small>${a.earned?'Earned':a.target>1?a.value+' / '+a.target:'Locked'} · ${a.xp} XP</small>
-   ${a.title?'<small class="wornTitle">✦ '+a.title+'</small>':''}</div>`).join('')}</div></details>`
+   ${a.title?'<small class="wornTitle">✦ '+a.title+'</small>':''}
+   ${a.earned?'<button data-pin="'+a.id+'" aria-pressed="'+!!PR.rewards.showcase?.includes(a.id)+'">'+(PR.rewards.showcase?.includes(a.id)?'Unpin':'Pin')+'</button>':''}</div>`).join('')}</div></details>`
  }).join('')}`;
+}
+function showcase(){
+ const pins=PR.rewards.showcase||[];
+ if(!pins.length)return '<p>No pins yet</p>';
+ const badges=collection(PR);
+ return pins.map(id=>badges.find(a=>a.id===id&&a.earned)).filter(Boolean)
+  .map(a=>'<p class="recentAward"><b class="wornTitle">◆ '+a.name+'</b><small>'+a.goal+'</small></p>').join('');
 }
 function missionBook(){
  const board=missionBoard(PR,utcDay());
@@ -2241,7 +2393,7 @@ function profileBook(){
  ${line('Clean courses',totalClean+' / '+(MAIN.length+PRACTICE.length))}
  ${line('Trials best',(trialBest??'—')+' / 90')}</dl>
  <p>${next?'Next up · '+next.name:'All main routes complete'}</p></div>
- <div><h3>Latest achievements</h3>${recentBadges()}</div></div>`;
+ <div>${PR.rewards.showcase?.length?'<h3>Achievement showcase</h3>'+showcase():'<h3>Latest achievements</h3>'+recentBadges()}</div></div>`;
 }
 function recentBadges(){
  const earned=PR.rewards.earned;
@@ -2316,6 +2468,17 @@ function stats(section='overview',group='campaign'){
   stats(btn.dataset.page);ov.querySelector('[data-page][aria-pressed=true]')?.focus({preventScroll:true});
  });
  if(section==='cosmetics')bindWardrobe();
+ if(section==='achievements')for(const button of ov.querySelectorAll('[data-pin]'))button.onclick=()=>{
+  const id=button.dataset.pin,pins=PR.rewards.showcase||[],add=!pins.includes(id);
+  if(!PR.rewards.earned.includes(id))return;
+  if(add&&pins.length>=3){toast('Unpin an achievement to make room.');return}
+  const rewards={...PR.rewards,showcase:add?[...pins,id]:pins.filter(pin=>pin!==id)};
+  try{localStorage.setItem('pl_prog',JSON.stringify({...PR,rewards}))}
+  catch{toast('Could not save your showcase.');return}
+  PR.rewards=rewards;
+  button.setAttribute('aria-pressed',String(add));button.textContent=add?'Unpin':'Pin';
+  findUI('badgeShelf').innerHTML=showcase();
+ };
  if(section==='records'){findUI('recordGroup').value=group;bindRecords()}
  if(findUI('playerTitle'))findUI('playerTitle').onchange=e=>{
   const previous=PR.rewards.title;
@@ -2331,6 +2494,7 @@ function stats(section='overview',group='campaign'){
  if(section!=='save')return;
  findUI('downloadSave').onclick=downloadSave;findUI('restoreSave').onclick=()=>findUI('importSave').click();findUI('importSave').onchange=e=>importSave(e.target.files[0]);
  findUI('rs').onclick=()=>{if(confirm('Reset profile, course progress and saved ghosts? The Trials best is kept.')){
+  try{localStorage.removeItem('pl_recovery')}catch{}
   clearGhosts();PR={best:{},done:{},falls:0,attempts:0,remixGen:2,campaignVersion:5,beaconVersion:2,ventVersion:2,deltaVersion:2,spillwayVersion:3,springVersion:2,tunnelVersion:2,slalomVersion:3,bellVersion:2,windowVersion:2,finalRoutesVersion:2,vaultVersion:3,craneVersion:3,freightVersion:3,needleVersion:3,driftVersion:4,relayVersion:3,breakwaterVersion:3,clockVersion:3,switchbackVersion:3,summitVersion:4,profile:newProfile()};
   PR.progress=createProgress(PR);initRewards(PR,MAIN,PRACTICE,0,[]);applyOutfit();save();menu(MENU_TAB)
  }};
@@ -2349,7 +2513,7 @@ function wardrobe(){
 function gearPreview(slot,item,back=false){
  const chosen=key=>key===slot?item:equipped(PR,key);
  const [,shirt,wool]=styles[S.outfit]||styles[0],base=S.runnerColor??shirt;
- const body=chosen('body')?.colors,model=chosen('model')?.id,trail=chosen('trail');
+ const body=chosen('body')?.colors,model=chosen('model')?.id,trail=chosen('trail'),aura=chosen('aura');
  const [sleeve,block]=chosen('kit')?.colors||[shirt,wool];
  const hex=n=>'#'+n.toString(16).padStart(6,'0');
  if(slot==='aim')return `<span class="aimDemo" data-aim="${item?.id||''}"></span>`;
@@ -2365,12 +2529,13 @@ function gearPreview(slot,item,back=false){
  return `<svg viewBox="0 0 160 92" aria-hidden="true">${dots}
  <g transform="translate(${trail?76:48} 5)">
  <ellipse cx="32" cy="78" rx="17" ry="3" fill="#071613" opacity=".65"/>
- <g opacity="${(100-(S.runnerTransparency??54))/100}">${portrait(model,base,body,back)}</g></g></svg>`;
+ <g opacity="${(100-(S.runnerTransparency??54))/100}">${portrait(model,base,body,back,slot==='pose'?item?.id:'')}</g>
+ ${aura?Array.from({length:6},(_,i)=>'<rect x="'+(30+23*Math.cos(i*Math.PI/3))+'" y="'+((aura.id==='crown'?8:45)+Math.sin(i*Math.PI/3)*7)+'" width="4" height="4" fill="'+hex(aura.colors[i%2])+'"/>').join(''):''}</g></svg>`;
 }
 function bindWardrobe(){
  const picker=findUI('slotPick'),list=findUI('gearList'),view=findUI('gearView');
  let back=false;
- const defaults={model:'Courier',body:'My color',trail:'Off',kit:'My outfit',aim:'Classic',finish:'Classic',frame:'Off'};
+ const defaults={model:'Courier',body:'My color',trail:'Off',aura:'Off',pose:'Standing',kit:'My outfit',aim:'Classic',finish:'Classic',frame:'Off'};
  function goal(item){
   if(item.level)return 'Level '+item.level;
   const a=rewardCatalog.find(a=>a.id===item.badge);
@@ -2379,8 +2544,9 @@ function bindWardrobe(){
  function preview(item){
   const slot=picker.value,id=item?.id||'',can=!item||available(PR,item);
   const current=(PR.cosmetics?.[slot]||'')===id;
-  const showRunner=['model','body','trail'].includes(slot);
-  const note=slot==='trail'&&(lowGraphics()||reducedMotion.matches)?'Trails are paused on Performance graphics and with reduced motion.':
+  const showRunner=['model','body','trail','aura','pose'].includes(slot);
+  const note=slot==='pose'?'Shown when you finish a multiplayer race.':
+   ['trail','aura'].includes(slot)&&(lowGraphics()||reducedMotion.matches)?'Effects are paused on Performance graphics and with reduced motion.':
    showRunner?(S.runnerTransparency===100?'Your runner is hidden. Lower transparency in Settings.':'Visible in third person. Customize transparency in Settings.'):
    slot==='aim'&&!S.xh?'Enable the crosshair in Settings to see this in play.':
    slot==='finish'?'Plays on completion when motion is enabled.':slot==='frame'?'Shown on the results screen.':'Visible while building in Obstacles.';
@@ -2432,7 +2598,7 @@ function applyOutfit(){
  runner.palette=equipped(PR,'body')?.colors;
  runner.kit=equipped(PR,'kit')?.colors;
  const [shirt,wool]=runner.kit||[base,savedWool];
- trailView.select(equipped(PR,'trail'));
+ trailView.select(equipped(PR,'trail'),equipped(PR,'aura'));
  UI.xh.dataset.aim=equipped(PR,'aim')?.id||'';
  ov.dataset.finish=equipped(PR,'finish')?.id||'';
  ov.dataset.frame=equipped(PR,'frame')?.id||'';
@@ -2563,12 +2729,14 @@ function measureFrames(now){
  fpsStart=now;framesSeen=0;
 }
 function settings(back){const row=(k,l,mn,mx,st)=>`<label>${l}: <b id="v_${k}">${S[k]}</b><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${S[k]}"></label>`;
- ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>Settings</h2>${row('mousePercent','Mouse sensitivity (%)',0,200,1)}${row('fov','Field of view (°)',30,110,1)}${row('fovEffects','FOV effects (%)',0,100,1)}${row('vol','Sound volume',0,1,.1)}<label><input type="checkbox" id="tp" ${S.tp?'checked':''}> Default to third-person camera</label>${row('chase','Third-person distance (blocks)',2,4,.25)}<small>Press ${kn(B.view)} to switch views. Scroll in third person to zoom.</small><label><input type="checkbox" id="xh2" ${S.xh?'checked':''}> Show crosshair</label><label><input type="checkbox" id="raceGhost" ${S.ghost!==false?'checked':''}> Race your fastest recorded run</label><small>Ghost recording starts on your next run. Saved on this device.</small><label><input type="checkbox" id="viewBobbing" ${S.bob?'checked':''}> View bobbing</label>${videoSettings()}<label>Interact with gates and trapdoors <select id="mouseUse">${Object.entries(mouseChoices).map(([k,v])=>`<option value="${k}" ${(S.mouseUse??'both')===k?'selected':''}>${v}</option>`).join('')}</select></label><button id="kb">Key bindings</button><button class="pri" id="bk">Back</button></div>`;
+ ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>Settings</h2>${row('mousePercent','Mouse sensitivity (%)',0,200,1)}${row('fov','Field of view (°)',30,110,1)}${row('fovEffects','FOV effects (%)',0,100,1)}${row('vol','Sound volume',0,1,.1)}<label><input type="checkbox" id="tp" ${S.tp?'checked':''}> Default to third-person camera</label>${row('chase','Third-person distance (blocks)',2,4,.25)}<small>Press ${kn(B.view)} to switch views. Scroll in third person to zoom.</small><label><input type="checkbox" id="xh2" ${S.xh?'checked':''}> Show crosshair</label><label><input type="checkbox" id="raceGhost" ${S.ghost!==false?'checked':''}> Race your fastest recorded run</label><small>Ghost recording starts on your next run. Saved on this device.</small><label><input type="checkbox" id="viewBobbing" ${S.bob?'checked':''}> View bobbing</label>${videoSettings()}<label>Interact with gates and trapdoors <select id="mouseUse">${Object.entries(mouseChoices).map(([k,v])=>`<option value="${k}" ${(S.mouseUse??'both')===k?'selected':''}>${v}</option>`).join('')}</select></label><label>Timer position <select id="timerSide"><option value="left">Top left</option><option value="right">Top right</option><option value="center">Top center</option></select></label><button id="kb">Key bindings</button><button class="pri" id="bk">Back</button></div>`;
  ov.querySelectorAll('input[type=range][data-k]').forEach(e=>e.oninput=()=>{S[e.dataset.k]=+e.value;document.getElementById('v_'+e.dataset.k).textContent=e.value;save()});document.getElementById('raceGhost').onchange=e=>{
   S.ghost=e.target.checked;
   if(!S.ghost){ghostKey='';ghostBody.visible=false;replay=null}
   save()
  };document.getElementById('mouseUse').onchange=e=>{S.mouseUse=e.target.value;save()};
+ const side=findUI('timerSide');side.value=S.timerSide||'left';
+ side.onchange=()=>{hud.dataset.timer=S.timerSide=side.value;save()};
  document.getElementById('viewBobbing').onchange=e=>{S.bob=e.target.checked;save()};bindVideo();kb.onclick=()=>controlsPanel(()=>settings(back));tp.onchange=()=>{S.tp=tp.checked;setThirdPerson(S.tp);save()};xh2.onchange=()=>{S.xh=xh2.checked;save()};bk.onclick=back}
 function pause(){if(!G.started||G.done)return;stopPlay(true);G.paused=true;builder?.cancel();G.useDown=false;G.usePressed=false;ov.style.display='flex';
  ov.innerHTML=`<div class="pn"><h2>Paused</h2><button class="pri" id="a">Resume</button><button id="b">Return to checkpoint</button><button id="c">${G.trial?'Restart trials':'Restart course'}</button><button id="d">Settings</button><button id="e">${PLAYTEST?'Back to editor':'Exit to menu'}</button></div>`;
@@ -2605,7 +2773,7 @@ addEventListener('wheel',e=>{
  S.chase=zoom(S.chase,e.deltaY);
  clearTimeout(zoomSave);zoomSave=setTimeout(()=>L.set('pl_set',S),300);
 },{passive:false});
-addEventListener('keydown',e=>{if(viewer){if(e.code==='Escape')findUI('exitReplay').click();return}if(bindCap){e.preventDefault();if(e.code!=='Escape'){B[bindCap]=e.code;if(bindCap==='restart')syncRetryKey();L.set('pl_keys',B)}bindCap=null;controlsPanel();return}if(G.done&&retryFromResult(e))return;keys[e.code]=true;if(e.code==='Escape'&&G.started&&!G.paused&&!G.done){pause();return}if(G.paused)return;
+addEventListener('keydown',e=>{if(viewer){if(e.code==='Escape')findUI('exitReplay').click();return}if(bindCap){e.preventDefault();if(e.code!=='Escape'){B[bindCap]=e.code;if(bindCap==='restart')syncRetryKey();L.set('pl_keys',B)}bindCap=null;controlsPanel();return}if(G.online)return G.online.key(e);if(G.done&&retryFromResult(e))return;keys[e.code]=true;if(e.code==='Escape'&&G.started&&!G.paused&&!G.done){pause();return}if(G.paused)return;
  if(G.trial?.practice&&!e.repeat){
   if(e.code===B.leave)return practiceMenu();
   if(e.code===B.restart)return retryPractice();
@@ -2619,7 +2787,7 @@ addEventListener('keydown',e=>{if(viewer){if(e.code==='Escape')findUI('exitRepla
  if(e.code===B.restart&&!e.repeat)return quickRetry();
  if(e.code===B.use&&!e.repeat&&rt)useDevice()});
 addEventListener('keyup',e=>keys[e.code]=false);
-addEventListener('keydown',e=>{if(e.repeat||e.defaultPrevented)return;if(e.code===B.dbg&&G.course&&!G.paused){S.dbg=!S.dbg;save();toast(S.dbg===false?'Practice overlay off':'Practice overlay on')}else if(e.code===B.keys){S.keys=!S.keys;save();if(G.course)toast(S.keys===false?'Keystrokes off':'Keystrokes on')}});
+addEventListener('keydown',e=>{if(G.online||e.repeat||e.defaultPrevented)return;if(e.code===B.dbg&&G.course&&!G.paused){S.dbg=!S.dbg;save();toast(S.dbg===false?'Practice overlay off':'Practice overlay on')}else if(e.code===B.keys){S.keys=!S.keys;save();if(G.course)toast(S.keys===false?'Keystrokes off':'Keystrokes on')}});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;builder?.cancel();G.useDown=false;G.usePressed=false});
 addEventListener('mousemove',e=>{
  if(document.pointerLockElement!==R.domElement||G.paused)return;
@@ -2627,6 +2795,7 @@ addEventListener('mousemove',e=>{
  G.pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,G.pitch-mouseRadians(e.movementY,S.mousePercent)));
 });
 addEventListener('mousedown',e=>{
+ if(G.online)return G.online.mouse(e,mouseInteracts(S.mouseUse,e.button));
  if(document.pointerLockElement!==R.domElement||G.paused||!G.started||G.done)return;
  if(rt&&mouseInteracts(S.mouseUse,e.button)&&useDevice()){e.preventDefault();return}
  if(!builder||(e.button!==0&&e.button!==2))return;
@@ -2636,7 +2805,7 @@ addEventListener('mousedown',e=>{
 });
 addEventListener('mouseup',e=>{if(e.button!==2)return;G.useDown=false;if(document.pointerLockElement===R.domElement)e.preventDefault()});
 addEventListener('contextmenu',e=>e.preventDefault());
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&!G.paused&&G.started&&!G.done)pause()});
+document.addEventListener('pointerlockchange',()=>{if(!G.online&&!document.pointerLockElement&&!G.paused&&G.started&&!G.done)pause()});
 function resize(){lastPaint=0;R.setPixelRatio(Math.min(devicePixelRatio||1,lowGraphics()?.75:S.scenery===true?PIXEL_RATIO_CAP:1));R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.shadowMap.needsUpdate=true}
 addEventListener('resize',resize);resize();
 R.domElement.addEventListener('webglcontextrestored',()=>{lastPaint=0});
@@ -2663,14 +2832,14 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d
  }
  const active=!G.paused&&!!G.course;
  if(!shouldPaint(active,now))return;
- if(active){acc+=d;let n=0;while(acc>=TICK&&n++<10){tick();acc-=TICK}if(acc>=TICK)acc=0;
+ if(active){if(G.online)acc=G.online.frame()*TICK;else{acc+=d;let n=0;while(acc>=TICK&&n++<10){tick();acc-=TICK}if(acc>=TICK)acc=0;}
   shadowClock+=d;if(shadowClock>=SHADOW_INTERVAL){shadowClock=0;R.shadowMap.needsUpdate=true}}
  else{acc=0;R.shadowMap.needsUpdate=true;
   if(UI.prompt._op!==0){UI.prompt._op=0;UI.prompt.style.opacity=0}
   show(UI.dbg,false);show(UI.ks,false);show(UI.xh,false);show(UI.obsTier,false);show(UI.obsClock,false)}
  const al=active?acc/TICK:1,q=G.pp||PS,p={x:q.x+(PS.x-q.x)*al,y:q.y+(PS.y-q.y)*al,z:q.z+(PS.z-q.z)*al};
  player.visible=false;
- ghostFrame(active,al,p);
+ if(G.online)G.online.draw(p);else ghostFrame(active,al,p);
  const view=cameraMotion.sample(al,G.yaw,G.pitch,S,reducedMotion.matches);
  _camA.set(p.x,p.y+view.eye,p.z);
  cam.position.copy(_camA);
@@ -2692,7 +2861,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d
    runner.pose(runnerMotion.sample(PS,G.speed||0,G.pitch,Math.min(d,.1),reducedMotion.matches),!!builder,swing);
   }
  }
- if(trailView.enabled)trailView.draw(now,p,active&&player.visible&&G.run);
+ if(trailView.enabled)trailView.draw(now,p,active&&player.visible&&(G.run||G.online),PS.pose==='swim'?.6:PS.pose==='crouch'?1.5:1.8);
  const immersed=active&&circuit&&(tpv||PS.medium==='pool')&&circuit.rt.world.tiles.some(t=>t.effects.some(b=>b.type==='pool'&&
   Math.abs(cam.position.x-b.x)<b.w/2&&Math.abs(cam.position.z-b.z)<b.d/2&&cam.position.y<b.y&&cam.position.y>=b.y-b.th));
  const waterScale=immersed?view.waterScale:1;
@@ -2714,7 +2883,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d
   poseBuildingHand(view,now);
  }
  sun.position.set(p.x+20,p.y+40,p.z+10);sun.target.position.set(p.x,p.y,p.z);
- if(active){
+ if(active&&!G.online){
   if(S.fps)measureFrames(now);
   // Timer and HUD are display-only; 20 Hz / 10 Hz is far cheaper than rewriting
   // innerHTML at render rate and is indistinguishable during play.
@@ -2744,7 +2913,8 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d
    if(onK){const rs=keyRows(c=>keys[c],B),sig=rs.map(r=>r.map(x=>x.on?1:0).join('')).join('|')+B.f+B.l+B.b+B.r+B.sneak+B.sprint+B.jump;
     if(UI.ks._sig!==sig){UI.ks._sig=sig;UI.ks.innerHTML=rs.map(r=>'<div class="kr">'+r.map(x=>`<span class="kk${x.wide?' wide':''}${x.on?' on':''}">${x.label}</span>`).join('')+'</div>').join('')}}}
  }
- if(active)PT.forEach(m=>{if(m.life>0){m.life-=d;m.vel.y-=9*d;m.position.addScaledVector(m.vel,d);m.scale.setScalar(Math.max(m.life*2,.01));if(m.life<=0)m.visible=false}});
+ impacts.update(d,active&&!reducedMotion.matches);
+ clouds.follow(cam,lowGraphics());
  if(backdrop)for(const m of backdrop.batches)m.visible=cam.position.y>backdrop.base+.2;
  circuit?.prepare();
  R.render(scene,cam)}
@@ -2752,8 +2922,11 @@ addEventListener('pagehide',()=>stopPlay(true));
 addEventListener('pageshow',trackPlay);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){trailView.clear();stopPlay(true);acc=0}else{trackPlay();last=performance.now();lastPaint=0;acc=0;R.shadowMap.needsUpdate=true}});
 applyOutfit();
+hud.dataset.timer=S.timerSide||'left';
+let inviteCode=PLAYTEST?'':(QS.get('room')||'').trim().toUpperCase();
+if(inviteCode)history.replaceState(null,'',location.pathname);
 const shared=readRoute(location.search);
 if(shared&&!PLAYTEST){RX=shared;MENU_TAB='remix';saveRX();history.replaceState(null,'',location.pathname)}
-if(PLAYTEST){load(CUSTOM[0]);G.camP.set(0,3,6);start(0);pause()}else{load(COURSES[0]);G.camP.set(0,3,6);menu()}requestAnimationFrame(frame);
+if(PLAYTEST){load(CUSTOM[0]);G.camP.set(0,3,6);start(0);pause()}else{load(COURSES[0]);G.camP.set(0,3,6);menu(inviteCode?'multiplayer':MENU_TAB)}requestAnimationFrame(frame);
 })();
 </script></body></html>

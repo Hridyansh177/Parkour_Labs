@@ -48,7 +48,7 @@ export const server=createServer(async(req,res)=>{
       headers['Content-Length']=asset[type].length;
       return res.writeHead(200,headers).end(asset[type]);
     }
-    if(!/^\/(?:index\.html|editor\.html|launch\.css|icon\.svg|src\/[\w-]+\.js|scripts\/mixed-worker\.js)$/.test(p))throw 0;
+    if(!/^\/(?:index\.html|editor\.html|launch\.css|icon\.svg|src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css))$/.test(p))throw 0;
     const file=normalize(join(root,p));
     if(file!==root&&!file.startsWith(root+sep)){res.writeHead(403).end('Forbidden');return}
     if(!(await stat(file)).isFile())throw 0;

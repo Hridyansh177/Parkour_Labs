@@ -40,10 +40,14 @@ export function runnerColors(id,base,p){
 const hex=n=>'#'+n.toString(16).padStart(6,'0');
 
 // Orthographic portrait. Only built when a menu selection changes.
-export function portrait(id,base,p,back=false){
+export function portrait(id,base,p,back=false,pose=''){
  const colors=runnerColors(id,base,p),sign=back?1:-1;
  const boxes=runnerParts(id).map(({bone,x,y,z,w,h,d,tint})=>{
   const [dx,dy,dz]=anchors[bone];
+  if(bone===5||bone===4&&pose==='triumph'){
+   if(pose==='pump'||pose==='triumph'){y=-y;z-=.055}
+   if(pose==='salute'){[y,z,h,d]=[-z+.1,y-.12,d,h]}
+  }
   const cx=sign*(x+dx),cy=y+dy-(bone===1 ? .235 : 0),cz=sign*(z+dz);
   return {x:cx-w/2,y:cy-h/2,z:cz-d/2,w,h,d,color:colors[tint],depth:cx*.42+cy*.18+cz};
  });

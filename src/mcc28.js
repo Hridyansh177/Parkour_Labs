@@ -54,6 +54,19 @@ export function createRace(){
   function enter(id,phase,leg){r.cp=String(id);r.phase=phase;r.leg=leg}
   function fork(i){enter(i,'fork',i/10)}
   const r={cp:'null',phase:'start',leg:0,remaining:900,points:0,medals:[0,0,0,0],
+    // Prediction rollback must preserve already-paid bonuses and saved ending progress.
+    snapshot(){
+      const {cp,phase,leg,remaining,points,medals,score,multiplier}=r;
+      return {cp,phase,leg,remaining,points,medals:[...medals],earned:[...earned],saved:{...saved},
+        ...(phase==='done'?{score,multiplier}:{})};
+    },
+    restore(s){
+      earned.clear();for(const key of s.earned)earned.add(key);
+      for(const key of Object.keys(saved))delete saved[key];
+      Object.assign(saved,s.saved);
+      for(const key of ['cp','phase','leg','remaining','points','score','multiplier'])r[key]=s[key];
+      r.medals=[...s.medals];
+    },
     advance(dt){
       if(r.phase==='done')return;
       r.remaining=Math.max(0,r.remaining-dt);
@@ -255,10 +268,25 @@ function animations(){
     return {tiles,period,x:p.x,z:p.z,phase:i*7,id,end,outlines:[]};
   });
 }
-export function createCourse(){
+export function createCourse(sharedTiles){
   const world=composite(),env={climbables:[]};
   const rt={world,env,devices:[],tick(){},prompt(){return null},interact(){return {ok:false}}};
-  const cache=new Map(),dynamic=animations(),rows=[],waveLines=[];
+  // Racers in one server round reuse decoded geometry. Keep each runner's
+  // active collision window, frame indices and rhythm clock independent.
+  const cache=new Map(),dynamic=sharedTiles?.get('animations')??animations(),rows=[],waveLines=[];
+  sharedTiles?.set('animations',dynamic);
+  // A small shared cache prevents rebuilding the same landing and spawn
+  // indexes for every racer on repeated falls. No global or solo retention.
+  const indexes=sharedTiles&&(sharedTiles.get('indexes')??new Map());
+  sharedTiles?.set('indexes',indexes);
+  function collisionIndex(t){
+    if(!indexes)return BoxWorld.fromSolids(t.solids);
+    const index=indexes.get(t.key)??BoxWorld.fromSolids(t.solids);
+    indexes.delete(t.key);
+    indexes.set(t.key,index);
+    if(indexes.size>24)indexes.delete(indexes.keys().next().value);
+    return index;
+  }
   for(let z=764;z<=808;z++){
     const line=makeTile('wave'+z);
     for(let x=-10;x<=-8;x++)addBlock(line,x,0,z,courseData.keys.indexOf(x===-9?'polished_granite|':'granite|'));
@@ -268,6 +296,11 @@ export function createCourse(){
     const key=i+','+j;
     if(!courseData.tiles[key])return null;
     if(!cache.has(key)){
+      if(sharedTiles?.has(key)){
+        const t={...sharedTiles.get(key)};
+        cache.set(key,t);
+        return t;
+      }
       const t=makeTile(key);
       unpack(courseData.tiles[key],(x,y,z,id)=>{
         if(y===0&&x>=-10&&x<=-8&&z>=764&&z<=808)return;
@@ -280,6 +313,7 @@ export function createCourse(){
         addBlock(t,x,y,z,id);
       });
       cache.set(key,t);
+      sharedTiles?.set(key,{...t});
     }
     return cache.get(key);
   }
@@ -321,7 +355,7 @@ export function createCourse(){
         return first&&Math.abs(first.x-a*16)<52&&Math.abs(first.z-b*16)<48;
       }));
       for(const t of world.tiles)if(!next.includes(t)&&cache.has(t.key))t.world=null;
-      for(const t of next)t.world??=BoxWorld.fromSolids(t.solids);
+      for(const t of next)t.world??=collisionIndex(t);
       world.tiles=next;map.draw=visible.concat(extra);
       if(map.onDraw)map.onDraw(map.draw);
     }

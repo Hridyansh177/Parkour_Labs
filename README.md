@@ -53,6 +53,20 @@ Rebind controls in Settings. Use **Profile → Save and restore** before clearin
 
 For static hosting, publish the browser assets listed in the generated `scripts/assets.json` manifest relative to the release directory. Shared leaderboards require a same-origin `/api/board` service. The included Node server listens on loopback and stores scores locally. See [launch notes](docs/LAUNCH.md) for board limitations and manual checks.
 
+## Personal runs
+
+Open **My runs** from Campaign or Remix. Recent keeps the last 12 Campaign routes and Remix configurations. Favorite up to 60, including the exact seed and options. **Mastery** tracks gold and clean finishes separately. A mastery medal needs both on the same route.
+
+**Weekly cup** uses three Campaign courses and resets Monday at 00:00 UTC. Solo totals combine the best time for each leg that week. Hosts can select the matching lineup in a private Grand Prix, where race points determine standings. **Weekly modifier** in Remix loads a shared seed and rule for the week.
+
+Use **Export best ghost** on a Campaign finish screen. A friend can load the file in **My runs** and race it on the matching layout. Imports are visual opponents only. The game never copies a friend's time to your profile.
+
+Open **Help & backups** to export progress before changing devices or hosting addresses, restore a save, or prepare a bug report. Browser storage is specific to the site address. Ghost recordings and editor maps are separate. At startup the game keeps one validated local profile snapshot for recovery if the next stored profile is unreadable.
+
+## Multiplayer development
+
+Try [private lobbies](multiplayer/README.md) in two tabs on the same computer. Run `npm --prefix multiplayer ci` once, then `npm run multiplayer`. Open the printed address and select Multiplayer. Regular solo play still uses `npm start`. Private races and 1v1 ranked rehearsal run locally. Public matchmaking is offline.
+
 ## Project guide
 
 - `index.html` and `launch.css` contain the game shell, rendering and interface.

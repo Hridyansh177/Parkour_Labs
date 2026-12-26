@@ -1,0 +1,22 @@
+{$GAME_HOST} {
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+        -Server
+    }
+    @play {
+        method GET
+        path /v1/play
+        header Origin https://{$GAME_HOST}
+        header Upgrade websocket
+    }
+    route {
+        reverse_proxy @play race:8787
+        respond /v1/play 403
+        root * /public
+        header Cache-Control "no-cache"
+        encode zstd gzip
+        file_server
+    }
+}

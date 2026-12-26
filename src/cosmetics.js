@@ -1,6 +1,6 @@
 import {levelInfo} from './progression.js';
 
-export const slots={model:'Runner',body:'Color palette',trail:'Trail',kit:'Sleeve & wool',aim:'Crosshair',finish:'Celebration',frame:'Medal frame'};
+export const slots={model:'Runner',body:'Color palette',trail:'Trail',aura:'Aura',pose:'Victory pose',kit:'Sleeve & wool',aim:'Crosshair',finish:'Celebration',frame:'Medal frame'};
 export const items=[];
 function add(slot,id,name,gate,colors,motion){
  items.push({slot,id,name,colors,motion,...(typeof gate==='number'?{level:gate}:{badge:gate})});
@@ -27,6 +27,13 @@ add('trail','ender','Ender',40,[0x8c5dea,0xf688ff],[480,.37,.21,.088]);
 add('trail','flame','Flame',50,[0xff5529,0xff9324,0xffde51],[395,.53,.10,.12]);
 add('trail','cosmic','Cosmic',75,[0x689dff,0xf29aff,0x76fff4],[600,.24,.25,.09]);
 add('trail','stardust','Stardust',100,[0xffc83d,0xfff4c1,0xffffff],[640,.42,.27,.105]);
+
+add('aura','fireflies','Fireflies','regular',[0x97f6b0,0xffda60]);
+add('aura','satellites','Satellites','seeds10',[0x7fdfff,0xcbb2ff]);
+add('aura','crown','Crown lights','allGold',[0xffcd3b,0xfff1c6]);
+add('pose','pump','Fist pump','first');
+add('pose','salute','Salute','fiveClean');
+add('pose','triumph','Both hands up','ending');
 
 add('kit','moss','Moss & mint',4,[0x386a4a,0xa2fbd5]);
 add('kit','cobalt','Cobalt & ice','bridge',[0x345cca,0xaff2ff]);
@@ -67,6 +74,17 @@ export function validCosmetics(p){
 }
 
 export const trailLimit=16;
+// Shared aura sampler. Callers supply their existing cube batch and own all rendering.
+export function drawAura(item,ms,p,height,put){
+ const crown=item.id==='crown',orbit=item.id==='satellites';
+ const r=crown?.29:orbit?.57:.47;
+ for(let i=0;i<6;i++){
+  const angle=ms*(orbit?.002:.001)+i*Math.PI/3;
+  const y=crown?height+.1+.03*Math.cos(i*Math.PI):
+   height*(.55+(orbit?.23*Math.sin(angle):.34*Math.cos(angle*2+.001*ms)));
+  put(p.x+r*Math.cos(angle),p.y+y,p.z+r*Math.sin(angle),crown?.075:.054,item.colors[i%2]);
+ }
+}
 export function makeTrail(){
  const points=Array.from({length:trailLimit},()=>({born:-Infinity,x:0,y:0,z:0,color:0}));
  let next=0,last=-Infinity,px=0,py=0,pz=0;

@@ -9,14 +9,18 @@ for(const name of ['index.html','editor.html','launch.css','icon.svg','src/edito
   assert.ok(assets.includes(name),name);
   assert.ok(read(name).length);
 }
-for(const name of ['tests','docs','tools','parkour-lab.rar','neo-update.patch','src/dev-courses.js','src/technique-labs.js','src/view-motion.js']){
+for(const name of ['multiplayer/server.js','multiplayer/rooms.js','multiplayer/dev.js','multiplayer/package.json','tests','docs','tools','parkour-lab.rar','neo-update.patch','src/dev-courses.js','src/technique-labs.js','src/view-motion.js']){
   assert.ok(!existsSync(new URL(name,root)),name);
+}
+for(const name of ['lobby.js','lobby.css','view.js','client.js','course.js','prediction.js','preview.js','protocol.js','remotes.js','simulation.js']){
+  assert.ok(assets.includes('multiplayer/'+name),name);
 }
 assert.ok(!read('index.html').includes('dev-courses.js'));
 assert.ok(!assets.includes('scripts/boards.js'));
 assert.ok(read('scripts/boards.js').length);
 console.log('Release contents passed');
 const cold=graph(['index.html'],true);
+assert.ok(![...cold.keys()].some(file=>file.startsWith('multiplayer/')));
 console.log('Initial local bytes',Array.from(cold.values()).reduce((n,s)=>n+Buffer.byteLength(s),0));
 for(const file of ['mcc28-map','mcc28','remix','mixed','patterns','obstacle-courses','obstacle-scenery']){
   assert.ok(!cold.has('src/'+file+'.js'),file+' loaded at startup');
@@ -25,7 +29,7 @@ const {server}=await import(new URL('scripts/serve.js',root));
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 try{
   const get=(file,headers)=>fetch('http://127.0.0.1:'+server.address().port+'/'+file,{headers});
-  for(const name of ['scripts/assets.json','scripts/boards.js','package.json','tests/release-tests.js','.parkour-scores.json']){
+  for(const name of ['multiplayer/server.js','multiplayer/rooms.js','multiplayer/package.json','scripts/assets.json','scripts/boards.js','package.json','tests/release-tests.js','.parkour-scores.json']){
     assert.equal((await get(name)).status,404,name);
   }
   for(const encoding of ['br','gzip','identity']){

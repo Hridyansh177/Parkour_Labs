@@ -248,3 +248,30 @@
  .recap h2,.recap>.award{margin-bottom:6px}
  .recap .resultActions,.recap .xpPanel,.runSplits{margin-top:10px}
 }
+
+/* Run history and personal race tools */
+.pn.runBook{max-width:660px;margin:auto;padding:24px;align-self:flex-start;text-align:left}
+.runBook header,.bookRow,.runBook nav{display:flex;align-items:center;gap:8px}
+.runBook header{justify-content:space-between}
+.runBook h2,.runBook header button,.runBook nav button{margin:0}
+.runBook nav{flex-wrap:wrap;margin:16px 0}
+.runBook nav button{padding:9px 12px;font-size:14px}
+.runBook p,.deviceHint{color:#c3dbd2;line-height:1.48}
+.runBook h3{color:var(--ac);margin:20px 0 6px}
+.bookRow{border-top:1px solid #416257;padding:2px 0}
+.runBook .bookRow button{margin:0;padding:9px 8px;border:none;background:transparent;box-shadow:none}
+.runBook .bookRow button:hover,.runBook .bookRow button:focus-visible{background:#224538}
+.bookRow .bookTitle{flex:1;text-align:left;overflow-wrap:anywhere;color:var(--tx)}
+.bookTitle small{display:block;color:#a8d5c0;font-size:13px;margin-top:4px;font-weight:500}
+.bookRow .bookStar{font-size:23px;color:var(--ac);min-width:44px}
+#hud[data-timer="right"]{flex-direction:row-reverse}
+@media(min-width:990px){
+ #hud[data-timer="center"]{justify-content:flex-end}
+ #hud[data-timer="center"] .runPlate:first-child{position:absolute;left:50%;transform:translateX(-50%)}
+
+ #hud[data-timer="center"] .runPlate:last-child{justify-self:end}
+
+}
+@media(max-width:989px){
+ #hud[data-timer="center"]{justify-content:center}
+}

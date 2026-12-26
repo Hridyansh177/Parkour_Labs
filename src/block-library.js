@@ -4,6 +4,8 @@ import {appendBlockProp} from './block-props.js';
 import {ladderPanelBox} from './mechanics.js';
 
 const dirt=skinFor('dirt');
+// Static, world-aligned ripples share the existing glass and glow batches.
+const liquids={water:[0x339cda,0x38a7e8,0x43b5ed,0x53c7ee],lava:[0xf35a1e,0xff7220,0xff8f23,0xffb62d]};
 
 // The map already supplies baked shapes for fences, stairs, walls and gates.
 export function appendMapBlock(groups,p,skin){
@@ -18,7 +20,9 @@ export function appendMapBlock(groups,p,skin){
  }
  const group=/glass|water|cobweb/.test(n)?1:/portal|lantern|lava|fire/.test(n)?2:0;
  const height=/_fence$|_wall$/.test(n)&&h===1.5?1:h;
- groups[group].push([x,y-h+height/2,z,w,height,d,c,slot]);
+ const band=liquids[n];
+ const tint=band?band[(Math.floor(x*.5)+Math.floor(z)*3+Math.floor(y*.5))&3]:c;
+ groups[group].push([x,y-h+height/2,z,w,height,d,tint,slot]);
 }
 
 function transform(matrix,[x,y,z,w,h,d]){
