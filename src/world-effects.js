@@ -63,9 +63,13 @@ export function impactPool(THREE,scene){
    p.size=checkpoint?.09:.055;
   }
  }
+ function clear(){
+  count=0;
+  if(mesh){mesh.count=0;mesh.visible=false}
+ }
  function update(dt,enabled){
   if(!count)return;
-  if(!enabled){count=0;mesh.visible=false;return}
+  if(!enabled)return clear();
   for(let i=0;i<count;){
    const p=items[i];
    p.life-=dt;
@@ -79,5 +83,5 @@ export function impactPool(THREE,scene){
   mesh.count=count;mesh.visible=count>0;
   if(count){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true}
  }
- return {burst,update};
+ return {burst,update,clear};
 }

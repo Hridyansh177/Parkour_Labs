@@ -1,6 +1,20 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
+import {impactPool} from '../src/world-effects.js';
 const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+// Exercise the fast retry cleanup without loading a scene or stepping physics.
+{
+ const setup=page.slice(page.indexOf('function beginCourse('),page.indexOf('// ---------- Game tick'));
+ const cleanup=setup.slice(setup.indexOf('impacts.clear();'),setup.indexOf('else load(c);'));
+ const clearRun=new Function('impacts','rt','builder','reuse',cleanup);
+ const pool=impactPool({Matrix4:class{},Color:class{}},null);
+ let resets=0,clears=0;
+ const rt={reset(){resets++}};
+ clearRun(pool,rt,null,true);
+ clearRun(pool,rt,{clear(){clears++}},true);
+ assert.equal(resets,2);
+ assert.equal(clears,1);
+}
 for(const item of ['dailyRun','copyRoute','profileBook','downloadSave','importSave','showBoard','recordRun(PR','readRoute(location.search)','icon.svg','launch.css']){
  assert.ok(page.includes(item),item);
 }
