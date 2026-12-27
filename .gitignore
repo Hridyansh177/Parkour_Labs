@@ -18,3 +18,6 @@ node_modules/
 /*.patch
 .DS_Store
 Thumbs.db
+
+# GitHub Pages staging
+/_site/

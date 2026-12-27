@@ -16,16 +16,18 @@ Run `npm start` and open http://localhost:8080. Use `npm run test:launch` for th
 - Export before clearing browser data. Profile → Save and restore covers progress, split times, Trials best, current Remix, preferences and controls. The browser keeps editor levels and IndexedDB ghosts separately. Import replaces the included categories after confirmation.
 - Settings contains the graphics preset, FPS display, fullscreen, wool assistance and a landing ring. The optional ring marks the surface under your feet within five blocks during a jump. It is not a trajectory prediction. Automatic uses a lower pixel ratio on devices reporting four or fewer CPU threads or at most 4 GB of memory. The ring is disabled in Trials.
 
-## Community boards
+## Verified leaderboards
 
-This checkout runs a local development server. No public deployment or player accounts are included. A static host supports single-player features. Shared times require the same-origin /api/board endpoint. The Node server stores the top 25 nicknames per main Campaign course and today's daily challenge in .parkour-scores.json. Keep one process and a persistent writable volume for this file. The leaderboard is optional and receives a nickname and tick count only when Submit is clicked.
+Run `npm start` or `npm run multiplayer`. The same-origin `/api/board` endpoint keeps the best 25 nicknames per main Campaign course and today's UTC daily. Use one server process and a persistent writable volume for `.parkour-scores.json.verified`. Legacy scores stay separate. Static hosting supports local play only for this feature.
 
-Results are self-reported. Matching nicknames share a record. There is no player authentication or cheat detection. Before a public competition, implement verified submissions and moderation. For public hosting serve only the game assets and entry pages, put the board endpoint behind a production proxy, and keep private files out of the web root. The development server listens on loopback. Confirm distribution rights for supplied maps and media before publishing.
+After a finish, **Verified times** opens the board. Submit sends a public nickname, elapsed ticks and compressed movement, aim, interaction and respawn inputs. The server rebuilds the course and checks first movement through first finish in a worker. It saves only nicknames and verified times. Runs over 72,000 recorded ticks (including idle time) or 512 actions remain local. Manual practice checkpoints disable submission.
+
+Verification checks physical reachability. It cannot establish who played or rule out scripted inputs. Matching nicknames share a record. For public hosting serve only the game assets and entry pages, put the board endpoint behind a production proxy, and keep private files out of the web root. The development server listens on loopback. Confirm distribution rights for supplied maps and media before publishing.
 
 ## Browser acceptance checks
 
 1. Start How to play. Follow the movement prompts. Save a point, fall, and confirm the unranked finish leaves the previous best intact. Restart with T and check the ranked split display.
 2. Open today's challenge, then compare its course with a copied Remix link in a fresh browser session. Try an offline leaderboard and confirm a local finish is still saved.
-3. Watch a ghost across a respawn, seek to the end and switch camera views. On mobile check the keyboard notice. Enable reduced motion and check the menu and medal reveal.
+3. Watch a ghost across a respawn, seek to the end and switch camera views. On mobile check the Dockside clip, pause button and desktop handoff. With reduced motion or data saver enabled the video should wait for a tap. Enable reduced motion and check the menu and medal reveal.
 4. Check FPS in Trials, Nightmare Mixed and Obstacles on the target laptop. Compare Performance and Balanced. Toggle bridge assist with wool already placed.
 5. Export and import a backup in a separate browser profile. Verify key bindings, medals and the Trials score. Test that invalid files leave current progress unchanged.

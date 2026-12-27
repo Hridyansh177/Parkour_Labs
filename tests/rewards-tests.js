@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {catalog,initRewards,syncChapters,awardFinish,equip,titleOf,collection} from '../src/rewards.js';
+import {notebook,recordCup} from '../src/run-records.js';
 import {awards,recordRun,restore,backup} from '../src/launch.js';
 import {createProgress,levelFloor,levelInfo,prestige,credit} from '../src/progression.js';
 import {MAIN_ROUTES as main} from '../src/courses.js';
@@ -120,9 +121,9 @@ console.log('Hidden milestones, titles and results UI passed');
 
 // Exercise the actual completion hooks without a renderer.
 const game={...ui,PR:init(),G:{course:main[0],t:1,idx:0,falls:0,tab:'campaign',list:main},
- MAIN:main,COURSES:main,PRACTICE:[],PLAYTEST:false,credit,awardFinish,recordRun,levelInfo,
+ MAIN:main,COURSES:main,PRACTICE:[],PLAYTEST:false,recordCup,notebook,credit,awardFinish,recordRun,levelInfo,
  bestKey:c=>c.id,utcDay:()=>'',saveGhost(){},save(){},sfx(){},finishSplits:()=>({pb:true,html:'split rows'}),
- document:{},ov:{style:{}},medalOf:()=>'Gold',replay:null,findUI:()=>({}),quickRetry(){},b1:{},b2:{},b3:{}};
+ document:{},ov:{style:{},querySelector:()=>({})},medalOf:()=>'Gold',replay:null,findUI:()=>({}),quickRetry(){},b1:{},b2:{},b3:{}};
 runInNewContext(section('function runXP(','// ---------- UI ----------')+section('function xpLabel(','function profileBook('),game);
 game.finish();
 const screen=game.ov.innerHTML;

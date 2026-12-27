@@ -1,7 +1,7 @@
 // No timers, DOM access or connections on import. Bump BUILD when the
 // simulation contract changes independently of the wire format.
 export const VERSION = 1;
-export const BUILD = 'race-2';
+export const BUILD = 'race-3';
 export const PATH = '/v1/play';
 export const TICK_RATE = 20;
 

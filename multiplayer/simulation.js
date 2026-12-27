@@ -10,7 +10,7 @@ function controls(held, actions, yaw, pitch) {
   return {
     f: held.includes('f'), b: held.includes('b'), l: held.includes('l'), r: held.includes('r'),
     jump: held.includes('jump') || actions.includes('jump'), sneak: held.includes('sneak'),
-    classicSneak: true, sprintKey: held.includes('sprintKey'), sprintAllowed: true, yaw, pitch
+    classicSneak: true, sprintKey: held.includes('sprintKey'), sprintAllowed: !held.includes('walk'), yaw, pitch
   };
 }
 
@@ -118,7 +118,7 @@ export function createSimulation(course, { sharedTiles } = {}) {
   respawn();
   const initial = snapshot();
   return {
-    compiled, rt, state, step, snapshot, restore,
+    compiled, rt, state, step, respawn, snapshot, restore,
     get yaw() { return yaw; }, get pitch() { return pitch; },
     get cp() { return cp; }, get rp() { return solids[cp]; },
     get falls() { return falls; }, get finished() { return finished; },

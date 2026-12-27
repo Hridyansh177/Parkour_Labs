@@ -34,7 +34,7 @@ export function startPreview(game, course, session, client, playerId, room) {
   const {sim,previous}=prediction;
   const remotes=createRemotes({...game,now,playerId,roster:room.players});
   const actions=[],held=[], input={held,actions};
-  const keys=G.keys, axes=['f','b','l','r','sneak','jump','sprint'];
+  const keys=G.keys, axes=['f','b','l','r','sneak','jump'];
   const hud=document.createElement('aside');
   hud.className='mpRace';
   hud.innerHTML='<div></div><strong></strong><span></span><small></small><b role="status"></b>'+
@@ -55,7 +55,7 @@ export function startPreview(game, course, session, client, playerId, room) {
   let last=-1,teleports=0,dirty=true,dnf=false,players=[],watched,visible=true;
   const release=()=>{
     for(const k in keys) keys[k]=false;
-    prediction.clearActions();actions.length=0;
+    game.sprintControl.releaseForward();prediction.clearActions();actions.length=0;
   };
   const lock=()=>{if(document.pointerLockElement!==canvas)release();};
   function key(e) {
@@ -145,7 +145,9 @@ export function startPreview(game, course, session, client, playerId, room) {
   }
   function frame() {
     held.length=0;
-    for(const k of axes)if(keys[B[k]])held.push(k==='sprint'?'sprintKey':k);
+    for(const k of axes)if(keys[B[k]])held.push(k);
+    const sprint=game.sprintControl.button(keys[B.sprint]);
+    if(sprint)held.push(sprint);
     input.yaw=G.yaw;input.pitch=G.pitch;
     const steps=dnf?0:prediction.advance(input);
     actions.length=0;

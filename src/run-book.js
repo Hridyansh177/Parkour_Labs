@@ -20,7 +20,7 @@ export async function copyText(text,toast){
  catch{prompt('Copy this text',text)}
 }
 
-export function openBook({ov,main,courses,profile,play,back,save,tutorial,backup,restore,toast,tab='Favorites'}){
+export function openBook({ov,challengeGhost,main,courses,profile,play,back,save,tutorial,backup,restore,toast,tab='Favorites'}){
  const book=profile.book, cup=weeklyCourses(main);
  const panel=document.createElement('div');panel.className='pn runBook';
  ov.replaceChildren(panel);
@@ -94,7 +94,14 @@ export function openBook({ov,main,courses,profile,play,back,save,tutorial,backup
    if(!list.length)el(panel,'p',tab==='Recent'?'Start a Campaign course or Remix seed to see it here.':'Star a recent run or use Favorite on the finish screen to save a course or seed.');
    list.forEach(ref=>row(ref));
    el(panel,'h3','Race a friend');
-   el(panel,'p','Load a Campaign ghost exported from a finish screen. It races alongside you without replacing your personal best.');
+   el(panel,'p','Open a shared Campaign or Remix link, or load a Campaign ghost file.');
+   button(panel,'Paste ghost link',()=>{
+    const link=prompt('Paste the full ghost race link');
+    if(!link)return;
+    const offset=link.indexOf('#ghost=');
+    if(offset<0)return toast('That link has no ghost');
+    challengeGhost(link.slice(offset).trim());
+   });
    picker('Load ghost',async file=>{
     try{
      const {course,run}=await readGhost(file,courses);

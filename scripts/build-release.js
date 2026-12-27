@@ -3,6 +3,7 @@ import {pathToFileURL} from 'node:url';
 
 const source=new URL('../',import.meta.url),out=new URL('release/',import.meta.url);
 function content(file){
+  if(file==='dockside.mp4'||file==='dockside.jpg')return readFileSync(new URL(file,source));
   const text=readFileSync(new URL(file,source),'utf8');
   return file==='index.html'?text.replace(/\/\/ dev-only:start[\s\S]*?\/\/ dev-only:end/,'const DEV=false,DEV_COURSES=[];'):text;
 }
@@ -12,9 +13,12 @@ export function graph(entries,initial=false){
   const files=new Map();
   function visit(file){
     if(files.has(file))return;
-    if(!/^(?:src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css)|index\.html|editor\.html|icon\.svg|launch\.css)$/.test(file))throw Error('Unexpected public file '+file);
+    if(!/^(?:src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css)|mobile\.html|dockside\.(?:jpg|mp4)|index\.html|editor\.html|icon\.svg|launch\.css)$/.test(file))throw Error('Unexpected public file '+file);
     const data=content(file);
     files.set(file,data);
+    if(Buffer.isBuffer(data))return;
+    if(file==='index.html'&&!initial)visit('mobile.html');
+    if(file==='mobile.html'){visit('dockside.mp4');visit('dockside.jpg')}
     if(file==='multiplayer/lobby.js')visit('multiplayer/lobby.css');
     const url=new URL(file,source);
     for(const [,kind,path] of data.matchAll(/\b(from\s+|import\s+|import\s*\(\s*|new Worker\(\s*|href=|src=)['"]((?:\.\.?\/)[\w./-]+\.js|icon\.svg|launch\.css)['"]/g)){
@@ -39,7 +43,7 @@ export function build(){
   }
   write(manifest,JSON.stringify([...files.keys()].sort(),null,2));
   for(const [file,data] of files)write(file,data);
-  for(const file of ['scripts/boards.js','scripts/serve.js'])write(file,content(file));
+  for(const file of ['scripts/boards.js','scripts/clip.js','scripts/verify-run.js','scripts/serve.js'])write(file,content(file));
   const {name,version,type}=JSON.parse(content('package.json'));
   write('package.json',JSON.stringify({name,version,type,private:true,scripts:{start:'node scripts/serve.js'}},null,2));
   return out;

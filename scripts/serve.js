@@ -1,5 +1,6 @@
 // Development reads live files. Release servers prepare the public files once at startup.
 // ES modules cannot be loaded from file://, so run the game through this: `npm start`.
+import {serveClip} from './clip.js';
 import {boards} from './boards.js';
 import {createServer} from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
@@ -11,14 +12,16 @@ import {brotliCompressSync,gzipSync,constants} from 'node:zlib';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const port=+(process.env.PORT||process.argv[2])||8080;
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.map':'application/json'};
+const types={'.jpg':'image/jpeg','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.map':'application/json'};
 
-const board=boards(join(root,'.parkour-scores.json'));
+const board=boards(join(root,'.parkour-scores.json.verified'));
 const manifest=join(root,'scripts/assets.json');
 const cache=existsSync(manifest)?new Map():null;
 if(cache)for(const file of JSON.parse(readFileSync(manifest,'utf8'))){
+  if(file==='dockside.mp4')continue;
   const identity=readFileSync(join(root,file));
   const tag='W/"'+createHash('sha256').update(identity).digest('hex')+'"';
+  if(file==='dockside.jpg'){cache.set('/'+file,{identity,tag});continue}
   const br=brotliCompressSync(identity,{params:{[constants.BROTLI_PARAM_QUALITY]:4}});
   cache.set('/'+file,{identity,tag,br,gzip:gzipSync(identity)});
 }
@@ -37,18 +40,19 @@ export const server=createServer(async(req,res)=>{
     if(p==='/api/board')return board(req,res);
     if(p.includes('\\')||p.includes(':')||p.split('/').some(part=>part.startsWith('.')))throw 0;
     if(p.endsWith('/'))p+='index.html';
+    if(p==='/dockside.mp4')return serveClip(req,res);
     if(cache){
       const asset=cache.get(p);
       if(!asset)throw 0;
       const headers={'Vary':'Accept-Encoding','ETag':asset.tag,'Cache-Control':'public, no-cache'};
       if(req.headers['if-none-match']===asset.tag)return res.writeHead(304,headers).end();
-      const type=encoding(req.headers['accept-encoding']);
+      const type=asset.br?encoding(req.headers['accept-encoding']):'identity';
       if(type!=='identity')headers['Content-Encoding']=type;
       headers['Content-Type']=types[extname(p)];
       headers['Content-Length']=asset[type].length;
       return res.writeHead(200,headers).end(asset[type]);
     }
-    if(!/^\/(?:index\.html|editor\.html|launch\.css|icon\.svg|src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css))$/.test(p))throw 0;
+    if(!/^\/(?:mobile\.html|dockside\.jpg|index\.html|editor\.html|launch\.css|icon\.svg|src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css))$/.test(p))throw 0;
     const file=normalize(join(root,p));
     if(file!==root&&!file.startsWith(root+sep)){res.writeHead(403).end('Forbidden');return}
     if(!(await stat(file)).isFile())throw 0;

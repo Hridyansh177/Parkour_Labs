@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101f1c">
+<title>Parkour Lab · Play on desktop</title>
+<link rel="icon" href="icon.svg">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101f1c;color:#fff9e7;font:16px/1.45 system-ui,sans-serif;min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:calc(20px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom))}
+main{width:min(100%,440px);min-width:0}
+header,.label,button,footer{display:flex;align-items:center}
+header{gap:10px;font-size:21px;font-weight:900;letter-spacing:-.7px;margin-bottom:18px}
+header img{image-rendering:pixelated}
+header span{margin-left:auto;color:#9fd9bc;font:700 11px monospace;letter-spacing:1px}
+figure{margin:0;position:relative;border-radius:9px;overflow:hidden;background:#172f2a;outline:1px solid #ffffff20;box-shadow:0 5px #091613}
+video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.label{position:absolute;left:12px;bottom:12px;padding:5px 9px;border-radius:4px;color:white;background:#071b18dc;gap:8px;font-size:12px;font-weight:650}
+.label:before{content:'';width:7px;height:7px;background:#ffda66}
+button,a{touch-action:manipulation;cursor:pointer;color:inherit}
+button{font:inherit;gap:10px;justify-content:center;border:none;background:none;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid white;outline-offset:3px}
+#toggle{position:absolute;right:10px;bottom:10px;background:#091a18df;width:44px;height:44px;border-radius:50%}
+#toggle:before{content:'';border:8px solid transparent;border-left:13px solid white;margin-right:-11px}
+#toggle.playing:before{border:solid white;border-width:0 4px;height:16px;width:5px;margin:0}
+h1{font-size:clamp(28px,8vw,37px);line-height:1.09;letter-spacing:-1.3px;margin:26px 0 10px;font-weight:850}
+p{margin:0 0 19px;color:#bdd2c8}
+#send{background:#ffda65;color:#1b2a23;font-weight:800;font-size:17px;width:100%;min-height:54px;border-radius:6px;box-shadow:0 4px #b78532}
+#send:active{transform:translateY(3px);box-shadow:0 1px #b78532}
+footer{justify-content:center;gap:23px;margin-top:13px;font-size:14px;font-weight:650;color:#9de2c1}
+footer>*{padding:10px 3px;text-decoration:none}
+#status{font-size:13px;margin:2px 0 0;text-align:center;overflow-wrap:anywhere}
+input{width:100%;padding:10px;font-size:16px}
+@media(max-width:359px){header span{display:none}}
+@media(min-width:730px) and (orientation:landscape){main{width:min(94vw,900px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:32px;align-items:center}header{grid-column:1/-1}h1{margin-top:0;font-size:30px}}
+</style>
+</head>
+<body>
+<main>
+<header><img src="icon.svg" alt="" width="36" height="36">PARKOUR LAB <span>DESKTOP GAME</span></header>
+<figure>
+<video id="clip" muted playsinline loop preload="none" poster="dockside.jpg" aria-label="First-person gameplay jumping across piers and taking the crate shortcut in Dockside Dash"></video>
+<figcaption class="label">Dockside Dash</figcaption>
+<button id="toggle" aria-label="Play gameplay clip"></button>
+</figure>
+<section>
+<h1>Race the clock.</h1>
+<p id="description">Jump across rooftops, chase ghosts and race friends. Play in your desktop browser with a keyboard and mouse.</p>
+<button id="send"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M7 21h10M9 10h6m-3-3 3 3-3 3"/></svg>Send to computer</button>
+<footer><button id="copy">Copy link</button><a id="email">Email link</a></footer>
+<p id="status" role="status"></p>
+<input id="manual" hidden readonly aria-label="Game link">
+</section>
+</main>
+<script type="module">
+const el=id=>document.getElementById(id);
+const clip=el('clip'),toggle=el('toggle'),status=el('status');
+function reflect(){
+ toggle.classList.toggle('playing',!clip.paused);
+ toggle.setAttribute('aria-label',clip.paused?'Play gameplay clip':'Pause gameplay clip');
+}
+function play(){
+ if(!clip.src)clip.src='dockside.mp4';
+ clip.muted=true;
+ clip.play().catch(()=>reflect());
+}
+clip.onplay=clip.onpause=reflect;
+clip.onerror=()=>{toggle.hidden=true;toggle.style.display='none';status.textContent='Preview unavailable. You can still send the game link.'};
+toggle.onclick=()=>clip.paused?play():clip.pause();
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!navigator.connection?.saveData&&!document.hidden)play();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clip.pause()});
+
+const game=new URL('./',location.href);
+game.search=location.search;
+game.hash=location.hash;
+const url=game.href;
+const kind=game.hash.startsWith('#ghost=')?'Race a ghost':game.searchParams.has('room')?'Join a private race':game.searchParams.has('seed')?'Play this Remix seed':'';
+if(kind){
+ el('description').textContent='Send this link to yourself and open it on a computer with a keyboard and mouse.';
+ document.querySelector('h1').textContent=kind+'.';
+}
+const local=['localhost','127.0.0.1','[::1]'].includes(game.hostname);
+if(local)status.textContent='Local preview. This link needs the game running on the receiving computer.';
+const mail='mailto:?subject=Parkour%20Lab&body='+encodeURIComponent(url);
+el('email').href=mail;
+if(mail.length>1900)el('email').hidden=true;
+async function copy(){
+ try{await navigator.clipboard.writeText(url);status.textContent='Link copied. Paste it into a message to yourself.'}
+ catch{
+  const field=el('manual');field.hidden=false;field.value=url;field.select();
+  status.textContent='Select and copy the link below to send it to yourself.';
+ }
+}
+el('copy').onclick=copy;
+el('send').onclick=async()=>{
+ if(navigator.share){
+  try{await navigator.share({title:'Parkour Lab',url});return}
+  catch(error){if(error.name==='AbortError')return}
+ }
+ if(!el('email').hidden)location.href=mail;
+ else await copy();
+};
+</script>
+</body></html>

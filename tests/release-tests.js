@@ -18,8 +18,33 @@ for(const name of ['lobby.js','lobby.css','view.js','client.js','course.js','pre
 assert.ok(!read('index.html').includes('dev-courses.js'));
 assert.ok(!assets.includes('scripts/boards.js'));
 assert.ok(read('scripts/boards.js').length);
-console.log('Release contents passed');
+assert.ok(!assets.includes('scripts/verify-run.js'));
+assert.ok(read('scripts/verify-run.js').length);
+assert.ok(assets.includes('src/verified-run.js'));
+assert.ok(assets.includes('src/ghost-link.js'));
+// Exercise the phone handoff without sending anything or loading gameplay.
+const mobile=read('mobile.html').split('<script type="module">')[1].split('</script>')[0];
+const initMobile=new Function('document','navigator','location','matchMedia',mobile);
+for(const suffix of ['?room=ABCDEF','?seed=pier&rank=Advanced','#ghost=1.example']){
+  const location=new URL('https://example.org/game/mobile.html'+suffix);
+  const elements={},doc={getElementById:id=>elements[id]??={},querySelector:()=>({}),addEventListener(){}};
+  let shared,copied;
+  const nav={share:({url})=>{shared=url},clipboard:{writeText:url=>{copied=url}}};
+  initMobile(doc,nav,location,()=>({matches:true}));
+  assert.equal(elements.clip.src,undefined);
+  await elements.send.onclick();
+  await elements.copy.onclick();
+  assert.equal(shared,'https://example.org/game/'+suffix);
+  assert.equal(copied,shared);
+  assert.equal(new URL(elements.email.href).searchParams.get('body'),shared);
+}
+console.log('Release contents and mobile handoff passed');
 const cold=graph(['index.html'],true);
+assert.ok(!cold.has('src/ghost-link.js'));
+for(const name of ['mobile.html','dockside.jpg','dockside.mp4']){
+  assert.ok(!cold.has(name));
+  assert.ok(assets.includes(name));
+}
 assert.ok(![...cold.keys()].some(file=>file.startsWith('multiplayer/')));
 console.log('Initial local bytes',Array.from(cold.values()).reduce((n,s)=>n+Buffer.byteLength(s),0));
 for(const file of ['mcc28-map','mcc28','remix','mixed','patterns','obstacle-courses','obstacle-scenery']){
@@ -29,7 +54,7 @@ const {server}=await import(new URL('scripts/serve.js',root));
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 try{
   const get=(file,headers)=>fetch('http://127.0.0.1:'+server.address().port+'/'+file,{headers});
-  for(const name of ['multiplayer/server.js','multiplayer/rooms.js','multiplayer/package.json','scripts/assets.json','scripts/boards.js','package.json','tests/release-tests.js','.parkour-scores.json']){
+  for(const name of ['multiplayer/server.js','multiplayer/rooms.js','multiplayer/package.json','scripts/assets.json','scripts/boards.js','scripts/verify-run.js','.parkour-scores.json.verified','package.json','tests/release-tests.js','.parkour-scores.json']){
     assert.equal((await get(name)).status,404,name);
   }
   for(const encoding of ['br','gzip','identity']){
@@ -40,10 +65,17 @@ try{
     assert.ok(tag);
     assert.equal((await get('src/mcc28-map.js',{'If-None-Match':tag})).status,304);
   }
+  const range=await get('dockside.mp4',{Range:'bytes=0-1'});
+  assert.equal(range.status,206);
+  assert.equal(range.headers.get('content-type'),'video/mp4');
+  assert.equal((await range.arrayBuffer()).byteLength,2);
+  assert.equal((await get('dockside.mp4',{Range:'bytes=99999999-'})).status,416);
+  assert.equal((await get('dockside.jpg')).headers.get('content-type'),'image/jpeg');
+  assert.equal((await get('scripts/clip.js')).status,404);
   for(const name of assets){
     const response=await get(name);
     assert.equal(response.status,200,name);
-    assert.equal(await response.text(),read(name));
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()),readFileSync(new URL(name,root)));
   }
   console.log('Deferred modes and release HTTP passed');
 }finally{server.close()}

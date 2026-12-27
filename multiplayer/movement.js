@@ -5,7 +5,7 @@ import { resolveCourse } from './course.js';
 
 const stepMs = 1000 / TICK_RATE;
 const axes = new Set(['f', 'b', 'l', 'r']);
-const buttons = new Set([...axes, 'sprintKey', 'sneak', 'jump']);
+const buttons = new Set([...axes, 'sprintKey', 'walk', 'sneak', 'jump']);
 const actions = new Set(['jump', 'use', 'respawn', 'restart', 'leaveBranch']);
 const points = [8, 6, 5, 4, 3, 2, 1, 0];
 

@@ -1,6 +1,16 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>PARKOUR LAB</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+const touchLanding=matchMedia('(pointer: coarse) and (hover: none)').matches&&!matchMedia('(any-pointer: fine)').matches&&window.top===window;
+if(touchLanding)location.replace('mobile.html'+location.search+location.hash);
+const engineReady=touchLanding?null:new Promise(resolve=>{
+ const script=document.createElement('script');
+ script.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+ script.onload=script.onerror=resolve;
+ document.head.append(script);
+});
+</script>
 <style>
 :root{--bg:#10141a;--panel:#171d26;--tx:#e8eef5;--ac:#8be02a;--cy:#35e0e8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root{--bg:#10141a;--panel:#171d26;--tx:#e8eef5}}
@@ -163,13 +173,14 @@ button:active:enabled{transform:translateY(2px)}
 <div id="toast"></div><div id="prompt"></div>
 <div id="xh"></div>
 <div id="hotbar"><div class="slot"><span class="wool"></span><span class="cnt" aria-label="Unlimited wool">∞</span></div></div>
-<div class="mobileNote">Keyboard and mouse required · Open on desktop to play</div><div id="ov"><div class="pn loading"><img src="icon.svg" width="56" alt=""><h1>PARKOUR LAB</h1><p>Loading courses…</p><small>Play on a computer with a keyboard and mouse.</small></div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<div id="ov"><div class="pn loading"><img src="icon.svg" width="56" alt=""><h1>PARKOUR LAB</h1><p>Loading courses…</p><small>Play on a computer with a keyboard and mouse.</small></div></div>
+
 <script type="module">
 import {createRoundPool,groupTerrain,packTerrain,createTileWindow} from './src/round-resources.js';
 import {skinFor} from './src/block-skins.js';
 import {createSkinTextures,createBlockAtlas} from './src/block-textures.js';
 import {appendMapBlock,blockBatch,courseModels} from './src/block-library.js';
+import {introCourse,offerIntro,pierHint,pierScene} from './src/intro-course.js';
 import {skyTexture,cloudBank,impactPool} from './src/world-effects.js';
 import {editorSkin} from './src/editor-skins.js';
 import {createProgress,validProgress,levelInfo,credit,prestige} from './src/progression.js';
@@ -178,7 +189,10 @@ import {items,slots,available,choose,equipped,validCosmetics,makeTrail,trailLimi
 import {catalog as rewardCatalog} from './src/rewards.js';
 import {newProfile,validProfile,validName,playClock,playTime,summary,recordRows} from './src/profile.js';
 import {validRewards,initRewards,syncChapters,awardFinish,collection,titleOf,equip} from './src/rewards.js';
+import {createSprintControl,migrateSprintKey} from './src/sprint-control.js';
 import {notebook,recordCup,courseKey} from './src/run-records.js';
+import {VERSION as boardVersion,createRecorder,hasStarted} from './src/verified-run.js';
+const runRecorder=createRecorder();
 import {daily,routeQuery,readRoute,awards,recordRun,saveKeys,backup,restore} from './src/launch.js';
 // Physics and course data live in src/ (single source of truth, covered by tests/physics-tests.js).
 import {PROFILE,createState,tick as phTick} from './src/physics.js';
@@ -262,19 +276,20 @@ const REMIX=[]; // the one generated course currently loaded in the Remix tab
 const listFor=t=>t==='trials'?trials:t==='custom'?CUSTOM:t==='remix'?REMIX:t==='obstacles'?OBSTACLE_COURSES:COURSES;
 const tabOf=l=>l===trials?'trials':l===CUSTOM?'custom':l===REMIX?'remix':l===OBSTACLE_COURSES?'obstacles':'campaign';
 let ACTIVE=PLAYTEST?CUSTOM:COURSES;
-(()=>{
+await engineReady;
+if(!touchLanding)(()=>{
 // ---------- Config ----------
 // Minecraft-style tick physics (20 TPS). Units: blocks, blocks per tick.
 const TICK=.05;
 const MAT={wall:0x4b5560,ice:0xa8e6ff,n:0x7a8794,cp:0x35e0e8,start:0x8be02a,finish:0xffd23f,slime:0x59d86b,wood:0xa9783f,ladder:0xc89a5c,trapdoor:0x8a5d2e};
 // ---------- Storage ----------
 const L={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?{...d,...v}:d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let S=L.get('pl_set',{sens:1,fov:70,tp:false,vol:.5,xh:true,fovk:true});delete S.jbuf;delete S.slide;
+let S=L.get('pl_set',{sens:1,fov:100,tp:false,vol:.5,xh:true,fovk:true});delete S.jbuf;delete S.slide;
 S.fovEffects??=S.fovk?100:0;
 if(S.mousePercent===undefined){
  // Keep customised turn rates close to the old linear slider on migration.
  S.mousePercent=S.sens===1?100:Math.max(0,Math.min(200,Math.round((Math.cbrt(.0022*(S.sens||1)*180/Math.PI/1.2)-.2)*200/.6)));
- if(S.fov===75)S.fov=70;
+
  L.set('pl_set',S);
 }
 // Older saves enabled bobbing automatically. Start steady until the player opts in.
@@ -283,13 +298,18 @@ if(!S.bobDefaultUpdated){
  S.bobDefaultUpdated=true;
  L.set('pl_set',S);
 }
-const BD={f:'KeyW',b:'KeyS',l:'KeyA',r:'KeyD',jump:'Space',sneak:'ShiftLeft',sprint:'ControlLeft',view:'KeyV',resp:'KeyR',restart:'KeyT',mark:'KeyP',use:'KeyE',leave:'KeyQ',dbg:'KeyG',keys:'KeyK'};
+const BD={f:'KeyW',b:'KeyS',l:'KeyA',r:'KeyD',jump:'Space',sneak:'ShiftLeft',sprint:'KeyF',view:'KeyV',resp:'KeyR',restart:'KeyT',mark:'KeyP',use:'KeyE',leave:'KeyQ',dbg:'KeyG',keys:'KeyK'};
 const mouseChoices={both:'Either button',left:'Left-click',right:'Right-click',off:'Keyboard only'};
 function interactHint(){
  const mode=S.mouseUse??'both';
  return mode==='off'?kn(B.use):(mode==='both'?'Left or right-click':mouseChoices[mode])+' / '+kn(B.use);
 }
 let B={...BD,...L.get('pl_keys',BD)},bindCap=null;
+if(!S.sprintBindingUpdated){
+ if(migrateSprintKey(B,S))L.set('pl_keys',B);
+ L.set('pl_set',S);
+}
+const sprintControl=createSprintControl(S);
 const kn=c=>String(c).replace(/^(Key|Digit)/,'').replace(/(Left|Right)$/,' $1');
 // Take one recoverable snapshot at startup, never inside movement or render ticks.
 let recoveredProgress=false;
@@ -834,6 +854,7 @@ function updateDetail(enabled){
  courseMeshes.forEach((mesh,i)=>mesh.material=surfaceFor(mesh.userData.sample||plats[i]));
 }
 function landscapeFor(c){
+ if(c===introCourse)return ['5db9da','ffe8b0','247b91','e2b271','674738','f27846','boards'];
  if(c.mode==='obstacles')return obstacleThemes[c.id].palette;
  if(c.remix?.theme)return c.remix.theme.palette;
  return trials.includes(c)?landscapes[c.theme]:MAIN.includes(c)?landscapes[c.id==='route-quay-v2'?'quay':c.id.replace(/^route-(city-)?/,'')]:null;
@@ -875,6 +896,7 @@ function campaignScene(c,solids,detailed=S.scenery===true){
   for(const p of mixedScenery(mixed,solids,c.remix.seed,detailed))box(p.x,p.y,p.z,p.w,p.h,p.d,p.color,p.lit);
   return finishScene();
  }
+ if(c===introCourse){pierScene(box,lamp,solids);return finishScene()}
  if(id==='quay'){
   harbourScene(box,detailed);
   return finishScene();
@@ -1298,7 +1320,7 @@ function addArrow(a,add){
 // ---------- Game state ----------
 const activeTime=playClock();
 function trackPlay(){
- if(!G.online&&!PLAYTEST&&!document.hidden&&!G.paused&&!G.done)activeTime.start(G.tab,performance.now());
+ if(!G.lesson&&!G.online&&!PLAYTEST&&!document.hidden&&!G.paused&&!G.done)activeTime.start(G.tab,performance.now());
 }
 function stopPlay(persist=false){
  if(activeTime.stop(PR.profile,performance.now())&&persist)L.set('pl_prog',PR);
@@ -1334,7 +1356,7 @@ function clearGhosts(){
 }
 function beginGhost(c){
  ghostBody.visible=false;replay=null;ghostCount=0;ghostJump=false;ghostKey='';
- if(G.trial||S.ghost===false&&!G.friend||PLAYTEST)return;
+ if(G.lesson||G.trial||S.ghost===false&&!G.friend||PLAYTEST)return;
  // Ignore saved replays when a layout changes, including edited custom maps.
  const key=ghostKey=courseKey(c);
  recording??=new Float32Array(ghostLimit*ghostStride);
@@ -1426,7 +1448,7 @@ function ghostFrame(active,alpha,p){
  ghostPart(4,-.13,.32,.23,.64,-swing);ghostPart(5,.13,.32,.23,.64,swing);
  ghostBody.instanceMatrix.needsUpdate=true;
 }
-function respawn(count){trailView.clear();if(G.run)ghostJump=true;stride=0;G.speed=0;if(builder){builder.clear();G.useDown=G.usePressed=false;swingStart=-Infinity}const p=G.manual||G.rp;
+function respawn(count,manualReset=false){if(manualReset&&!G.done)G.proof?.respawn();trailView.clear();if(G.run)ghostJump=true;stride=0;G.speed=0;if(builder){builder.clear();G.useDown=G.usePressed=false;swingStart=-Infinity}const p=G.manual||G.rp;
  if(G.trial){
   const turn=count?checkpoint(G.trial.cp,PS).turn:p.turn;
   G.yaw=-turn*Math.PI/2;G.pitch=0;PS.on=null;circuit.near(p);
@@ -1450,15 +1472,16 @@ function respawn(count){trailView.clear();if(G.run)ghostJump=true;stride=0;G.spe
   // Look over the rim at drop starts. Leave the view alone during play.
   G.pitch=G.guide&&next.t==='slime'&&p.y-next.y>=6?-.51:0;
  }
+ if(G.lesson){G.yaw=0;G.pitch=-.22;G.lesson=G.cp+1;lessonHint()}
  if(G.manual){G.yaw=p.yaw;G.pitch=p.pitch;rt.reset()}
  cameraMotion.reset(G.yaw,G.pitch);runnerMotion.reset();cameraRange=4;
- Object.assign(PS,{medium:'',priorForward:false,priorSneak:false,sprintWindow:0,lastHit:false,lastMinor:false,x:p.x,y:p.y+.01,z:p.z,vx:0,vy:0,vz:0,ground:false,jcd:0,sprint:false,pose:'stand',fallDistance:0,ladder:null});G.pp={x:PS.x,y:PS.y,z:PS.z};if(count){G.falls++;if(!G.trial?.practice&&!G.manual){PR.falls++;save()}}}
+ Object.assign(PS,{medium:'',priorForward:false,priorSneak:false,sprintWindow:0,lastHit:false,lastMinor:false,x:p.x,y:p.y+.01,z:p.z,vx:0,vy:0,vz:0,ground:false,jcd:0,sprint:false,pose:'stand',fallDistance:0,ladder:null});G.pp={x:PS.x,y:PS.y,z:PS.z};if(count){G.falls++;if(!G.lesson&&!G.trial?.practice&&!G.manual){PR.falls++;save()}}}
 function myRuns(tab){
  const panel=ov.firstElementChild;
  import('./src/run-book.js').then(({openBook})=>{
   if(!panel?.isConnected||!G.paused)return;
   notebook(PR);
-  openBook({ov,main:MAIN,courses:COURSES,profile:PR,tab,save,toast,tutorial,backup:downloadSave,restore:importSave,
+  openBook({ov,challengeGhost,main:MAIN,courses:COURSES,profile:PR,tab,save,toast,tutorial,backup:downloadSave,restore:importSave,
    back:()=>menu(MENU_TAB),play(c,r,friend){
     if(r){
      const launch=()=>{RX=r;saveRX();MENU_TAB='remix';remixPlay(false)};
@@ -1487,11 +1510,11 @@ function beginCourse(c,{list=ACTIVE,idx=0,practice=null,reuse=false}={}){
   const book=notebook(PR);
   book.recent=[G.runRef,...book.recent.filter(x=>x!==G.runRef)].slice(0,12);
  }
- if(G.friend && (list!==COURSES||G.friend.key!==courseKey(c)))G.friend=null;
+ if(G.friend && ((list!==COURSES&&list!==REMIX)||G.friend.key!==courseKey(c)))G.friend=null;
  G.trial=list===trials?(practice??trialRun()):null;UI.timer.classList.remove('urgent');
  G.idx=idx;G.course=c;G.list=list;G.tab=tabOf(list);G.rules=runRules(c.remix?c.remix.mods:{},c);
  G.guide=MAIN.includes(c)?routeGuide(c):null;
- G.manual=null;G.placed=0;G.lesson=0;lessonHint();landingMarker.visible=false;fpsStart=framesSeen=0;
+ G.manual=null;G.placed=0;G.lesson=c===introCourse?1:0;if(!G.lesson)lessonHint();landingMarker.visible=false;fpsStart=framesSeen=0;
  impacts.clear();
  if(reuse){rt.reset();builder?.clear()}
  else load(c);
@@ -1504,9 +1527,10 @@ function beginCourse(c,{list=ACTIVE,idx=0,practice=null,reuse=false}={}){
  UI.split.textContent='';UI.split.className='';
  const key=bestKey(c);
  G.splits=G.trial?null:createSplits(PR.best[key],PR.splits?.[key]);
+ G.proof=!practice&&!PLAYTEST&&!G.online&&(MAIN.includes(c)||c.remix?.day&&c.remix.day===utcDay())?runRecorder.reset():null;
  G.yaw=0;G.pitch=0;respawn(false);G.s0={x:PS.x,y:PS.y,z:PS.z};beginGhost(c);setupHud(c,key);
  syncRetryKey();
- if(!practice){PR.attempts++;save()}
+ if(!practice&&!G.lesson){PR.attempts++;save()}
  ov.style.display='none';hud.style.display='flex';G.paused=false;G.started=true;trackPlay();lockMouse();
 }
 // ---------- Game tick (physics: src/physics.js) ----------
@@ -1525,9 +1549,10 @@ function tick(){
  }
  G.usePressed=false;
  G.pp={x:PS.x,y:PS.y,z:PS.z};
- const RU=G.rules||(G.rules=runRules({})),spK=!!keys[B.sprint]&&RU.sprintAllowed,snK=!!keys[B.sneak]&&RU.sneakAllowed;
+ const RU=G.rules||(G.rules=runRules({})),sprintButton=sprintControl.button(keys[B.sprint]),spK=sprintButton==='sprintKey'&&RU.sprintAllowed,snK=!!keys[B.sneak]&&RU.sneakAllowed;
  TM.step({forward:!!keys[B.f],back:!!keys[B.b],sprint:spK,jump:!!keys[B.jump],ground:PS.ground});
- const input={f:!!keys[B.f],b:!!keys[B.b],l:!!keys[B.l],r:!!keys[B.r],jump:!!keys[B.jump],sneak:snK,classicSneak:true,sprintKey:spK,sprintAllowed:RU.sprintAllowed,yaw:G.yaw,pitch:G.pitch};
+ const input={f:!!keys[B.f],b:!!keys[B.b],l:!!keys[B.l],r:!!keys[B.r],jump:!!keys[B.jump],sneak:snK,classicSneak:true,sprintKey:spK,sprintAllowed:RU.sprintAllowed&&sprintButton!=='walk',yaw:G.yaw,pitch:G.pitch};
+ if(!G.done)G.proof?.tick(input);
  if(G.trial&&G.run)circuit.beat++;
  const ev=G.trial?circuit.motion.step(PS,input,circuit.beat):phTick(PS,input,rt.world,PROFILE,rt.env);rt.tick();
  // actual horizontal speed: the engine stores post-drag velocity, so measure the tick's displacement
@@ -1541,8 +1566,8 @@ function tick(){
   for(const w of G.obs.takeWarnings())toast(w===60?'Times Up in One Minute!':'Times Up in Thirty Seconds!')}
  movementFeedback(ev);
  // timer starts on real displacement (leaving the spawn point), not on a key press
- if(!G.run&&!G.done&&(Math.hypot(PS.x-G.s0.x,PS.z-G.s0.z)>.02||PS.y>G.s0.y+.01))G.run=true;
- if(G.lesson)advanceLesson();
+ if(!G.run&&!G.done&&hasStarted(PS,G.s0))G.run=true;
+
  if(S.landing&&!G.trial)markGround();
  if(G.run&&ghostKey)captureGhost();
  if(G.trial){
@@ -1551,6 +1576,7 @@ function tick(){
   return;
  }
  if(PS.ground&&PS.on){const i=plats.indexOf(PS.on);
+  if(G.lesson&&i>=0&&(G.lesson!==i+1||G.lessonSprint!==PS.sprint)){G.lesson=i+1;lessonHint()}
   const cut=G.course.shortcut;
   if(G.course.finishStep&&i>=0&&i<=G.course.finishStep)G.routeStep=Math.max(G.routeStep,i);
   if(cut&&i>=0){
@@ -1564,7 +1590,7 @@ function tick(){
   if(PS.on.t==='cp'&&G.cp<i&&G.rules.checkpointsActive){G.cp=i;if(!G.manual)G.rp=PS.on;if(!G.manual)checkpointSplit();else G.splits.mark(cpPads.indexOf(PS.on)+1,G.t);if(!G.manual)toast(G.course.mode==='obstacles'?'Checkpoint saved':`Checkpoint ${G.splits.rows.length}/${cpTotal} · ${G.t.toFixed(2)}s`);sfx('cp');if(!reducedMotion.matches)burst(PS.x,PS.y,PS.z)}
   if(PS.on.t==='finish'&&!G.done){if(G.obs)G.obs.finishTier();finish()}}
  const bd=G.course.boundary,out=bd&&(PS.x<bd.min[0]||PS.x>bd.max[0]||PS.y<bd.min[1]||PS.y>bd.max[1]||PS.z<bd.min[2]||PS.z>bd.max[2]);
- if((ev.fell||out)&&!G.done){respawn(true);toast('Fell!');if(G.falls>=G.rules.lives)return failRun('Out of lives');sfx('fall')}
+ if((ev.fell||out||G.lesson&&PS.y< -5)&&!G.done){respawn(true);toast(G.lesson?(G.cp?'Back at your checkpoint':'Try jumping closer to the edge'):'Fell!');if(G.falls>=G.rules.lives)return failRun('Out of lives');sfx('fall')}
  if(G.run&&!G.done){G.t+=TICK;if(G.t>G.rules.timeLimit)return failRun("Time's up")}
  if(G.obs&&!G.done&&G.obs.expired())return failRun("Time's up")}
 
@@ -1650,6 +1676,7 @@ function finishHeader(c,time,previous,falls,count=0){
 }
 function finish(){
  if(G.done)return;
+ if(G.lesson)return lessonComplete();
  if(G.manual)return practiceDone();
  G.stopPlay?.();
  const ghostResult=saveGhost();
@@ -1673,7 +1700,7 @@ function finish(){
  <nav class="resultActions" aria-label="Course actions"><button class="pri" id="b1" data-retry>${c.remix?'Retry same seed':'Retry'}</button>${nxt?'<button id="b2">Next course</button>':G.tab==='remix'?'<button id="b2">New seed</button>':''}<button id="b3">Course select</button></nav>
  ${html}${xpPanel(xp)}
  ${ghostResult?`<div class="ghostNote">${ghostResult}</div>`:''}
- <div class="resultLinks"><button id="copyScore">Copy result</button>${replay?'<button id="viewReplay">Watch best ghost</button>':''}${boardKey?'<button id="postTime">Compare times</button>':''}${c.remix?'<button id="shareFinish">Copy course link</button>':''}</div></div>`;
+ <div class="resultLinks"><button id="copyScore">Copy result</button>${replay?'<button id="viewReplay">Watch best ghost</button>':''}${boardKey?'<button id="postTime">Verified times</button>':''}${c.remix?'<button id="shareFinish">Copy course link</button>':''}</div></div>`;
  const links=ov.querySelector('.resultLinks');
  findUI('copyScore').onclick=async()=>{
   const link=c.remix?'\n'+location.origin+location.pathname+'?'+G.runRef:'';
@@ -1684,6 +1711,11 @@ function finish(){
   const star=document.createElement('button');links.append(star);
   star.textContent=PR.book.stars.includes(G.runRef)?'★ Saved':'☆ Favorite';
   star.onclick=()=>favorite(G.runRef,star);
+ }
+ if(G.runRef&&ghostKey&&ghostCount>=2&&ghostCount<=ghostLimit&&Math.round(t/TICK)===ghostCount-1){
+  const button=document.createElement('button');links.prepend(button);
+  button.textContent='Share ghost';
+  button.onclick=()=>shareRun(button,G.runRef,{key:ghostKey,time:t,frames:recording.slice(0,ghostCount*ghostStride)});
  }
  if(replay&&!G.friend&&COURSES.includes(c)){
   const run=replay,button=document.createElement('button');links.append(button);
@@ -1811,14 +1843,14 @@ function requestMode(tab,resume){
  });
  return true;
 }
-function menu(tab=MENU_TAB){G.friend=null;stopPlay(true);cancelGeneration();if(typeof tab!=='string')tab=MENU_TAB;G.paused=true;hud.style.display='none';if(document.pointerLockElement)document.exitPointerLock();ov.style.display='flex';
+function menu(tab=MENU_TAB){G.proof=null;G.lesson=0;sprintControl.reset();G.friend=null;stopPlay(true);cancelGeneration();if(typeof tab!=='string')tab=MENU_TAB;G.paused=true;hud.style.display='none';if(document.pointerLockElement)document.exitPointerLock();ov.style.display='flex';
  if(closeLobby){closeLobby();closeLobby=null}
  if(requestMode(tab,()=>menu(tab)))return;
  if(tab==='multiplayer'){
   const code=inviteCode;
   inviteCode='';
   closeLobby=openLobby(ov,MAIN,RANKS,code,()=>menu(MENU_TAB),{
-   G,PS,B,kn,THREE,scene,geo,lowGraphics,playerName:PR.profile.name,
+   G,PS,B,kn,THREE,scene,geo,lowGraphics,sprintControl,playerName:PR.profile.name,
    async prepare(mode){
     const key=mode==='trials'?'trials':mode==='campaign'?null:'remix';
     if(key&&modeImports[key]){await modeImports[key]();delete modeImports[key]}
@@ -1835,7 +1867,7 @@ function menu(tab=MENU_TAB){G.friend=null;stopPlay(true);cancelGeneration();if(t
     ov.style.display='none';return rt;
    },
    exit(){
-    G.online=null;G.trial=null;G.paused=true;G.started=false;acc=0;
+    sprintControl.reset();G.online=null;G.trial=null;G.paused=true;G.started=false;acc=0;
     if(document.pointerLockElement)document.exitPointerLock();
     ov.style.display='flex';
    }
@@ -1872,7 +1904,7 @@ function menu(tab=MENU_TAB){G.friend=null;stopPlay(true);cancelGeneration();if(t
  findUI('myRuns').onclick=()=>myRuns();
  findUI('getHelp').onclick=()=>myRuns('Help');
  if(findUI('cup'))findUI('cup').onclick=()=>myRuns('Weekly cup');
- if(!PR.attempts){findUI('learn').textContent='Start tutorial';findUI('learn').classList.add('pri')}
+ if(!S.tutorialSeen&&!PR.attempts){findUI('learn').textContent='Start tutorial';findUI('learn').classList.add('pri')}
  findUI('learn').onclick=tutorial;st.onclick=stats;se.onclick=()=>settings(menu);co.onclick=()=>controlsPanel(menu)}
 // Trials uses one clock and one score across the entire map.
 const medalNames=['Stone','Bronze','Silver','Gold'];
@@ -2021,7 +2053,7 @@ function setupHud(c,key){
  const mods=c.remix?MODIFIER_IDS.filter(k=>c.remix.mods[k]).map(k=>MODIFIERS[k].label).join(' · '):'';
  hudText(runUI.runRules,mods);
  medalTarget=null;
- if(!G.trial&&G.tab==='campaign'&&c.medals&&!LIBRARY_COURSES.includes(c)){
+ if(!G.lesson&&!G.trial&&G.tab==='campaign'&&c.medals&&!LIBRARY_COURSES.includes(c)){
   const i=c.medals.findIndex(t=>(best??Infinity)>t);
   if(i>=0)medalTarget={name:['Bronze','Silver','Gold'][i],time:c.medals[i]};
  }
@@ -2055,7 +2087,8 @@ function updateRunHud(c,p){
   const left=medalTarget.time-G.t;
   pace=medalTarget.name+' · '+fmt(medalTarget.time);
   if(S.medalPace!==false&&G.t>0)pace+='  /  '+Math.abs(left).toFixed(1)+(left>=0?'s left':'s over');
- }else if(!G.obs)pace=courseGoal(c,G.tab,falls);
+ }else if(G.lesson)pace=G.t<60?'Goal  /  60s':'Keep going · No time limit';
+ else if(!G.obs)pace=courseGoal(c,G.tab,falls);
  hudText(runUI.pace,pace);
  const hint=G.obs?courseGoal(c,G.tab,falls):(G.onCut?G.guide?.cut:G.guide?.[G.routeStep])||c.objective||c.drill?.objective||'';
  if(lastHint!==hint){lastHint=hint;hintUntil=G.t+7}
@@ -2083,16 +2116,18 @@ let mixedWorker=null;
 function cancelGeneration(){
  mixedWorker?.terminate();mixedWorker=null;
 }
-function remixPlay(fresh){
+function remixPlay(fresh,config=RX,preview=null){
  if(fresh){RX.seed=randomSeed();saveRX()}
- const mixed=RX.style==='mixed';
- const options={seed:RX.seed,difficulty:RX.difficulty,mods:{...RX.mods},mirror:RX.mirror,slabs:RX.slabs,jitter:RX.jitter};
+ const mixed=config.style==='mixed';
+ const options={seed:config.seed,difficulty:config.difficulty,mods:{...config.mods},mirror:config.mirror,slabs:config.slabs,jitter:config.jitter};
  if(mixed)Object.assign(options,{randomObstacles:true,fullRun:true});
- const day=mixed&&routeQuery(RX)===routeQuery(daily(utcDay()))?utcDay():null;
+ const day=mixed&&routeQuery(config)===routeQuery(daily(utcDay()))?utcDay():null;
  function play({course,error}){
+  if(error&&preview)return preview(null);
   if(error){toast(error);return remixMenu()}
   const {seed,difficulty,mods}=options;
   course.remix=mixed?{...options,day,mixed:true,theme:themeForSeed(seed,difficulty)}:{seed,difficulty,mods,theme:classicThemes[difficulty]};
+  if(preview)return preview(course);
   REMIX.length=0;REMIX.push(course);ACTIVE=REMIX;MENU_TAB='remix';start(0);
  }
  // Keep Classic available on browsers without workers.
@@ -2223,6 +2258,78 @@ function dailyRun(){
  findUI('cancelDaily').onclick=()=>{cancelGeneration();menu('campaign')};
  remixPlay(false);
 }
+async function shareRun(button,ref,run){
+ const label=button.textContent;
+ button.disabled=true;button.textContent='Packing ghost...';
+ try{
+  const {ghostLink}=await import('./src/ghost-link.js');
+  const url=await ghostLink(location.href,ref,run);
+  if(!button.isConnected)return;
+  const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+  try{
+   await navigator.clipboard.writeText(url);
+   if(!button.isConnected)return;
+   button.textContent='Link copied';
+  }catch{
+   if(!button.isConnected)return;
+   prompt('Copy your ghost race link',url);
+   button.textContent=label;
+  }
+  if(local||url.length>2000){
+   let note=findUI('linkAdvice');
+   if(!note){
+    note=document.createElement('p');note.id='linkAdvice';note.className='ghostNote';
+    button.parentNode.after(note);
+   }
+   note.textContent=(local?'Local link. Friends can paste it into My Runs on their own copy. ':'')+
+    (url.length>2000?'Send the full link in a message that supports long URLs.':'');
+  }
+ }catch{button.textContent=label;toast('Could not create a ghost link. Try a current browser.')}
+ finally{button.disabled=false}
+}
+async function challengeGhost(hash){
+ if(location.hash===hash)history.replaceState(null,'',location.pathname);
+ cancelGeneration();
+ ov.style.display='flex';
+ ov.innerHTML='<section class="pn loading"><h2>Opening ghost race</h2><button>Back to Campaign</button></section>';
+ const panel=ov.firstElementChild;
+ panel.querySelector('button').onclick=()=>menu('campaign');
+ const fail=()=>{
+  if(panel.isConnected)panel.querySelector('h2').textContent='Incomplete link or changed course. Ask for a new ghost.';
+ };
+ try{
+  const {openGhostLink}=await import('./src/ghost-link.js');
+  const {course,route,run}=await openGhostLink(hash,COURSES);
+  if(!panel.isConnected)return;
+  function preview(c){
+   if(!panel.isConnected)return;
+   if(!c||courseKey(c)!==run.key)return fail();
+   panel.className='pn pierWelcome';
+   panel.innerHTML=(route?'':'<div class="vista">'+routePreview(c)+'</div>')+
+    '<div class="pierCopy"><small>FRIEND CHALLENGE</small><h1></h1>'+
+    '<p class="pierGoal">Time to beat &nbsp; '+fmt(run.time)+'</p>'+
+    '<p>Race alongside the ghost. Retry to chase the same time.</p>'+
+    '<button class="pri">Race ghost</button><button>Back to Campaign</button>'+
+    '<small>Shared replay · Unverified time</small></div>';
+   panel.querySelector('h1').textContent=c.name;
+   const [race,back]=panel.querySelectorAll('button');
+   back.onclick=()=>menu('campaign');
+   race.onclick=()=>{
+    G.friend=run;
+    if(route){
+     RX=route;REMIX.length=0;REMIX.push(c);ACTIVE=REMIX;MENU_TAB='remix';start(0);
+    }else{ACTIVE=COURSES;MENU_TAB='campaign';start(COURSES.indexOf(c))}
+   };
+  }
+  if(!route)return preview(course);
+  function build(){
+   ov.replaceChildren(panel);
+   panel.querySelector('h2').textContent='Building shared seed';
+   remixPlay(false,route,preview);
+  }
+  if(!requestMode('remix',build))build();
+ }catch{fail()}
+}
 async function copyRoute(){
  const query=routeQuery(RX);
  if(!readRoute(query))return toast('Use a shorter seed without markup characters');
@@ -2231,24 +2338,33 @@ async function copyRoute(){
  catch{prompt('Copy course link',url)}
 }
 function showBoard(key,ticks){
+ const proof=ticks&&G.proof?.valid?G.proof:null;
  const panel=ov.firstElementChild,wrap=document.createElement('div');wrap.className='pn ledger';
  const choices=[['daily-'+utcDay(),'Daily challenge'],...MAIN.map(c=>[c.boardId||c.id,c.name])];
- wrap.innerHTML=`<h2>Community times</h2><select aria-label="Course">${choices.map(([id,name])=>`<option value="${id}">${name}</option>`).join('')}</select>
- <p>Top 25 on this server · Self-reported times. Nicknames are public and unverified.</p>
- ${ticks?`<form><input aria-label="Nickname" placeholder="Nickname" required pattern="[A-Za-z0-9_\\-]{2,16}" maxlength="16"><button class="pri">Submit ${fmt(ticks*TICK)}</button></form>`:''}
+ wrap.innerHTML=`<h2>Verified leaderboard</h2><select aria-label="Course">${choices.map(([id,name])=>`<option value="${id}">${name}</option>`).join('')}</select>
+ <p>Top 25 on this server · Runs are replayed by the server. Nicknames are public and unverified.</p>
+ ${ticks&&!proof?'<p>This run has no complete input recording. Your local time is safe.</p>':''}
+ ${proof?`<p>Submitting sends your nickname, time and gameplay inputs. Only your name and time are saved.</p><form><input aria-label="Nickname" placeholder="Nickname" required pattern="[A-Za-z0-9_\\-]{2,16}" maxlength="16"><button class="pri">Submit ${fmt(ticks*TICK)}</button></form>`:''}
  <p role="status"></p><ol></ol><button type="button" id="leaveBoard">Back</button>`;
  panel.hidden=true;ov.append(wrap);
  const picker=wrap.querySelector('select'),list=wrap.querySelector('ol'),status=wrap.querySelector('[role=status]');
  picker.value=key||choices[0][0];picker.disabled=!!ticks;
  findUI('leaveBoard').onclick=()=>{wrap.remove();panel.hidden=false};
  let request=0;
+ const submit=wrap.querySelector('form button');
  async function loadTimes(name){
   const n=++request;
-  status.textContent='Loading times…';list.replaceChildren();
+  if(submit)submit.disabled=true;
+  status.textContent=name?'Verifying run...':'Loading times...';list.replaceChildren();
   try{
    const response=await fetch('/api/board?course='+encodeURIComponent(picker.value),name?{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,ticks})}:{});
-   if(!response.ok)throw Error();
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,ticks,version:boardVersion,replay:proof.encode()})}:{});
+   if(n!==request)return;
+   if(response.headers.get('X-Board-Version')!==String(boardVersion))throw Error();
+   if(!response.ok){
+    status.textContent=({400:'Invalid recording or expired course.',409:'Course or game version changed. Refresh and retry.',422:'Replay could not confirm this time. Your local record is safe.',429:'Verifier busy. Try again shortly.'})[response.status]||'Verification unavailable. Try again later.';
+    return;
+   }
    const rows=await response.json();
    if(n!==request)return;
    status.textContent=rows.length?'':'No finishes posted yet.';
@@ -2256,11 +2372,15 @@ function showBoard(key,ticks){
     const item=document.createElement('li');
     item.textContent=row.name+' · '+fmt(row.ticks*TICK);list.append(item);
    }
-   if(name)status.textContent='Board updated. Only the fastest time per nickname counts.';
+   if(name){
+    const rank=rows.findIndex(row=>row.name.toLowerCase()===name.toLowerCase());
+    status.textContent=rank<0?'Verified. Outside the top 25.':rows[rank].ticks<ticks?'Verified. Your faster time stays on the board.':'Verified. Rank #'+(rank+1);
+   }
   }catch{if(n===request)status.textContent='Board unavailable. Your local record is safe.'}
+  finally{if(n===request&&submit)submit.disabled=false}
  }
  picker.onchange=()=>loadTimes();
- if(ticks){
+ if(proof){
   const nickname=wrap.querySelector('input');
   nickname.value=PR.profile.name;
   wrap.querySelector('form').onsubmit=e=>{e.preventDefault();loadTimes(nickname.value)};
@@ -2511,9 +2631,19 @@ function stats(section='overview',group='campaign'){
 }
 const BL=[['f','Forward'],['b','Back'],['l','Left'],['r','Right'],['jump','Jump'],['sneak','Sneak'],['sprint','Sprint'],['view','Camera view'],['resp','Respawn at checkpoint'],['restart','Restart course'],['mark','Save practice point (unranked)'],['use','Interact'],['leave','Leave Trials branch'],['dbg','Practice overlay'],['keys','Keystroke display']];
 let ctrlBack=menu;
+function sprintOptions(){
+ return '<label>Sprint ('+kn(B.sprint)+') <select id="sprintMode"><option value="toggle">Toggle</option><option value="hold">Hold</option></select></label>'+
+  '<label><input type="checkbox" id="tapSprint"> Double-tap Forward ('+kn(B.f)+') to sprint</label>';
+}
+function bindSprintOptions(){
+ const mode=findUI('sprintMode'),tap=findUI('tapSprint');
+ mode.value=S.holdSprint?'hold':'toggle';tap.checked=!!S.doubleTapSprint;
+ mode.onchange=()=>{S.holdSprint=mode.value==='hold';sprintControl.reset();L.set('pl_set',S)};
+ tap.onchange=()=>{S.doubleTapSprint=tap.checked;L.set('pl_set',S)};
+}
 function controlsPanel(b){if(b)ctrlBack=b;ov.style.display='flex';
- ov.innerHTML=`<div class="pn"><h2>Controls</h2><div class="sub">Click an action, then press its new key (Esc cancels). Ladders: face the wall and hold Forward or Jump to climb, release to slide down, Sneak to hold position. There is no ladder jump-off in 1.18.1. Aim at a wooden hatch or gate and press Interact. Choose either mouse button or keyboard only in Settings. To crawl, walk against the raised hatch and close it over your head. Look up on ladders to open the top hatch. Sneak slows you and stops you falling off edges; a 1.5-high crouch also fits under low ceilings. Sprint with the Sprint key or double-tap Forward; it stops when you let go of Forward or hit a wall head-on (glancing hits under 8 degrees keep it). Respawn returns to the last checkpoint; Restart resets the whole course. Ctrl+W closes the browser tab, so double-tap W is safer.</div>`+BL.map(([k,n])=>`<label style="display:flex;justify-content:space-between;align-items:center">${n}<button data-k="${k}" style="min-width:140px">${bindCap===k?'Press a key\u2026':kn(B[k])}</button></label>`).join('')+`<button class="pri" id="bk">Back</button><button id="rs">Reset defaults</button></div>`;
- ov.querySelectorAll('[data-k]').forEach(e=>e.onclick=()=>{bindCap=e.dataset.k;controlsPanel()});bk.onclick=()=>{bindCap=null;ctrlBack()};rs.onclick=()=>{B={...BD};syncRetryKey();L.set('pl_keys',B);controlsPanel()}}
+ ov.innerHTML=`<div class="pn"><h2>Controls</h2><div class="sub">Click an action, then press its new key (Esc cancels). Ladders: face the wall and hold Forward or Jump to climb, release to slide down, Sneak to hold position. There is no ladder jump-off in 1.18.1. Aim at a wooden hatch or gate and press Interact. Choose either mouse button or keyboard only in Settings. To crawl, walk against the raised hatch and close it over your head. Look up on ladders to open the top hatch. Sneak slows you and stops you falling off edges; a 1.5-high crouch also fits under low ceilings. Tap Sprint once to keep sprinting whenever you move forward. Tap again to walk. Respawn returns to the last checkpoint. Restart resets the whole course.</div>${sprintOptions()}`+BL.map(([k,n])=>`<label style="display:flex;justify-content:space-between;align-items:center">${n}<button data-k="${k}" style="min-width:140px">${bindCap===k?'Press a key\u2026':kn(B[k])}</button></label>`).join('')+`<button class="pri" id="bk">Back</button><button id="rs">Reset defaults</button></div>`;
+ bindSprintOptions();ov.querySelectorAll('[data-k]').forEach(e=>e.onclick=()=>{bindCap=e.dataset.k;controlsPanel()});bk.onclick=()=>{bindCap=null;ctrlBack()};rs.onclick=()=>{B={...BD};S.holdSprint=S.doubleTapSprint=false;sprintControl.reset();L.set('pl_set',S);syncRetryKey();L.set('pl_keys',B);controlsPanel()}}
 // Previews only use HTML and SVG. The course renderer stays idle in the profile.
 function wardrobe(){
  return `<div class="locker"><div><label>Cosmetics <select id="slotPick">${Object.entries(slots).map(([key,name])=>`<option value="${key}">${name}</option>`).join('')}</select></label>
@@ -2679,26 +2809,50 @@ function bindVideo(){
   catch{toast('Fullscreen unavailable in this window')}
  };
 }
+function markIntroSeen(){
+ if(!S.tutorialSeen){S.tutorialSeen=true;L.set('pl_set',S)}
+}
+function welcome(){
+ ov.innerHTML='<section class="pn pierWelcome"><div class="vista">'+routePreview(introCourse)+'</div>'+
+ '<div class="pierCopy"><small>PARKOUR LAB &nbsp; / &nbsp; FIRST PIER</small><h1>Your first run</h1>'+
+ '<p>Jump across the docks, sprint over the long gaps and learn how to return to a checkpoint.</p>'+
+ '<p class="pierGoal">Aim for 60 seconds. Take longer if you need to.</p>'+
+ '<button class="pri" id="beginIntro">Start tutorial</button><button id="skipIntro">Skip to menu</button>'+
+ '<small>Keyboard and mouse required. Replay anytime under How to play.</small></div></section>';
+ findUI('beginIntro').onclick=tutorial;
+ findUI('skipIntro').onclick=()=>{markIntroSeen();menu('campaign')};
+}
 function tutorial(){
- ACTIVE=COURSES;MENU_TAB='campaign';start(0);
- G.lesson=1;lessonHint();
+ markIntroSeen();sprintControl.reset();G.friend=null;
+ ACTIVE=COURSES;MENU_TAB='campaign';
+ beginCourse(introCourse,{list:[introCourse]});
 }
 function lessonHint(){
- const tips=['',`Walk forward with ${kn(B.f)}. Move the mouse to look around.`,
-  `Jump near the edge with ${kn(B.jump)}. Land on the next block.`,
-  `Hold ${kn(B.sneak)} at the edge to stop yourself falling.`,
-  `Reach the finish. ${kn(B.resp)} returns to your checkpoint.`];
- findUI('lesson').textContent=G.lesson?'Step '+G.lesson+'/4 · '+tips[G.lesson]:'';
+ const el=findUI('lesson');
+ if(!G.lesson){el.textContent='';return}
+ G.lessonSprint=PS.sprint;
+ const labels={};
+ for(const k of ['f','jump','sprint','resp','l','r'])labels[k]=kn(B[k]);
+ el.textContent=pierHint(G.lesson-1,labels,S.holdSprint,PS.sprint);
 }
-function advanceLesson(){
- if(G.lesson===1&&G.run||G.lesson===2&&PS.ground&&PS.on&&PS.on!==plats[0]||G.lesson===3&&PS.pose==='crouch'){
-  G.lesson++;lessonHint()
- }
+function lessonComplete(){
+ G.done=G.paused=true;G.run=false;G.started=false;
+ if(document.pointerLockElement)document.exitPointerLock();
+ hud.style.display='none';ov.style.display='flex';sfx('win');
+ ov.innerHTML='<section class="pn result"><small>FIRST PIER</small><h2>Tutorial complete</h2>'+
+ '<strong class="award">'+fmt(G.t)+(G.t<=60?' · Goal reached':'')+'</strong>'+
+ '<p>You made it across. Take those jumps into Dockside Dash.</p>'+
+ '<button class="pri" id="introCampaign">Play Dockside Dash</button>'+
+ '<button id="repeatIntro" data-retry>Retry tutorial</button><button id="introMenu">Menu</button></section>';
+ findUI('introCampaign').onclick=()=>{ACTIVE=COURSES;start(0)};
+ findUI('repeatIntro').onclick=tutorial;
+ findUI('introMenu').onclick=()=>menu('campaign');
 }
 function practicePoint(){
+ if(G.lesson)return toast('Land on a cyan pad to save your checkpoint');
  if(G.trial||builder)return toast('Manual practice is for courses without building or Trials');
  if(!PS.ground||!PS.on||PS.on.kind==='trapdoor')return toast('Stand on a solid landing first');
- G.manual={step:G.routeStep,onCut:G.onCut,x:PS.x,y:PS.y,z:PS.z,yaw:G.yaw,pitch:G.pitch};
+ G.proof=null;G.manual={step:G.routeStep,onCut:G.onCut,x:PS.x,y:PS.y,z:PS.z,yaw:G.yaw,pitch:G.pitch};
  ghostKey='';replay=null;UI.split.textContent='Practice · Unranked';UI.split.className='';
  toast('Practice saved · '+kn(B.resp)+' to return · '+kn(B.restart)+' to restart ranked');
 }
@@ -2739,18 +2893,19 @@ function measureFrames(now){
  fpsStart=now;framesSeen=0;
 }
 function settings(back){const row=(k,l,mn,mx,st)=>`<label>${l}: <b id="v_${k}">${S[k]}</b><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${S[k]}"></label>`;
- ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>Settings</h2>${row('mousePercent','Mouse sensitivity (%)',0,200,1)}${row('fov','Field of view (°)',30,110,1)}${row('fovEffects','FOV effects (%)',0,100,1)}${row('vol','Sound volume',0,1,.1)}<label><input type="checkbox" id="tp" ${S.tp?'checked':''}> Default to third-person camera</label>${row('chase','Third-person distance (blocks)',2,4,.25)}<small>Press ${kn(B.view)} to switch views. Scroll in third person to zoom.</small><label><input type="checkbox" id="xh2" ${S.xh?'checked':''}> Show crosshair</label><label><input type="checkbox" id="raceGhost" ${S.ghost!==false?'checked':''}> Race your fastest recorded run</label><small>Ghost recording starts on your next run. Saved on this device.</small><label><input type="checkbox" id="viewBobbing" ${S.bob?'checked':''}> View bobbing</label>${videoSettings()}<label>Interact with gates and trapdoors <select id="mouseUse">${Object.entries(mouseChoices).map(([k,v])=>`<option value="${k}" ${(S.mouseUse??'both')===k?'selected':''}>${v}</option>`).join('')}</select></label><label>Timer position <select id="timerSide"><option value="left">Top left</option><option value="right">Top right</option><option value="center">Top center</option></select></label><button id="kb">Key bindings</button><button class="pri" id="bk">Back</button></div>`;
+ ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>Settings</h2>${sprintOptions()}${row('mousePercent','Mouse sensitivity (%)',0,200,1)}${row('fov','Field of view (°)',30,110,1)}${row('fovEffects','FOV effects (%)',0,100,1)}${row('vol','Sound volume',0,1,.1)}<label><input type="checkbox" id="tp" ${S.tp?'checked':''}> Default to third-person camera</label>${row('chase','Third-person distance (blocks)',2,4,.25)}<small>Press ${kn(B.view)} to switch views. Scroll in third person to zoom.</small><label><input type="checkbox" id="xh2" ${S.xh?'checked':''}> Show crosshair</label><label><input type="checkbox" id="raceGhost" ${S.ghost!==false?'checked':''}> Race your fastest recorded run</label><small>Ghost recording starts on your next run. Saved on this device.</small><label><input type="checkbox" id="viewBobbing" ${S.bob?'checked':''}> View bobbing</label>${videoSettings()}<label>Interact with gates and trapdoors <select id="mouseUse">${Object.entries(mouseChoices).map(([k,v])=>`<option value="${k}" ${(S.mouseUse??'both')===k?'selected':''}>${v}</option>`).join('')}</select></label><label>Timer position <select id="timerSide"><option value="left">Top left</option><option value="right">Top right</option><option value="center">Top center</option></select></label><button id="kb">Key bindings</button><button class="pri" id="bk">Back</button></div>`;
  ov.querySelectorAll('input[type=range][data-k]').forEach(e=>e.oninput=()=>{S[e.dataset.k]=+e.value;document.getElementById('v_'+e.dataset.k).textContent=e.value;save()});document.getElementById('raceGhost').onchange=e=>{
   S.ghost=e.target.checked;
   if(!S.ghost){G.friend=null;ghostKey='';ghostBody.visible=false;replay=null}
   save()
  };document.getElementById('mouseUse').onchange=e=>{S.mouseUse=e.target.value;save()};
- const side=findUI('timerSide');side.value=S.timerSide||'left';
+ bindSprintOptions();const side=findUI('timerSide');side.value=S.timerSide||'left';
  side.onchange=()=>{hud.dataset.timer=S.timerSide=side.value;save()};
  document.getElementById('viewBobbing').onchange=e=>{S.bob=e.target.checked;save()};bindVideo();kb.onclick=()=>controlsPanel(()=>settings(back));tp.onchange=()=>{S.tp=tp.checked;setThirdPerson(S.tp);save()};xh2.onchange=()=>{S.xh=xh2.checked;save()};bk.onclick=back}
 function pause(){if(!G.started||G.done)return;stopPlay(true);G.paused=true;builder?.cancel();G.useDown=false;G.usePressed=false;ov.style.display='flex';
  ov.innerHTML=`<div class="pn"><h2>Paused</h2><button class="pri" id="a">Resume</button><button id="b">Return to checkpoint</button><button id="c">${G.trial?'Restart trials':'Restart course'}</button><button id="d">Settings</button><button id="e">${PLAYTEST?'Back to editor':'Exit to menu'}</button></div>`;
- a.onclick=resume;b.onclick=()=>{respawn(false);resume()};c.onclick=quickRetry;d.onclick=()=>settings(pause);
+ if(G.lesson){e.textContent='Skip tutorial';c.textContent='Restart tutorial'}
+ a.onclick=resume;b.onclick=()=>{respawn(false,true);resume()};c.onclick=quickRetry;d.onclick=()=>settings(pause);
  if(G.trial?.practice){b.textContent='Restart challenge';b.onclick=retryPractice;c.textContent='Choose challenge';c.onclick=practiceMenu}
  e.onclick=PLAYTEST?()=>parent.postMessage({type:'pl-exit'},'*'):()=>menu(G.tab||MENU_TAB)}
 function lockMouse(){
@@ -2760,11 +2915,12 @@ function lockMouse(){
  try{el.requestPointerLock({unadjustedMovement:true})?.catch(e=>e.name==='NotSupportedError'?fallback():pause())}
  catch{fallback()}
 }
-function resume(){ov.style.display='none';G.paused=false;trackPlay();lockMouse()}
+function resume(){if(G.lesson)lessonHint();ov.style.display='none';G.paused=false;trackPlay();lockMouse()}
 // ---------- Input ----------
 function useDevice(){
  const result=rt.interact(PS,G.yaw,G.pitch);
  if(result.ok){
+  if(!G.done)G.proof?.use(G.yaw,G.pitch);
   if(G.trial||G.course.remix?.mixed)sfx('cp',.45,result.open?1.3:.8);
   else toast(result.open?'Trapdoor opened':'Trapdoor closed');
  }else if(result.reason==='blocked')toast("You're in the way");
@@ -2783,7 +2939,12 @@ addEventListener('wheel',e=>{
  S.chase=zoom(S.chase,e.deltaY);
  clearTimeout(zoomSave);zoomSave=setTimeout(()=>L.set('pl_set',S),300);
 },{passive:false});
-addEventListener('keydown',e=>{if(viewer){if(e.code==='Escape')findUI('exitReplay').click();return}if(bindCap){e.preventDefault();if(e.code!=='Escape'){B[bindCap]=e.code;if(bindCap==='restart')syncRetryKey();L.set('pl_keys',B)}bindCap=null;controlsPanel();return}if(G.online)return G.online.key(e);if(G.done&&retryFromResult(e))return;keys[e.code]=true;if(e.code==='Escape'&&G.started&&!G.paused&&!G.done){pause();return}if(G.paused)return;
+addEventListener('keydown',e=>{if(viewer){if(e.code==='Escape')findUI('exitReplay').click();return}if(bindCap){e.preventDefault();if(e.code!=='Escape'){B[bindCap]=e.code;if(bindCap==='restart')syncRetryKey();L.set('pl_keys',B)}bindCap=null;controlsPanel();return}if(!G.paused&&G.started&&!G.done&&e.code===B.sprint&&!e.repeat&&!S.holdSprint){
+ e.preventDefault();
+ if(!G.online&&G.rules?.sprintAllowed===false)toast('Sprint disabled for this run');
+ else toast(sprintControl.press(!!keys[B.f])?'Sprint on':'Sprint off');
+}
+if(G.online)return G.online.key(e);if(G.done&&retryFromResult(e))return;keys[e.code]=true;if(e.code==='Escape'&&G.started&&!G.paused&&!G.done){pause();return}if(G.paused)return;
  if(G.trial?.practice&&!e.repeat){
   if(e.code===B.leave)return practiceMenu();
   if(e.code===B.restart)return retryPractice();
@@ -2792,13 +2953,13 @@ addEventListener('keydown',e=>{if(viewer){if(e.code==='Escape')findUI('exitRepla
   G.trial.leave();trialTransition(true);return
  }
  if(e.code===B.jump)e.preventDefault()
- if(e.code===B.view&&!e.repeat)setThirdPerson(!tpv);if(e.code===B.resp){respawn(false);toast('Respawn')}
+ if(e.code===B.view&&!e.repeat)setThirdPerson(!tpv);if(e.code===B.resp){respawn(false,true);toast(G.lesson&&G.cp?'Checkpoint restored':'Respawn')}
  if(e.code===B.mark&&!e.repeat)return practicePoint();
  if(e.code===B.restart&&!e.repeat)return quickRetry();
  if(e.code===B.use&&!e.repeat&&rt)useDevice()});
-addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keyup',e=>{keys[e.code]=false;if(e.code===B.f)sprintControl.releaseForward()});
 addEventListener('keydown',e=>{if(G.online||e.repeat||e.defaultPrevented)return;if(e.code===B.dbg&&G.course&&!G.paused){S.dbg=!S.dbg;save();toast(S.dbg===false?'Practice overlay off':'Practice overlay on')}else if(e.code===B.keys){S.keys=!S.keys;save();if(G.course)toast(S.keys===false?'Keystrokes off':'Keystrokes on')}});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;builder?.cancel();G.useDown=false;G.usePressed=false});
+addEventListener('blur',()=>{sprintControl.releaseForward();for(const k in keys)keys[k]=false;builder?.cancel();G.useDown=false;G.usePressed=false});
 addEventListener('mousemove',e=>{
  if(document.pointerLockElement!==R.domElement||G.paused)return;
  G.yaw-=mouseRadians(e.movementX,S.mousePercent);
@@ -2920,7 +3081,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d
    if(dbgOn){const rows=overlayLines({x:PS.x,y:PS.y,z:PS.z,yawRad:G.yaw,timing:TM.last}),dh=rows.join('<br>');
     if(UI.dbg._html!==dh){UI.dbg._html=dh;UI.dbg.innerHTML=dh}}}
   if(now-keysAt>=50){keysAt=now;const onK=!!S.keys;show(UI.ks,onK);
-   if(onK){const rs=keyRows(c=>keys[c],B),sig=rs.map(r=>r.map(x=>x.on?1:0).join('')).join('|')+B.f+B.l+B.b+B.r+B.sneak+B.sprint+B.jump;
+   if(onK){const rs=keyRows(c=>c===B.sprint?sprintControl.button(keys[c])==='sprintKey'&&G.rules.sprintAllowed:keys[c],B),sig=rs.map(r=>r.map(x=>x.on?1:0).join('')).join('|')+B.f+B.l+B.b+B.r+B.sneak+B.sprint+B.jump;
     if(UI.ks._sig!==sig){UI.ks._sig=sig;UI.ks.innerHTML=rs.map(r=>'<div class="kr">'+r.map(x=>`<span class="kk${x.wide?' wide':''}${x.on?' on':''}">${x.label}</span>`).join('')+'</div>').join('')}}}
  }
  impacts.update(d,active&&!reducedMotion.matches);
@@ -2935,8 +3096,17 @@ applyOutfit();
 hud.dataset.timer=S.timerSide||'left';
 let inviteCode=PLAYTEST?'':(QS.get('room')||'').trim().toUpperCase();
 if(inviteCode)history.replaceState(null,'',location.pathname);
-const shared=readRoute(location.search);
+const ghostHash=!PLAYTEST&&!inviteCode&&location.hash.startsWith('#ghost=')?location.hash:'';
+// Pasting a fragment into the current tab does not reload the document.
+if(!PLAYTEST)window.addEventListener('hashchange',()=>{
+ if(!location.hash.startsWith('#ghost=')||G.online||closeLobby)return;
+ if(G.paused&&ov.querySelector('#myRuns,#rxRuns,#beginIntro,.runBook,.resultActions,.pierWelcome')){
+  challengeGhost(location.hash);
+ }else toast('Open the ghost link in a new tab to keep this run.');
+});
+const shared=ghostHash?null:readRoute(location.search);
 if(shared&&!PLAYTEST){RX=shared;MENU_TAB='remix';saveRX();history.replaceState(null,'',location.pathname)}
-if(PLAYTEST){load(CUSTOM[0]);G.camP.set(0,3,6);start(0);pause()}else{load(COURSES[0]);G.camP.set(0,3,6);menu(inviteCode?'multiplayer':MENU_TAB)}requestAnimationFrame(frame);
+if(PLAYTEST){load(CUSTOM[0]);G.camP.set(0,3,6);start(0);pause()}else{load(COURSES[0]);G.camP.set(0,3,6);if(ghostHash)challengeGhost(ghostHash);else if(offerIntro({seen:S.tutorialSeen,attempts:PR.attempts,invite:inviteCode,shared,playtest:PLAYTEST}))welcome();
+ else menu(inviteCode?'multiplayer':MENU_TAB)}requestAnimationFrame(frame);
 })();
 </script></body></html>

@@ -1,19 +1,22 @@
 import { spawn } from 'node:child_process';
 import { extname } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { serveClip } from '../scripts/clip.js';
 import { graph } from '../scripts/build-release.js';
 import { createService } from './server.js';
 
 // Separate ephemeral listener. No development APIs, disk paths or test accounts.
-const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
+const types={'.jpg':'image/jpeg','.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
 const assets=new Map();
 for(const [file,source] of graph(['index.html','editor.html'])){
+  if(file==='dockside.mp4')continue;
   const body=Buffer.from(source);
   assets.set('/'+file,{body,compressed:gzipSync(body),type:types[extname(file)]});
 }
 let origin;
 function serveGame(req,res){
   const path=req.url.split('?')[0];
+  if(origin&&path==='/dockside.mp4'&&['GET','HEAD'].includes(req.method))return serveClip(req,res);
   const asset=assets.get(path==='/'?'/index.html':path);
   if(!origin || !asset || !['GET','HEAD'].includes(req.method))return res.writeHead(404).end();
   const gzip=/\bgzip\b/.test(req.headers['accept-encoding']||'');

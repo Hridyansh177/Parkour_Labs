@@ -12,7 +12,7 @@
 .runnerSettings output{float:right;font:700 14px monospace;color:var(--ac)}
 .runnerSettings input[type=range]{margin:6px 0 0;accent-color:var(--ac)}
 @media(max-width:500px){.runnerSettings{grid-template-columns:70px 1fr;gap:8px}.runnerSettings button{grid-column:1/-1;margin:0}}
-.mobileNote{display:none}
+
 #fps{color:#a2beb0;font:12px monospace}
 #lesson:not(:empty){max-width:265px;color:#ffe290;margin:6px 0}
 #ov.watching{align-items:flex-end;background:transparent}
@@ -20,10 +20,6 @@
 .replayBar input{width:min(35vw,430px);accent-color:var(--ac)}
 .replayBar output{min-width:8ch;font:700 14px monospace}
 [hidden]{display:none!important}
-@media(pointer:coarse) and (max-width:960px){
- .mobileNote{display:block;position:fixed;top:0;left:0;right:0;background:#ffe290;color:#142f27;text-align:center;padding:8px;font-size:13px;z-index:8}
- #ov{padding-top:40px}
-}
 .ledger details,.ledger li{border-top:1px solid #40554c;padding:10px 0}
 .ledger summary{cursor:pointer;font-weight:700}
 .xpPanel{margin:12px 0;padding:10px 14px;background:#112721;border-left:4px solid var(--rank);text-align:left;font-size:14px}
@@ -274,4 +270,23 @@
 }
 @media(max-width:989px){
  #hud[data-timer="center"]{justify-content:center}
+}
+
+/* First Pier uses a static projection of the opening jumps. */
+.pn.pierWelcome{padding:0;overflow:hidden;max-width:560px}
+.pierWelcome .vista{width:100%;position:static;background:#93d3c6}
+.pierWelcome .vista svg{width:100%;height:auto;max-height:230px}
+.pierCopy{padding:22px 28px 26px}
+.pierCopy h1{margin:6px 0;font-size:clamp(26px,4vw,36px);line-height:1.12}
+.pierCopy small{display:block;color:var(--cy);font-size:13px}
+.pierCopy small:first-child{letter-spacing:.12em;font-weight:800}
+.pierCopy small:last-child{margin-top:14px;color:#b9cfc6}
+.pierCopy p{line-height:1.45;margin:10px 0}
+.pierCopy .pierGoal{color:#ffe290;font-weight:650}
+.pierCopy button{margin:8px 10px 2px 0}
+#lesson:not(:empty){white-space:pre-line;line-height:1.48;max-width:275px}
+#lesson::first-line{font-weight:800;color:#f7faf4}
+@media(max-height:620px){
+ .pierWelcome .vista{display:none}
+ .pierCopy{padding:18px}
 }

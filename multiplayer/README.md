@@ -45,7 +45,7 @@ Connect to `ws://127.0.0.1:8787/v1/play`. HTTP GET `/health` reports protocol, b
 
 | Direction | Message |
 | --- | --- |
-| Client → service | `{"v":1,"type":"hello","build":"race-2"}` within five seconds |
+| Client → service | `{"v":1,"type":"hello","build":"race-3"}` within five seconds |
 | Service → client | `welcome` with connection ID, build, tick rate, server milliseconds and tick |
 | Client → service | `{"v":1,"type":"ping","id":1,"sentMs":123.5}` |
 | Service → client | `pong` with the same ID, echoed client time, receive and send timestamps and server tick |

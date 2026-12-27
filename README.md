@@ -16,6 +16,12 @@ npm start
 
 Open [the game](http://localhost:8080/) and start with **Campaign → How to play**. Use the local server so the browser can load the game modules.
 
+## First visit
+
+First Pier teaches jumping, checkpoint recovery and sprint jumps. Try to reach the gold landing in 60 seconds, or take as long as you need. Skip the introduction from the welcome screen or pause menu. Select **How to play** to revisit it. Direct room invites and shared Remix links bypass the welcome screen.
+
+Tutorial runs leave records, rewards and Campaign statistics alone. New profiles use a 100° field of view. Saved camera settings take precedence.
+
 ## Pick a run
 
 | Mode | What to try |
@@ -31,7 +37,7 @@ Open [the game](http://localhost:8080/) and start with **Campaign → How to pla
 | Action | Keys |
 | --- | --- |
 | Move and look | WASD and mouse |
-| Jump, sprint, sneak | Space, Left Ctrl, Left Shift |
+| Jump, sprint, sneak | Space, F (toggle), Left Shift |
 | Interact | E |
 | Respawn or restart | R or T |
 | Set a practice point | P on supported courses. This makes the attempt unranked. |
@@ -39,7 +45,21 @@ Open [the game](http://localhost:8080/) and start with **Campaign → How to pla
 | Toggle debug data or key display | G or K |
 | Leave course | Q |
 
+Tap **F** to enable sprint while moving forward. Tap it again to walk. The toggle survives retries and clears when you return to the menu. **Settings** and **Controls** let you switch to Hold or enable double-tapping your forward key. No-sprint courses still enforce their rules.
+
+Touch-only phones and tablets open a lightweight [mobile preview](mobile.html). **Send to computer** opens the device share sheet, with email and clipboard alternatives. Desktop links preserve shared seeds, room invites and ghosts. Sending a localhost address requires the game to be running on the receiving computer.
+
+With ghosts enabled, finish a Campaign or Remix run under 10 minutes and choose **Share ghost**. Friends can open the link and select **Race ghost**, or paste it under **My runs → Paste ghost link** on a matching build. The link contains a compressed visual replay and the course reference. Anyone with it can view the run. Localhost links need a local copy, and some messaging apps may truncate long links. Shared times are unverified.
+
 Rebind controls in Settings. Use **Profile → Save and restore** before clearing browser data. Ghost recordings and editor levels are stored separately from the exported profile.
+
+## GitHub Pages
+
+[Play Parkour Lab](https://hridyansh177.github.io/Parkour_Labs/) · [Deployment history](https://github.com/Hridyansh177/Parkour_Labs/actions/workflows/pages.yml)
+
+Pull requests into `main` run the game and multiplayer suites and check the static build. Pushes to `main` and manual runs on `main` publish only after both jobs pass. Keep **Settings → Pages → Source** set to **GitHub Actions**. To roll back, revert the offending commit and let the checks run again.
+
+The workflow stages only the built browser assets in a fresh `_site/` directory. GitHub Pages supports single-player play and self-contained ghost links. Multiplayer and verified scores require separate server hosting.
 
 ## Development and release
 
@@ -51,7 +71,7 @@ Rebind controls in Settings. Use **Profile → Save and restore** before clearin
 | `npm run build` | Generate the release in `scripts/release/`. |
 | `npm run preview` | Serve the build at [localhost:8081](http://localhost:8081/). |
 
-For static hosting, publish the browser assets listed in the generated `scripts/assets.json` manifest relative to the release directory. Shared leaderboards require a same-origin `/api/board` service. The included Node server listens on loopback and stores scores locally. See [launch notes](docs/LAUNCH.md) for board limitations and manual checks.
+For static hosting, publish the browser assets listed in the generated `scripts/assets.json` manifest relative to the release directory. After a Campaign or daily finish, choose **Verified times** to submit your recorded inputs. A worker replays the run on the same-origin `/api/board` service and checks the finish time. Static hosting alone cannot verify runs. The included Node server listens on loopback and stores scores locally. See [launch notes](docs/LAUNCH.md) for board limitations and manual checks.
 
 ## Personal runs
 
