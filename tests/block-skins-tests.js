@@ -30,7 +30,7 @@ console.log('Shared material palette, Campaign and Trials mappings passed');
 
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const page=readFileSync(new URL('../src/world-renderer.js',import.meta.url),'utf8');
 const lookup=page.slice(page.indexOf('function surfaceFor('),page.indexOf('function updateDetail('));
 for(const mixed of [false,true]){
  const backdrop={top:'theme',side:'wall'};

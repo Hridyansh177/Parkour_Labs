@@ -216,7 +216,7 @@ for(const [mode,buttons] of [[undefined,[0,2]],['both',[0,2]],['left',[0]],['rig
 // Exercise the live input handler with pointer lock and a Trials-style device list.
 import {readFileSync} from 'node:fs';
 {
- const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const page=readFileSync(new URL('../src/input.js',import.meta.url),'utf8');
  const handler=page.slice(page.indexOf("addEventListener('mousedown'"),page.indexOf("addEventListener('mouseup'"));
  let uses=0,clicks=0;
  const R={domElement:{}},G={started:true},S={};

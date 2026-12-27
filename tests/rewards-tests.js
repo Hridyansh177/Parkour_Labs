@@ -101,9 +101,9 @@ assert.equal(finish(o,run).amount,1);
 assert.equal(o.progress.xp,levelFloor(100));
 console.log('Legacy migration, UTC streak, Trials, building and level cap passed');
 
-import {readFileSync} from 'node:fs';
+import {browserSource} from './browser-source.js';
 import {runInNewContext} from 'node:vm';
-const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const html=browserSource('game-state','game','results','menus','render-loop');
 const section=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 const ui={PR:init(),collection,titleOf,equip,levelInfo};
 runInNewContext(section('function rewardLines(','function profileBook('),ui);
@@ -115,7 +115,7 @@ assert.ok(ui.badgeBook().includes('Unbreakable'));
 assert.ok(ui.badgeBook().includes('Untouchable'));
 assert.ok(html.includes('id="playerTitle"'));
 assert.ok(!section('function frame(now)',"document.addEventListener('visibilitychange'").includes('awardFinish('));
-assert.ok(!section('function tick(){','function failRun(').includes('collection('));
+assert.ok(!section('function tick(){','function trialTransition(').includes('collection('));
 assert.ok(html.includes('awardFinish(PR,')&&html.includes('initRewards(PR,'));
 console.log('Hidden milestones, titles and results UI passed');
 

@@ -78,7 +78,7 @@ for(const course of MAIN_ROUTES){
  if(mesh)batches++;
 }
 // Exercise the themed color path with the same explicit course argument used by load().
-const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const page=readFileSync(new URL('../src/world-renderer.js',import.meta.url),'utf8');
 const terrainCode=page.slice(page.indexOf('function addTerrain('),page.indexOf('function addMechanics('));
 for(const c of OBSTACLE_COURSES){
  const plats=buildCourse(c).solids,top={uuid:'top'},backdrop={top,pads:{cp:top,finish:top}};

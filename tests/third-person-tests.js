@@ -36,9 +36,9 @@ s.ladder=false;s.ground=true;
 assert.equal(frame().leftLeg,0);
 console.log('Third-person zoom, clearance, pose and motion checks passed');
 
-import {readFileSync} from 'node:fs';
+import {browserSource} from './browser-source.js';
 import {runInNewContext} from 'node:vm';
-const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const html=browserSource('world-renderer','ghost-race','menus','render-loop');
 assert.ok(html.includes('function makeRunner('));
 const instances=[];
 class Object3D{

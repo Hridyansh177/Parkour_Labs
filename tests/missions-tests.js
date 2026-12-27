@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {browserSource} from './browser-source.js';
 import {runInNewContext} from 'node:vm';
 import {missionBoard,validMissions} from '../src/missions.js';
 import {credit,createProgress,levelFloor,prestige} from '../src/progression.js';
@@ -58,7 +58,7 @@ for(let i=0;i<28;i++){
 }
 assert.equal(modes.size,4);
 assert.ok(JSON.stringify(p.missions).length<150);
-const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const html=browserSource('menus','results','render-loop');
 const slice=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 const ui={PR:p,missionBoard,utcDay:()=>monday,titleOf:()=>'',levelInfo:()=>({})};
 runInNewContext(slice('function missionBook()', 'function profileBook()'),ui);

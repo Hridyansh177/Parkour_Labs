@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {browserSource} from './browser-source.js';
 import {RANKS,generateRemix,generateClassic,probeWorld} from '../src/remix.js';
 import {createState,tick} from '../src/physics.js';
 
@@ -28,7 +28,7 @@ for(const [generate,expected] of [
 }
 
 import {runInNewContext} from 'node:vm';
-const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const page=browserSource('menus','world-renderer','render-loop');
 const section=(a,b)=>page.slice(page.indexOf(a),page.indexOf(b,page.indexOf(a)));
 const started=[],workers=[];
 const ui={RX:{style:'classic',difficulty:'Beginner',seed:'1',mods:{},slabs:true,mirror:true,jitter:true},
@@ -63,7 +63,7 @@ delete globalThis.self;
 console.log('Worker selection, stale results and termination passed');
 
 const idle={lastPaint:0,IDLE_FRAME_MS:66,circuit:null};
-runInNewContext(section('function shouldPaint(','function frame(now)'),idle);
+runInNewContext(section('function shouldPaint(','function resetCameraRange('),idle);
 assert.equal(idle.shouldPaint(false,100),true);
 for(let i=1;i<=600;i++)assert.equal(idle.shouldPaint(false,100+i*16),false);
 idle.circuit={pending:2};

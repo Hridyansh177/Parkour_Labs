@@ -15,7 +15,8 @@ for(const name of ['multiplayer/server.js','multiplayer/rooms.js','multiplayer/d
 for(const name of ['lobby.js','lobby.css','view.js','client.js','course.js','prediction.js','preview.js','protocol.js','remotes.js','simulation.js']){
   assert.ok(assets.includes('multiplayer/'+name),name);
 }
-assert.ok(!read('index.html').includes('dev-courses.js'));
+assert.ok(!read('src/game-state.js').includes('dev-courses.js'));
+for(const module of ['game','menus','input','results','world-renderer','render-loop','run-hud','ghost-race'])assert.ok(assets.includes('src/'+module+'.js'),module);
 assert.ok(!assets.includes('scripts/boards.js'));
 assert.ok(read('scripts/boards.js').length);
 assert.ok(!assets.includes('scripts/verify-run.js'));
@@ -81,9 +82,9 @@ try{
 }finally{server.close()}
 
 // Exercise the actual menu imports with a dismissed panel and a second visit.
-const html=read('index.html');
+const html=read('src/game-state.js')+'\n'+read('src/menus.js');
 const section=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
-const init=section('let createBuilder,BUILD;','// Four new routes').replaceAll("'./src/","'"+new URL('src/',root).href);
+const init=section('let createBuilder,BUILD;','// Four new routes').replace(/import\('([^']+)'\)/g,(_,path)=>"import('"+new URL(path,new URL('src/',root)).href+"')");
 const loader=section('const pendingModes=','function menu(');
 const moduleCode=init+'\n'+loader+'\nexport {requestMode,pendingModes,trials,trialRun,practiceRows,generateRemix,compileMixed,themeForSeed,createBuilder,OBSTACLE_COURSES,obstacleThemes};';
 const body='const ov={set innerHTML(v){this.firstElementChild={isConnected:true,querySelector:()=>({})}}},TABS=[["trials"],["remix"],["obstacles"]]; export {ov};\n'+moduleCode;

@@ -14,4 +14,9 @@ for(const f of ['index.html','editor.html']){
     const r=spawnSync(process.execPath,['--check',p],{encoding:'utf8'});
     if(r.status===0)console.log(`PASS ${f} script ${i+1}: syntax ok`);else{console.log(`FAIL ${f} script ${i+1}:\n${r.stderr}`);bad++}});
 }
+// The game now lives in ES modules. Check their imports as well as the inline bootstrap.
+const link=spawnSync(process.execPath,[
+  '--experimental-vm-modules','--no-warnings=ExperimentalWarning',join(root,'tests/browser-modules.js')
+],{stdio:'inherit'});
+if(link.status!==0)bad++;
 process.exit(bad?1:0);

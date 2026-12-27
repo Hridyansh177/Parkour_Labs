@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {browserSource} from './browser-source.js';
 import {runInNewContext} from 'node:vm';
 import {newProfile,validName,playClock,playTime,summary,recordRows} from '../src/profile.js';
 import {restore,backup} from '../src/launch.js';
@@ -44,7 +44,7 @@ console.log('Profile name, migration, play clock, statistics and records passed'
 
 import {titleOf,collection,initRewards} from '../src/rewards.js';
 import {createProgress,levelInfo} from '../src/progression.js';
-const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const page=browserSource('game-state','menus','render-loop');
 const slice=(a,b)=>page.slice(page.indexOf(a),page.indexOf(b,page.indexOf(a)));
 const PR={...p,profile:structuredClone(p.profile),progress:createProgress(p)};
 initRewards(PR,[],[],0,[]);

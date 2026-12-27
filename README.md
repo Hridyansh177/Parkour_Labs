@@ -89,7 +89,10 @@ Try [private lobbies](multiplayer/README.md) in two tabs on the same computer. R
 
 ## Project guide
 
-- `index.html` and `launch.css` contain the game shell, rendering and interface.
+- `index.html` and `launch.css` provide the page shell, HUD markup and styles.
+- `src/game.js` wires the browser controllers together once and handles course starts, retries and simulation ticks. `src/game-state.js` owns live settings, progress and mode loading.
+- `src/menus.js`, `src/input.js` and `src/results.js` handle navigation, controls and finish screens.
+- `src/world-renderer.js` manages Three.js scenes and resources. `src/render-loop.js` schedules frames and ticks. `src/run-hud.js` updates the HUD and `src/ghost-race.js` records and plays ghosts.
 - `src/` contains movement, courses, generators, progression and shared resources.
 - `scripts/` contains the server, leaderboard, generation worker and release builder.
 - `tests/` and `tools/` contain replays, automated checks and analysis tools.

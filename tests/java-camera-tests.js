@@ -52,7 +52,7 @@ near(thirdPersonDistance(local,eye,{x:0,y:0,z:1}),4);
 // Project the item corners using the hand's fixed 70-degree reference projection.
 {
  const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm');
- const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../src/world-renderer.js',import.meta.url),'utf8');
  const item={position:{set(x,y,z){Object.assign(this,{x,y,z})}},rotation:{},scale:{setScalar(v){this.x=v}}};
  const ctx={cam:{},heldWool:item,armJoint:{visible:true},handPose:{position:{},rotation:{set(){}}},
    swingStart:-Infinity,swingBreak:false,reducedMotion:{matches:false}};

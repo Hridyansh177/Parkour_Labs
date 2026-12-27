@@ -416,7 +416,7 @@ ok('Dockside shortcut saves time and rejoins on deck',crate&&crate<pier);
 ok('Dockside checkpoint can walk the gangplank and finish',!!dockRun(8,home,[-1,2,8,0,2,2]));
 ok('Dockside prevents skipping either half',!directSkip(dock,3,8)&&!directSkip(dock,8,14));
 const dockSave={done:{'route-quay':true},clean:{'route-quay':true},best:{'route-quay':1.1}};
-const pageSource=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const pageSource=fs.readFileSync(new URL('../src/game-state.js',import.meta.url),'utf8');
 const carry=pageSource.match(/function carryDocksideClear\(p\)\{[^}]+\}/)?.[0];
 if(carry)new Function('p',carry+';carryDocksideClear(p)')(dockSave);
 ok('Dockside carries completion and clean status without importing incompatible times',

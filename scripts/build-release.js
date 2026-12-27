@@ -5,7 +5,7 @@ const source=new URL('../',import.meta.url),out=new URL('release/',import.meta.u
 function content(file){
   if(file==='dockside.mp4'||file==='dockside.jpg')return readFileSync(new URL(file,source));
   const text=readFileSync(new URL(file,source),'utf8');
-  return file==='index.html'?text.replace(/\/\/ dev-only:start[\s\S]*?\/\/ dev-only:end/,'const DEV=false,DEV_COURSES=[];'):text;
+  return file==='src/game-state.js'?text.replace(/\/\/ dev-only:start[\s\S]*?\/\/ dev-only:end/,'const DEV=false,DEV_COURSES=[];'):text;
 }
 
 // Follow this project's literal imports, including the worker's own module graph.
@@ -22,8 +22,9 @@ export function graph(entries,initial=false){
     if(file==='multiplayer/lobby.js')visit('multiplayer/lobby.css');
     const url=new URL(file,source);
     for(const [,kind,path] of data.matchAll(/\b(from\s+|import\s+|import\s*\(\s*|new Worker\(\s*|href=|src=)['"]((?:\.\.?\/)[\w./-]+\.js|icon\.svg|launch\.css)['"]/g)){
-      if(initial&&kind.includes('('))continue;
-      const dep=new URL(path,url);
+      if(initial&&kind.includes('(')&&path!=='./src/game.js')continue;
+      // Workers and markup use the page URL. Module imports use the importing file.
+      const dep=new URL(path,kind.startsWith('new Worker')||kind==='src='||kind==='href='?source:url);
       if(!dep.href.startsWith(source.href))throw Error(path);
       visit(dep.href.slice(source.href.length));
     }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {browserSource} from './browser-source.js';
 import {createProgress,levelInfo,levelFloor,credit,prestige,validProgress} from '../src/progression.js';
 import {backup,restore} from '../src/launch.js';
 
@@ -64,7 +64,7 @@ for(const invalid of [{xp:-1},{xp:1.5},{xp:levelFloor(100)+1},{prestige:11},{rec
 console.log('One-time migration, backup round trip and invalid data passed');
 
 import {runInNewContext} from 'node:vm';
-const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const html=browserSource('results','menus','render-loop');
 const section=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 const course={id:'route-one',difficulty:'Beginner',medals:[55,40,25]};
 const ui={PR:{...empty(),progress:fresh()},G:{course,tab:'campaign',falls:0,t:20},MAIN:[course],PRACTICE:[],
@@ -116,7 +116,7 @@ ui.G.manual=null;
 const trials={...ui,PR:{...empty(),progress:fresh()},G:{course:{name:'End'},falls:1,trial:{score:40,points:20,multiplier:2}},
  L:{get:()=>({score:48}),set(){}},save(){},hud:{style:{}},document:{},sfx(){},
  ov:{style:{},querySelectorAll:()=>[{},{}]},medalLine:()=>'',practiceResult(){}};
-runInNewContext(section('function xpLabel(','function profileBook()')+section('function trialResult()','function trialTransition('),trials);
+runInNewContext(section('function xpLabel(','function profileBook()')+section('function trialResult()','return { trialResult,'),trials);
 trials.G.trial.practice=true;
 trials.trialResult();
 assert.equal(trials.PR.progress.xp,0);

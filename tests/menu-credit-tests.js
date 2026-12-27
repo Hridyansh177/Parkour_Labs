@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {browserSource} from './browser-source.js';
 
-const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const html=browserSource('html','menus');
 for(const name of ['menu','trialMenu','remixMenu']){
  const template=html.split('function '+name+'(')[1].split('ov.innerHTML=`')[1].split('`;')[0];
  assert.ok(template.includes('${menuCredit}'),name+' includes creator credit');

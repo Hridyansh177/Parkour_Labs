@@ -104,7 +104,7 @@ import * as hud from '../src/practice-hud.js';
 }
 import {readFileSync} from 'node:fs';
 {
- const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const page=readFileSync(new URL('../src/results.js',import.meta.url),'utf8');
  const helpers=page.slice(page.indexOf('function splitLabel('),page.indexOf('function finish(){'));
  const show=new Function('UI','G','PS','cpPads','PR','bestKey','fmt',helpers+';return {checkpointSplit,finishSplits}');
  const PR={best:{test:10}},pad={},UI={split:{}},G={course:{id:'test'},t:4,splits:hud.createSplits(10,{time:10,times:{2:5}})};

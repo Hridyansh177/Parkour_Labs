@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {introCourse} from '../src/intro-course.js';
+import {browserSource} from './browser-source.js';
 import {runInNewContext} from 'node:vm';
 import {obstacleLayout} from '../src/mixed.js';
 import {RANKS} from '../src/remix.js';
@@ -39,9 +40,9 @@ assert.equal(JSON.stringify(blocks),before);
 console.log('7 Mixed landscapes passed at both detail levels');
 
 // Exercise the menu and course metadata without Three.js or a generator search.
-const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const html=browserSource('world-renderer','menus');
 const section=(a,b)=>html.slice(html.indexOf('function '+a+'('),html.indexOf('function '+b+'('));
-const ui={classicThemes,themeForSeed,mixedScenery,REMIX:[],trials:[],MAIN:[],start(){},generateRemix:()=>({course:{}})};
+const ui={introCourse,classicThemes,themeForSeed,mixedScenery,REMIX:[],trials:[],MAIN:[],start(){},generateRemix:()=>({course:{}})};
 runInNewContext(section('landscapeFor','tileTexture')+section('remixPlay','remixMenu'),ui);
 for(const difficulty of RANKS){
   ui.RX={style:'classic',difficulty,seed:'31',mods:{}};

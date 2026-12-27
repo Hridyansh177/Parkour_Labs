@@ -1,6 +1,6 @@
 import {portrait} from '../src/runner-designs.js';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {browserSource} from './browser-source.js';
 import {runInNewContext} from 'node:vm';
 import {items,available,choose,equipped,validCosmetics,makeTrail,trailLimit} from '../src/cosmetics.js';
 import {createProgress,levelFloor,prestige} from '../src/progression.js';
@@ -71,7 +71,7 @@ for(const item of trails){
 }
 console.log('Bounded trail storage and warp resets passed');
 
-const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const html=browserSource('world-renderer','menus','render-loop');
 const part=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 let allocated=0,low=false;
 const ctx={makeTrail,trailLimit,lowGraphics:()=>low,reducedMotion:{matches:false},geo:{},

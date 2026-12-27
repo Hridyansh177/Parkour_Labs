@@ -207,8 +207,8 @@ for(const c of OBSTACLE_COURSES){
 }
 
 // Live play must consume the mouse-down queue without requesting automatic repeats.
-import {readFileSync} from 'node:fs';
-const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+import {browserSource} from './browser-source.js';
+const page=browserSource('game','world-renderer','input');
 ok('Obstacles places only on queued clicks',page.includes('builder.click(G.yaw,G.pitch,e.button===0)')&&
   page.includes('builder.tryPlace(PS,G.yaw,G.pitch)'));
 
