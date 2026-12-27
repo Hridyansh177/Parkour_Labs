@@ -51,6 +51,9 @@ assert.equal(credit(p,run).amount,0);
 assert.ok(validProgress(p));
 console.log('Level boundaries, bonuses, repeats, exclusions and prestige passed');
 
+for(const [n,difficulty,amount] of [[5,'Master',180],[6,'Insane',215],[7,'Nightmare',250]]){
+ assert.equal(credit(fresh(),{mode:'obstacles',key:'obs-'+n+'@routes2',difficulty}).amount,amount);
+}
 const old={...empty(),best:{'route-one':21,'obs-1@routes2':35,'remix-i-42-msj-classic':22,'custom-1':8},daily:{'2027-01-03':22}};
 const migrated=createProgress(old,[{id:'route-one',difficulty:'Beginner'}],10);
 assert.equal(migrated.xp,40+50+40+150+50);

@@ -23,6 +23,23 @@ export function createRenderLoop({ trialResult, tick }){
 let last=performance.now(),shadowClock=0;
 const _dir=new THREE.Vector3(),_camA=new THREE.Vector3();
 const handTan=Math.tan(35*deg);
+// The seven keycaps never change shape. Resolve bindings live, including after a remap.
+const actions=['f','l','b','r','sneak','sprint','jump'];
+let caps,heldMask=0;
+function updateKeys(){
+ if(!caps){
+  UI.ks.innerHTML=keyRows(()=>false,B).map(row=>'<div class="kr">'+row.map(k=>
+   `<span class="kk${k.wide?' wide':''}">${k.label}</span>`).join('')+'</div>').join('');
+  caps=Array.from(UI.ks.querySelectorAll('.kk'));
+ }
+ for(let i=0;i<actions.length;i++){
+  const code=B[actions[i]],bit=1<<i;
+  const down=!!(code===B.sprint?sprintControl.button(keys[code])==='sprintKey'&&G.rules.sprintAllowed:keys[code]);
+  if(!!(heldMask&bit)===down)continue;
+  caps[i].classList.toggle('on',down);
+  heldMask^=bit;
+ }
+}
 function show(el,on){if(el._on!==on){el._on=on;el.style.display=on?'block':'none'}}
 function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d=Math.min(elapsed,.5);last=now;
  if(document.hidden)return;
@@ -113,8 +130,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d
    if(dbgOn){const rows=overlayLines({x:PS.x,y:PS.y,z:PS.z,yawRad:G.yaw,timing:TM.last}),dh=rows.join('<br>');
     if(UI.dbg._html!==dh){UI.dbg._html=dh;UI.dbg.innerHTML=dh}}}
   if(now-hudSchedule.keys>=50){hudSchedule.keys=now;const onK=!!S.keys;show(UI.ks,onK);
-   if(onK){const rs=keyRows(c=>c===B.sprint?sprintControl.button(keys[c])==='sprintKey'&&G.rules.sprintAllowed:keys[c],B),sig=rs.map(r=>r.map(x=>x.on?1:0).join('')).join('|')+B.f+B.l+B.b+B.r+B.sneak+B.sprint+B.jump;
-    if(UI.ks._sig!==sig){UI.ks._sig=sig;UI.ks.innerHTML=rs.map(r=>'<div class="kr">'+r.map(x=>`<span class="kk${x.wide?' wide':''}${x.on?' on':''}">${x.label}</span>`).join('')+'</div>').join('')}}}
+   if(onK)updateKeys()}
  }
  impacts.update(d,active&&!reducedMotion.matches);
  clouds.follow(cam,lowGraphics());

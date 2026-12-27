@@ -11,7 +11,7 @@ import {
   ghostCount, ghostKey, ghostLimit, ghostStride, recording, replay, saveGhost,
   watchReplay
 } from './ghost-race.js';
-import { recordRun } from './launch.js';
+import { dailyProgress, recordRun } from './launch.js';
 import { notebook, recordCup } from './run-records.js';
 import { awardFinish } from './rewards.js';
 import { multiplierFor } from './obstacle-run.js';
@@ -80,7 +80,10 @@ function finishHeader(c,time,previous,falls,count=0){
  const delta=previous===undefined?null:Math.round((time-previous)*100);
  const status=delta===null?'First clear':delta===0?'Matched personal best':delta<0?'New personal best':'Behind personal best';
  const difference=delta?`<b class="${delta<0?'ahead':'behind'}">${delta<0?'−':'+'}${(Math.abs(delta)/100).toFixed(2)}s</b>`:'';
- const target=tier<3?` · ${['Bronze','Silver','Gold'][tier]} at ${c.medals[tier].toFixed(2)}s`:'';
+ const medals=['Bronze','Silver','Gold'];
+ const gap=tier<3?Math.max(.01,Math.ceil((time-c.medals[tier])*100-1e-7)/100):0;
+ const target=tier<3?`Cut ${gap.toFixed(2)}s for ${medals[tier]}`:'All medals earned';
+ const ladder=c.medals.map((goal,i)=>`<li class="${i<tier?'earnedTier':i===tier?'nextTier':''}"><b>${i<tier?'✓ ':''}${medals[i]}</b> ${goal.toFixed(2)}s</li>`).join('');
  const title=String(c.name).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
  return `<h2>${title}</h2>
  <div class="award" style="--metal:${color}">
@@ -90,7 +93,8 @@ function finishHeader(c,time,previous,falls,count=0){
  <path fill="#100e1844" d="M4 26h3v3h4v2h10v-2h4v-3h3v4h-3v3h-4v2H11v-2H7v-3H4z"/>
  <path fill="#fff9" d="M10 12h9v2h-9v3H8v4H6v-5h2v-2h2z"/>
  <path fill="#362510" d="M15 15h2v4h5v3h-2v2h-2v4l-2-2-2 2v-4h-2v-2h-2v-3h5z"/>
- </svg><div><strong>${time.toFixed(2)}s</strong><span>${['Course complete','Bronze','Silver','Gold'][tier]}${target}</span></div></div>
+ </svg><div><strong>${time.toFixed(2)}s</strong><span>${['Course complete','Bronze','Silver','Gold'][tier]}</span></div></div>
+ <ol class="medalLadder" aria-label="Medal targets">${ladder}</ol><div class="nextGoal">${target}</div>
  <div class="runComparison">${status} ${difference}${delta!==null?` <span>· Previous best ${previous.toFixed(2)}s</span>`:''}</div>
  <div class="runSummary">${falls?falls+(falls===1?' fall':' falls'):'Clean run · Zero falls'}${count?' · '+count+(count===1?' checkpoint':' checkpoints'):''}</div>`;
 }
@@ -116,6 +120,7 @@ function finish(){
  if(document.pointerLockElement)document.exitPointerLock();G.paused=true;
  const list=G.list||COURSES,nxt=G.idx+1<(list===COURSES?MAIN.length:list.length);
  ov.style.display='flex';ov.innerHTML=`<div class="pn result recap" data-celebrate="${pb}">
+ ${day?`<div class="dailyClear">Daily challenge · ${dailyProgress(PR.daily,day).streak}-day streak</div>`:''}
  ${finishHeader(c,t,b,G.falls,G.splits?.rows.length)}${mult}
  <nav class="resultActions" aria-label="Course actions"><button class="pri" id="b1" data-retry>${c.remix?'Retry same seed':'Retry'}</button>${nxt?'<button id="b2">Next course</button>':G.tab==='remix'?'<button id="b2">New seed</button>':''}<button id="b3">Course select</button></nav>
  ${html}${xpPanel(xp)}

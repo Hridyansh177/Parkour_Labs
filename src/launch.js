@@ -38,6 +38,21 @@ export function awards(p){
   ['Explorer','Play seven different dailies to the finish',Object.keys(p.daily||{}).length>=7]
  ].map(([name,goal,earned])=>({name,goal,earned}));
 }
+// Seven UTC dates, oldest first. Yesterday's streak stays live until today ends.
+export function dailyProgress(history={},today){
+ const midnight=Date.parse(today+'T00:00:00Z');
+ const date=offset=>new Date(midnight-offset*86400000).toISOString().slice(0,10);
+ const cleared=key=>Number.isFinite(history?.[key])&&history[key]>0;
+ const days=Array.from({length:7},(_,i)=>{
+  const key=date(6-i);
+  return {key,done:cleared(key)};
+ });
+ const start=days[6].done?0:1;
+ let streak=0;
+ while(cleared(date(start+streak)))streak++;
+ return {days,streak};
+}
+
 export function recordRun(p,{mode,day,time,clean,gold,nightmare}){
  const before=awards(p);
  p.finishes=(p.finishes||0)+1;

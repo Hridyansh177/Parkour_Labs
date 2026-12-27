@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {catalog,initRewards,syncChapters,awardFinish,equip,titleOf,collection} from '../src/rewards.js';
+import {validRewards,catalog,initRewards,syncChapters,awardFinish,equip,titleOf,collection} from '../src/rewards.js';
 import {notebook,recordCup} from '../src/run-records.js';
 import {awards,recordRun,restore,backup} from '../src/launch.js';
 import {createProgress,levelFloor,levelInfo,prestige,credit} from '../src/progression.js';
@@ -96,6 +96,9 @@ assert.ok(t.rewards.earned.includes('perfect'));
 const o=init();
 for(let i=1;i<=4;i++)finish(o,{mode:'obstacles',key:'obs-'+i,id:'obs-'+i,placed:250,clean:true});
 assert.ok(o.rewards.earned.includes('architect')&&o.rewards.earned.includes('bridgeGod'));
+for(let i=5;i<=7;i++)finish(o,{mode:'obstacles',key:'obs-'+i,id:'obs-'+i,placed:20,clean:true});
+assert.equal(o.rewards.cleanTiers.length,7);
+assert.ok(validRewards(JSON.parse(JSON.stringify(o.rewards))));
 o.progress.xp=levelFloor(100)-1;
 assert.equal(finish(o,run).amount,1);
 assert.equal(o.progress.xp,levelFloor(100));

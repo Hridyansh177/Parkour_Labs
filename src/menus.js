@@ -5,7 +5,8 @@ import {
   L, OBSTACLE_COURSES, PLAYTEST, PR, PRACTICE, PS, QS,
   REMIX, S, TICK, bestKey, byId, classicThemes, consumeRecovery,
   courseData, courseGoal, createPractice, findUI, fmt, generateRemix, kn,
-  listFor, medalNames, medalOf, mixedId, mixedScenery, modeImports, mouseChoices,
+  listFor, medalNames, medalOf, mixedId, modeImports, mouseChoices,
+  trialsHome, remixScenery, remixHome, courseHome,
   obstacleLayout, obstacleThemes, openLobby, practiceRows, remixId, resetBindings, resetProgress,
   resetTiming, save, sprintControl, stopPlay, themeForSeed, toast, trials,
   utcDay
@@ -17,11 +18,12 @@ import {
   reducedMotion, rt, runner, runnerMotion, scene, setThirdPerson, sfx,
   tpv, trailView, updateDetail, woolMesh, woolOutline
 } from './world-renderer.js';
+import { harbourArt, glyph, logo } from './menu-scene.js';
 import { courseKey, notebook } from './run-records.js';
 import { FIRE_ESCAPE, MAIN_ROUTES as MAIN, ROOFTOP, buildCourse } from './courses.js';
 import { clearGhosts, stopGhost } from './ghost-race.js';
 import { catalog as rewardCatalog, collection, equip, initRewards, titleOf } from './rewards.js';
-import { backup, daily, readRoute, restore, routeQuery, saveKeys } from './launch.js';
+import { backup, dailyProgress, daily, readRoute, restore, routeQuery, saveKeys } from './launch.js';
 import { VERSION as boardVersion } from './verified-run.js';
 import { createProgress, levelInfo, prestige } from './progression.js';
 import { missionBoard } from './missions.js';
@@ -63,8 +65,7 @@ function start(i){
  beginCourse(ACTIVE[i],{list:ACTIVE,idx:i})}
 let MENU_TAB='campaign';
 const TABS=[['campaign','Campaign'],['trials','Parkour Trials'],['remix','Remix'],['obstacles','Obstacles'],['custom','My courses']];
-const tabBar=()=>`<div class="tabs">${TABS.map(([k,n])=>`<button class="${MENU_TAB===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}<button data-tab="multiplayer">Multiplayer</button><a href="editor.html">Course Builder ↗</a></div>`;
-const TAB_SUB={trials:'15 mandatory challenges · 15 optional medals · 3 endings',campaign:'Five chapters · Take the main route or pick any course to practise.',remix:'Endless seeded courses remixed from the hand-made ones · same seed, same course · optional rule modifiers',obstacles:'Build your own path with unlimited wool · reach the gold pad before the countdown ends',custom:'Courses you built and published in the Course Builder'};
+const tabBar=tab=>`<div class="tabs">${TABS.map(([k,n])=>`<button class="${tab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}<button class="${tab==='multiplayer'?'on':''}" data-tab="multiplayer">Multiplayer</button><a href="editor.html">Course Builder ↗</a></div>`;
 const menuCredit=`<footer class="credit">Made with
  <svg role="img" aria-label="love" width="22" height="20" viewBox="0 0 11 10" shape-rendering="crispEdges">
   <path fill="#270f19" d="M1 0h4v1h1V0h4v1h1v4h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V1h1Z"/>
@@ -73,7 +74,7 @@ const menuCredit=`<footer class="credit">Made with
   <path fill="#ffe3dc" d="M2 2h2v1H3v1H2Z"/>
  </svg> by <a href="https://github.com/Hridyansh177" target="_blank" rel="noopener noreferrer">Hridyansh Sethi</a></footer>`;
 function mast(tab){
- return `<header class="mast"><h1><img class="mark" src="icon.svg" alt="">PARKOUR <span>LAB</span></h1>${tabBar()}</header>${tab==='campaign'?'':'<div class="sub">'+TAB_SUB[tab]+'</div>'}`
+ return `<header class="mast"><h1>${logo}PARKOUR <span>LAB</span></h1>${tabBar(tab)}</header>`
 }
 // Opening stretch, projected from the same solids used in play.
 function routePreview(c){
@@ -100,26 +101,93 @@ function routePreview(c){
 let chapterIndex=null;
 function featured(c){
  const i=COURSES.indexOf(c);
- return `<div class="brief"><small>${c.difficulty} &nbsp; / &nbsp; ~${c.est}</small><h2 class="${c.name.length>14?'long':''}">${c.name}</h2>
- <p>${c.objective||c.drill?.objective||courseGoal(c,'campaign')}</p>
- <button class="pri" data-i="${i}" aria-label="Play ${c.name}">${PR.done[c.id]?'Replay':'Play'} &nbsp; ▶</button></div><div class="vista">${routePreview(c)}</div>`
+ return `<div class="brief">
+  <div class="courseMeta">${i<MAIN.length?'Course '+String(i+1).padStart(2,'0'):'Practice'} <i></i> ${c.difficulty} <i></i> ${glyph('clock')} ${c.est}</div>
+  <h2 class="${c.name.length>16?'long':''}">${c.name}</h2>
+  <p>${c.objective||c.drill?.objective||courseGoal(c,'campaign')}</p>
+  <div class="launchCourse"><button class="pri" data-i="${i}" aria-label="Play ${c.name}">${glyph('play')}${PR.done[c.id]?'Replay':'Play'} course</button>
+  <button class="mapToggle" aria-expanded="false" aria-controls="openingRoute">${glyph('map')} Route preview</button></div></div>
+  <div id="openingRoute" class="vista" hidden></div>`
+}
+function dailyCard(){
+ const today=utcDay(),{days,streak}=dailyProgress(PR.daily,today);
+ const done=days[6].done;
+ const marks=days.map(({key,done})=>`<i title="${key} UTC · ${done?'Complete':'No clear'}" class="${done?'cleared':''}">${done?'✓':'·'}</i>`).join('');
+ return `<div class="dailyRace"><h3>${glyph('calendar')} Daily challenge</h3>
+  <p>Mixed · Advanced</p>
+  <small>${done?'Best '+fmt(PR.daily[today]):'Resets at 00:00 UTC'}</small>
+  <div class="dailyWeek" role="img" aria-label="${days.filter(d=>d.done).length} of the last seven days complete">${marks}</div>
+  <small>${streak?streak+'-day streak'+(done?' · Complete':' · Play today'):'Start a streak'}</small>
+  <button id="dailyRun">${done?'Retry daily':'Play daily'} ${glyph('play')}</button></div>`;
 }
 function campaignGrid(){
  const done=id=>PR.done[id],next=MAIN.findIndex(c=>!done(c.id));
  const current=chapterIndex??(next<0?0:Math.floor(next/4));
- const [,ids,extra]=CHAPTERS[current],first=ids.find(id=>!done(id))||ids[0];
+ const [title,ids,extra]=CHAPTERS[current],first=ids.find(id=>!done(id))||ids[0];
  const rows=list=>list.map(id=>{
   const c=byId.get(id),i=COURSES.indexOf(c),best=PR.best[id];
-  return `<button class="line" data-i="${i}"><span>${done(id)?'✓':i<MAIN.length?String(i+1).padStart(2,'0'):'+'}</span><b>${c.name}</b><small>${best===undefined?c.difficulty:fmt(best)+' '+medalOf(c,best)}</small><span>▶</span></button>`
+  return `<button class="line" data-i="${i}" data-featured="${id===first}"><span>${done(id)?glyph('check'):i<MAIN.length?String(i+1).padStart(2,'0'):'+'}</span><b>${c.name}</b><small>${best===undefined?c.difficulty:fmt(best)+' '+medalOf(c,best)}</small>${glyph('play')}</button>`
  }).join('');
  return `${DEV?`<div class="filters"><b>Compare routes</b>
  <button class="pri" data-i="${COURSES.indexOf(ROOFTOP)}">Play Rooftop Escape</button>
  <button data-i="${COURSES.indexOf(FIRE_ESCAPE)}">Play Fire Escape</button>
  <small>Rooftop best · ${fmt(PR.best[ROOFTOP.id])}</small></div>`:''}
- <section id="feature">${featured(byId.get(first))}</section>
- <div class="chooser"><nav aria-label="Chapters">${CHAPTERS.map(([name,main],i)=>`<button data-ch="${i}" aria-pressed="${i===current}">${name}<small>${main.filter(done).length}/${main.length}</small></button>`).join('')}</nav>
- <div>${rows(ids)}<details><summary>Extra practice · ${extra.filter(done).length}/${extra.length}</summary>${rows(extra)}</details></div></div>`+
- (DEV?courseGrid(DEV_COURSES,MAIN.length+PRACTICE.length):'')
+ <section class="harbourView" aria-label="Featured course">
+  ${harbourArt}<div id="feature">${featured(byId.get(first))}</div>
+  <button id="seaMotion" aria-label="Pause scenery" title="Pause scenery"></button>
+ </section>
+ <div class="courseDesk">
+  <nav class="chapters" aria-label="Chapters"><h3>Chapters <span>${MAIN.filter(c=>done(c.id)).length} / ${MAIN.length}</span></h3>
+   ${CHAPTERS.map(([name,main],i)=>`<button data-ch="${i}" aria-pressed="${i===current}"><span>0${i+1}</span>${name}<small>${main.filter(done).length}/${main.length}</small></button>`).join('')}
+  </nav>
+  <div class="courses"><h3>${title}<span>Chapter 0${current+1}</span></h3>
+   ${rows(ids)}<details><summary>Extra practice <small>${extra.filter(done).length}/${extra.length}</small></summary>${rows(extra)}</details>
+  </div>
+  <aside class="challenges">
+   ${dailyCard()}
+   <button id="cup">${glyph('trophy')} Weekly cup</button><button id="board">${glyph('star')} Leaderboard</button>
+  </aside>
+ </div>`+(DEV?courseGrid(DEV_COURSES,MAIN.length+PRACTICE.length):'')
+}
+function wireCampaign(feature){
+ let selected=+feature.querySelector('[data-i]').dataset.i;
+ let previewing=false;
+ const drawRoute=()=>{
+  const route=findUI('openingRoute');
+  const toggle=feature.querySelector('.mapToggle');
+  toggle.setAttribute('aria-expanded',String(previewing));
+  toggle.innerHTML=glyph('map')+(previewing?'Close preview':'Route preview');
+  route.hidden=!previewing;
+  if(previewing&&!route.hasChildNodes())route.innerHTML=routePreview(COURSES[selected])+'<span>Opening jumps</span>';
+ };
+ feature.onclick=e=>{
+  if(e.target.closest('.mapToggle')){previewing=!previewing;drawRoute()}
+  else if(e.target.closest('[data-i]'))start(selected);
+ };
+ const rows=ov.querySelectorAll('.line');
+ for(const row of rows){
+  row.onmouseenter=row.onfocus=()=>{
+   if(selected===+row.dataset.i)return;
+   selected=+row.dataset.i;
+   for(const item of rows)item.dataset.featured=String(item===row);
+   feature.innerHTML=featured(COURSES[selected]);
+   if(previewing)drawRoute();
+  };
+ }
+ bindSceneMotion();
+}
+function bindSceneMotion(){
+ const motion=findUI('seaMotion');
+ if(!motion)return;
+ function sceneMotion(){
+  const paused=!!S.stillMenu;
+  motion.parentElement.classList.toggle('still',paused);
+  motion.title=paused?'Animate scenery':'Pause scenery';
+  motion.setAttribute('aria-label',motion.title);
+  motion.innerHTML=paused?glyph('play'):'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path fill="currentColor" d="M2 1h4v12H2zm6 0h4v12H8z"/></svg>';
+ }
+ motion.onclick=()=>{S.stillMenu=!S.stillMenu;L.set('pl_set',S);sceneMotion()};
+ sceneMotion();
 }
 function biomeIcon(c){
  const [,,base,top,side,trim]=obstacleThemes[c.id].palette;
@@ -166,12 +234,23 @@ function requestMode(tab,resume){
 }
 function menu(tab=MENU_TAB){G.proof=null;G.lesson=0;sprintControl.reset();G.friend=null;stopPlay(true);cancelGeneration();if(typeof tab!=='string')tab=MENU_TAB;G.paused=true;hud.style.display='none';if(document.pointerLockElement)document.exitPointerLock();ov.style.display='flex';
  if(closeLobby){closeLobby();closeLobby=null}
+ if(tab==='multiplayer'&&document.documentElement.hasAttribute('data-static-pages')){
+  inviteCode='';
+  ov.innerHTML=`<div class="pn"><h2>Race a friend</h2>
+   <p>Live rooms are unavailable on this site. For a private race, open the invite on the host’s game site.</p>
+   <p>You can still race a ghost here. Finish a Campaign or Remix course and choose Share ghost to copy your race link.</p>
+   <button class="pri" id="soloRace">Choose a course</button><button id="soloRemix">Play Remix</button>${menuCredit}</div>`;
+  findUI('soloRace').onclick=()=>menu('campaign');
+  findUI('soloRemix').onclick=()=>menu('remix');
+  return;
+ }
  if(requestMode(tab,()=>menu(tab)))return;
  if(tab==='multiplayer'){
   const code=inviteCode;
   inviteCode='';
   closeLobby=openLobby(ov,MAIN,RANKS,code,()=>menu(MENU_TAB),{
    G,PS,B,kn,THREE,scene,geo,lowGraphics,sprintControl,playerName:PR.profile.name,
+   lobbyHeader:mast('multiplayer'),navigate:menu,bindSceneMotion,
    async prepare(mode){
     const key=mode==='trials'?'trials':mode==='campaign'?null:'remix';
     if(key&&modeImports[key]){await modeImports[key]();delete modeImports[key]}
@@ -199,9 +278,16 @@ function menu(tab=MENU_TAB){G.proof=null;G.lesson=0;sprintControl.reset();G.frie
 
  if(tab==='trials')return trialMenu();
  if(tab==='remix')return remixMenu();
- ov.innerHTML=`<div class="pn wide">${mast(MENU_TAB)}${tab==='campaign'?campaignGrid():courseGrid(ACTIVE)}${tab==='campaign'?`<div class="dailyBar"><div><b>Daily challenge</b><br>Mixed · Advanced · ${utcDay()} UTC · Best ${fmt(PR.daily?.[utcDay()])}</div><button class="pri" id="dailyRun">Play daily</button><button id="cup">Weekly cup</button><button id="board">Leaderboard</button></div>`:''}<button id="myRuns">My runs</button><button id="learn">How to play</button><button id="getHelp">Help &amp; backups</button><button id="st">Profile · ${PR.profile.name?PR.profile.name+' · ':''}${xpLabel()}${titleOf(PR)?' · ✦ '+titleOf(PR):''}</button><button id="se">Settings</button><button id="co">Controls</button>${menuCredit}</div>`;
+ const campaign=tab==='campaign';
+ const profileLabel=[PR.profile.name||'Profile',xpLabel(),titleOf(PR)].filter(Boolean).join(' · ');
+ const tools=`<button id="st" title="${profileLabel}">${glyph('profile')} ${PR.profile.name||'Profile'} <small>${xpLabel()}</small></button><button id="se" aria-label="Settings" title="Settings">${glyph('gear')}</button>`;
+ ov.innerHTML=`<div class="pn wide home">
+ <div class="homeBar">${mast(tab)}${tools}</div>
+ ${campaign?campaignGrid():courseHome(tab,ACTIVE,PR,courseGrid,bestKey,S.stillMenu)}
+ <div class="shortcuts"><button id="myRuns">My runs</button><button id="learn">How to play</button><button id="co">Controls</button><button id="getHelp">Help &amp; backups</button>
+ ${menuCredit}</div></div>`;
  ov.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>menu(e.dataset.tab));
- ov.querySelectorAll('button[data-i]:enabled').forEach(e=>e.onclick=()=>start(+e.dataset.i));
+ ov.querySelectorAll('button[data-i]:enabled:not(#feature *)').forEach(e=>e.onclick=()=>start(+e.dataset.i));
  const feature=ov.querySelector('#feature');
  if(feature){
   ov.querySelectorAll('[data-ch]').forEach(e=>e.onclick=()=>{
@@ -209,12 +295,8 @@ function menu(tab=MENU_TAB){G.proof=null;G.lesson=0;sprintControl.reset();G.frie
    ov.querySelector('[aria-pressed=true]').focus({preventScroll:true});
    ov.querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'});
   });
-  ov.querySelectorAll('.line').forEach(e=>e.onmouseenter=e.onfocus=()=>{
-   if(feature.querySelector('button').dataset.i===e.dataset.i)return;
-   feature.innerHTML=featured(COURSES[+e.dataset.i]);
-   feature.querySelector('button').onclick=()=>start(+e.dataset.i);
-  });
- }
+  wireCampaign(feature);
+ }else bindSceneMotion();
  if(consumeRecovery()){toast('Recovered your previous profile');}
  if(!window.matchMedia('(any-pointer: fine)').matches||!R.domElement.requestPointerLock){
   const hint=document.createElement('p');hint.className='deviceHint';
@@ -241,15 +323,11 @@ function circuitPreview(){
 }
 function trialMenu(){
  const best=L.get('pl_mcc28',{}).score;
- ov.innerHTML=`<div class="pn wide">${mast('trials')}
- <div id="feature"><div class="brief"><small>15:00 &nbsp; / &nbsp; BEST ${best??'—'} OF 90</small>
- <h2>MCC 28</h2><p>Parkour Warrior · Lighted Technology’s v2.0.0 course. Race through all five junctions and choose your ending.</p>
- <button class="pri" id="runTrials">Start trials &nbsp; ▶</button><button id="practiceTrials">Practice</button></div><div class="vista">${circuitPreview()}</div></div>
- <div class="trialStrip">${[0,2,4,6,8].map((i,n)=>`<div><small>0${n+1}</small> ${courseData.names[i*10+11]}</div>`).join('')}</div>
- <p>Follow the main path for Stone medals or turn right at a junction for Bronze, Silver and Gold. Enter the purple portal to bank Gold and return. Press <kbd>${kn(B.leave)}</kbd> to leave early or change endings.</p>
- <p>The route preview follows the world’s checkpoint markers. Orange lines show the five bonus routes.</p>
- <p>Easy ×1.25 &nbsp; · &nbsp; Medium ×1.5 &nbsp; · &nbsp; Hard ×2<br>At zero, keep your points and lose the multiplier.</p>
- <button id="trialControls">Controls</button><button id="trialSettings">Settings</button>${menuCredit}</div>`;
+ ov.innerHTML=`<div class="pn wide home trialsHome">
+ <div class="homeBar">${mast('trials')}</div>
+ ${trialsHome({best,courseData,leave:kn(B.leave),preview:circuitPreview(),still:S.stillMenu})}
+ <div class="shortcuts"><button id="trialControls">Controls</button><button id="trialSettings">Settings</button>${menuCredit}</div></div>`;
+ bindSceneMotion();
  ov.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>menu(e.dataset.tab));
  ov.querySelector('#runTrials').onclick=()=>start(0);
  ov.querySelector('#practiceTrials').onclick=practiceMenu;
@@ -320,21 +398,6 @@ function remixPlay(fresh,config=RX,preview=null){
  }catch(e){if(worker)complete({error:e.message});else play({error:e.message})}
 }
 // Project the theme's landmarks for the menu without building or validating a course.
-function mixedPostcard(seed,theme){
- const [sky,haze,floor,deck,frame,accent]=theme.palette;
- const sample=[{x:0,y:0,z:0,w:62,d:2}];
- const shapes=mixedScenery(theme,sample,seed,false).filter(p=>p.z<-12);
- const blocks=shapes.map(p=>{
-  const x=180+p.x*5,y=138-(p.y+9+p.h)*5,w=p.w*5,h=p.h*5;
-  return `<rect x="${x-w/2}" y="${y}" width="${w}" height="${h}" fill="#${p.color}"/>`;
- }).join('');
- const tiles=[[-10,133,85],[95,116,54],[161,95,38],[219,109,58],[307,82,63]].map(([x,y,w])=>
-  `<g transform="translate(${x} ${y})"><path fill="#${frame}" d="M0 0h${w}v90H0z"/><path fill="#${deck}" d="M0 0l17 -9h${w}l-17 9z"/><path fill="#${accent}" d="M0 0h${w}v5H0z"/><path fill="#172034" opacity=".5" d="M${w} 0l17 -9v90l-17 9z"/></g>`).join('');
- return `<svg aria-hidden="true" viewBox="0 0 360 154" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">
- <defs><linearGradient id="mixSky" x2="0" y2="1"><stop stop-color="#${sky}"/><stop offset="1" stop-color="#${haze}"/></linearGradient></defs>
- <path fill="url(#mixSky)" d="M0 0h360v154H0z"/><path fill="#fff2be" d="M258 15h28v5h5v5h5v28h-5v5h-5v5h-28v-5h-5v-5h-5V25h5v-5h5z"/>
- <g opacity=".8">${blocks}</g><path fill="#${floor}" d="M0 138h360v16H0z"/>${tiles}</svg>`;
-}
 function remixPreview(seed,difficulty,mixed){
  const theme=mixed?themeForSeed(seed,difficulty):classicThemes[difficulty];
  const plan=mixed?obstacleLayout(seed,difficulty,true):null;
@@ -361,29 +424,21 @@ function remixPreview(seed,difficulty,mixed){
  };
  const route=plan?plan.order.map(k=>names[k]):[];
  if(plan&&plan.deck>=0)route.splice(plan.deck+1,0,plan.hatch?'Ladder + hatch':'Ladder');
- return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));background:#192f29;text-align:left;align-items:stretch">
- <div style="padding:16px 20px;align-self:center"><small style="color:var(--ac);font-weight:800;letter-spacing:1px">${mixed?'MIXED':'CLASSIC'} &nbsp; / &nbsp; ${difficulty.toUpperCase()}</small>
- <h2 style="margin:4px 0;color:var(--tx)">${theme.name}</h2>${mixed?focus[difficulty]:classic[difficulty]}${mixed?`<div style="margin-top:9px;color:#b6d3c4">${route.join(' · ')}</div>`:''}</div>
- <div style="min-height:140px;position:relative"><div style="position:absolute;inset:0">${mixedPostcard(seed,theme)}</div></div></div>`;
+ return `<div class="rxLandscape">${remixScenery(seed,theme,mixed)}</div>
+ <div class="rxBrief"><small>${mixed?'MIXED':'CLASSIC'} · ${difficulty.toUpperCase()}</small>
+ <h2>${theme.name}</h2><p>${mixed?focus[difficulty]:classic[difficulty]}</p>
+ ${mixed?`<small class="rxRoute">${route.join(' · ')}</small>`:''}</div>`;
 }
 function remixMenu(){
  cancelGeneration();
  ACTIVE=REMIX;MENU_TAB='remix';
  const mixed=RX.style==='mixed';
  const id=(mixed?mixedId:remixId)(RX.seed||'0',RX.difficulty,RX.mods,{mirror:RX.mirror,slabs:RX.slabs,jitter:RX.jitter,randomObstacles:mixed,fullRun:mixed}),pb=PR.best[id];
- const chk=(k,label,desc,on)=>`<label title="${desc}" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="checkbox" data-k="${k}" ${on?'checked':''} style="margin-top:3px"><span><b>${label}</b><br><small style="color:#c1d3cb">${desc}</small></span></label>`;
- ov.innerHTML=`<div class="pn wide">${mast(MENU_TAB)}
- <div class="filters"><label>Style <select id="rxstyle"><option value="classic">Classic</option><option value="mixed" ${mixed?'selected':''}>Mixed</option></select></label>
- <label>Difficulty <select id="rxd">${RANKS.map(d=>`<option ${RX.difficulty===d?'selected':''}>${d}</option>`).join('')}</select></label>
- <label>Seed <input id="rxs" value="${String(RX.seed).replace(/"/g,'')}" maxlength="24" style="width:120px;background:#233831;color:var(--tx);border:1px solid #57736a;border-radius:3px;padding:6px 8px"></label>
- <button id="copyRoute">Copy link</button><button id="rxn" style="margin:0">New seed</button></div>
- <div class="sub" id="rxPreview">${remixPreview(RX.seed,RX.difficulty,mixed)}</div>
- ${!mixed&&['Insane','Nightmare'].includes(RX.difficulty)?'<div class="sub" style="margin:0 0 10px;color:#ffb454">Warning: very tight jumps, few checkpoints.</div>':''}
- <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:4px 24px;margin-bottom:10px">
- <div><b>Rule modifiers</b>${MODIFIER_IDS.map(k=>chk('m:'+k,MODIFIERS[k].label,MODIFIERS[k].desc,RX.mods[k])).join('')}</div>
- <div><b>Generation</b>${chk('o:mirror','Mirror sections','Flip sections left or right.',RX.mirror)}${chk('o:slabs','Slabs','Include half-block landings.',RX.slabs)}${chk('o:jitter','Per-step variation','Vary gaps, widths and sideways offsets.',RX.jitter)}</div></div>
- <div id="rxRecord" class="sub" style="margin:0 0 10px">Course id <code>${id}</code> · Best: ${fmt(pb)}${pb!==undefined?'':' (not played)'} · same seed + settings = same course</div>
- <button class="pri" id="rxp">Generate &amp; play</button><button id="rxFav">Favorite seed</button><button id="rxRuns">My runs</button><button id="rxChallenge">Weekly modifier</button><button id="se">Settings</button><button id="co">Controls</button>${menuCredit}</div>`;
+ ov.innerHTML=`<div class="pn wide home remixHome">
+ <div class="homeBar">${mast(MENU_TAB)}</div>
+ ${remixHome({RX,mixed,RANKS,MODIFIER_IDS,MODIFIERS,id,best:fmt(pb),preview:remixPreview(RX.seed,RX.difficulty,mixed)})}
+ ${menuCredit}</div>`;
+ bindSceneMotion();
  ov.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>menu(e.dataset.tab));
  const sync=()=>{
   const seed=rxs.value.trim()||randomSeed();
@@ -948,7 +1003,7 @@ function videoSettings(){
  <label>Sleeve & wool <select id="outfit">${styles.map(([name],i)=>`<option value="${i}" ${i>count?'disabled':''}>${name}${i>count?' · '+i+' achievements':''}</option>`).join('')}</select></label>
  ${runner.palette||runner.kit?'<small>Changing a color or outfit replaces its equipped cosmetic.</small>':''}
  <label>Run HUD <select id="hudStyle"><option value="standard">Standard</option><option value="minimal">Minimal</option></select></label>
- <label><input type="checkbox" id="medalPace" ${S.medalPace!==false?'checked':''}> Show medal countdown in Standard HUD</label>
+ <label><input type="checkbox" id="medalPace" ${S.medalPace!==false?'checked':''}> Show medal and PB countdown in Standard HUD</label>
  <small>${kn(B.dbg)} toggles diagnostics · ${kn(B.keys)} toggles keystrokes</small>
  <label><input type="checkbox" id="fpsMeter" ${S.fps?'checked':''}> Show FPS</label>
  <label><input type="checkbox" id="bridgeHelp" ${S.assist!==false?'checked':''}> Bridge aim assist</label>
@@ -1008,9 +1063,9 @@ function lessonComplete(){
  hud.style.display='none';ov.style.display='flex';sfx('win');
  ov.innerHTML='<section class="pn result"><small>FIRST PIER</small><h2>Tutorial complete</h2>'+
  '<strong class="award">'+fmt(G.t)+(G.t<=60?' · Goal reached':'')+'</strong>'+
- '<p>You made it across. Take those jumps into Dockside Dash.</p>'+
- '<button class="pri" id="introCampaign">Play Dockside Dash</button>'+
- '<button id="repeatIntro" data-retry>Retry tutorial</button><button id="introMenu">Menu</button></section>';
+ '<p>You made it across. Choose your next course in Campaign.</p>'+
+ '<button class="pri" id="introMenu">Explore Campaign</button>'+
+ '<button id="introCampaign">Play Dockside Dash</button><button id="repeatIntro" data-retry>Retry tutorial</button></section>';
  findUI('introCampaign').onclick=()=>{ACTIVE=COURSES;start(0)};
  findUI('repeatIntro').onclick=tutorial;
  findUI('introMenu').onclick=()=>menu('campaign');

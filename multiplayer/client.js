@@ -106,6 +106,7 @@ export function createLobbyClient(url, {
     clearTimeout(responseTimer);
     clearTimeout(deadlineTimer);
     deadlineTimer = undefined;
+    pingMs = null;
     token = null;
     attempt?.abort();
     link = attempt = null;
@@ -141,7 +142,15 @@ export function createLobbyClient(url, {
   async function monitor(connection, signal) {
     let first = true;
     while (!signal.aborted) {
-      const sample = await (first ? sampleClock(connection) : connection.ping());
+      let sample;
+      try {
+        sample = await (first ? sampleClock(connection) : connection.ping());
+      } catch {
+        // A stalled network can keep the WebSocket close handshake pending
+        // longer than the room's seat reservation. Begin recovery now.
+        if (!signal.aborted) disconnected();
+        return;
+      }
       if (signal.aborted) return;
       if (first) offset = sample.offsetMs;
       first = false;
@@ -160,6 +169,7 @@ export function createLobbyClient(url, {
   }
   function disconnected() {
     clearTimeout(responseTimer);
+    pingMs = null;
     attempt?.abort();
     link = attempt = null;
     if (!token) return stop('offline');

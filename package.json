@@ -6,6 +6,7 @@
     "build": "node scripts/build-release.js",
     "preview": "node scripts/release/scripts/serve.js 8081",
     "test:release": "node tests/release-tests.js",
+    "test:readiness": "npm run test:performance && npm run test:launch && npm run test:release && npm --prefix multiplayer test",
     "test:performance": "node tests/performance-tests.js",
     "test:progression": "node tests/progression-tests.js",
     "test:rewards": "node tests/rewards-tests.js",

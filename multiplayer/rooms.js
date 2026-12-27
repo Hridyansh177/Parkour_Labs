@@ -28,7 +28,8 @@ function validRules(rules) {
 
 // Each occupied seat belongs to exactly one peer or one grace-period timer.
 // Room codes admit guests. Only the private token can recover an existing seat.
-export function createRooms({ send, graceMs = 15000, now = () => performance.now(), onRankedResult }) {
+export function createRooms({ send, graceMs = 15000, now = () => performance.now(), onRankedResult,
+  loadCourse = resolveCourseAsync }) {
   const rooms = new Map(), peers = new Map(), tokens = new Map();
   const movement = createMovement({ send, now, onResult });
   const locked = room => !!(room.race || room.result || room.loading);
@@ -73,7 +74,7 @@ export function createRooms({ send, graceMs = 15000, now = () => performance.now
       return movement.start(room, previous);
     }
     // Discard worker results if the roster changes while the seed is building.
-    const pending = room.loading = resolveCourseAsync(room.rules, previous ? previous.round + 1 : 1);
+    const pending = room.loading = loadCourse(room.rules, previous ? previous.round + 1 : 1);
     pending.then(built => {
       if (room.loading !== pending) return;
       room.loading = null;
@@ -278,5 +279,11 @@ export function createRooms({ send, graceMs = 15000, now = () => performance.now
     peers.clear();
     rooms.clear();
   }
-  return { handle, disconnect, close, startRanked, active: movement.active, has: peer => peers.has(peer) };
+  function active() {
+    // A drain must also wait for races accepted just before the worker started.
+    let count = movement.active();
+    for (const room of rooms.values()) if (room.loading) count++;
+    return count;
+  }
+  return { handle, disconnect, close, startRanked, active, has: peer => peers.has(peer) };
 }

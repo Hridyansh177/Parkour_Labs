@@ -290,3 +290,163 @@
  .pierWelcome .vista{display:none}
  .pierCopy{padding:18px}
 }
+
+/* Campaign home */
+.mast h1:before{display:none}
+.mast h1{display:flex;align-items:center;gap:6px;font:1000 23px/1 system-ui;letter-spacing:-1px}
+.mast h1 svg{margin-right:4px;width:36px}
+.pixel{flex:none;vertical-align:middle;shape-rendering:crispEdges}
+#ov:has(>.home:not([hidden])){background:#101f1e}
+#ov>.pn.home{--rule:#334745;--dim:#acc2ba;--mint:#97e5bc;--row:clamp(41px,5.4vh,53px);width:min(94%,1280px);max-width:none;flex:none;padding:0;margin:auto;box-shadow:none;color:#fff9e8}
+.home button,.shortcuts button{margin:0;font-weight:600}
+.homeBar,.shortcuts,.home .mast,.home #st,.home #se,.launchCourse,.launchCourse button,.courseMeta,.courseDesk button,.courseDesk h3{display:flex;align-items:center}
+.homeBar{gap:12px;min-height:clamp(66px,9vh,94px)}
+.home .mast{flex:auto;margin:0}
+.home .tabs{gap:0;justify-content:center;flex:auto}
+.home .tabs>*{border-radius:0;padding:11px clamp(6px,.85vw,14px);font-size:14px;white-space:nowrap;font-weight:600}
+.home #st,.home #se{background:transparent;gap:8px;color:var(--tx);font-size:14px;border:0;padding:9px}
+.home #st .pixel,.home #st small{color:var(--mint)}
+.home #se .pixel{width:20px;height:20px}
+.home #st:hover,.home #se:hover{background:#28433c}
+.homeBar #st{border-left:1px solid var(--rule);padding-left:18px;border-radius:0}
+.harbourView{background:#183837;position:relative;isolation:isolate;overflow:hidden;border-radius:7px;box-shadow:0 4px #0a1616}
+.harbour,.harbourView:after{position:absolute;inset:0;pointer-events:none;z-index:-2;width:100%;height:100%}
+.harbourView:after{content:"";background:linear-gradient(90deg,#0b2228fa 0%,#0c232be8 22%,#102e3899 39%,transparent 57%);z-index:-1}
+.home #feature{display:flex;align-items:center;justify-content:space-between;background:transparent;color:#fff9e8;min-height:clamp(260px,26vw,360px);border:0}
+.home .brief{width:43%;padding:clamp(22px,2vw,36px) 0 clamp(26px,2vw,36px) clamp(22px,3vw,48px)}
+.courseMeta{font:bold 13px monospace;color:#aeffd2;letter-spacing:.06em;text-transform:uppercase;gap:10px}
+.courseMeta i{background:#aee5c58a;width:4px;height:4px}
+.courseMeta svg{width:13px}
+.home .brief h2{font-size:clamp(34px,4.35vw,66px);text-shadow:0 4px #0c2127;letter-spacing:-.045em;margin:12px 0}
+.home .brief h2.long{font-size:clamp(28px,3.4vw,52px)}
+.home .brief p{max-width:44ch;font-size:clamp(14px,1.18vw,17px);line-height:1.45;min-height:0;margin-bottom:20px;color:#f0f8f2;text-shadow:0 1px 3px #071420}
+.launchCourse{gap:12px}
+.launchCourse button{gap:10px;font-size:15px;padding:12px 17px;justify-content:center;min-height:46px;white-space:nowrap}
+.launchCourse .pri{font-weight:800;box-shadow:inset 0 2px #ffdf8a,0 4px #bb7528}
+.launchCourse .mapToggle{background:#142c32cc;border:1px solid #bdd9cb91;color:white}
+.launchCourse .mapToggle:hover,.launchCourse [aria-expanded=true]{background:#275356}
+.home .vista{position:absolute;right:max(6%,56px);width:43%;background:#93d3c6;border:3px solid #ffefbd;box-shadow:0 6px #12303ab0;border-radius:4px;align-self:center;overflow:hidden}
+.home .vista span{position:absolute;bottom:0;left:0;font:bold 13px monospace;color:white;background:#142c32;padding:5px 10px}
+#seaMotion{position:absolute;right:12px;bottom:12px;display:grid;place-items:center;width:34px;height:34px;padding:0;background:#091e28c9;border:1px solid #ffffff50}
+@media(prefers-reduced-motion:no-preference){
+ .harbourView:not(.still) .gulls{animation:coast 12s ease-in-out infinite alternate}
+ .harbourView:not(.still) .glints{animation:glint 3.4s ease-in-out infinite alternate}
+ @keyframes coast{to{transform:translate(44px,-9px)}}
+ @keyframes glint{to{opacity:.2;transform:translateX(6px)}}
+}
+@media(prefers-reduced-motion:reduce){#seaMotion{display:none}}
+.courseDesk{display:grid;grid-template-columns:1.05fr 1.8fr 1fr;gap:clamp(18px,3.3vw,58px);padding:clamp(18px,3.3vh,39px) 0 clamp(12px,2vh,24px)}
+.courseDesk h3{gap:10px;font-size:19px;margin:0 0 10px;letter-spacing:-.02em;min-height:27px}
+.courseDesk h3 span{margin-left:auto;color:var(--dim);font:600 12px monospace;letter-spacing:.03em;text-transform:uppercase}
+.courseDesk button,.courseDesk summary,.shortcuts button{background:none;border:none}
+.courseDesk button,.courseDesk summary{width:100%;box-sizing:border-box;min-height:var(--row);padding:0 12px;gap:14px;font-size:15px;text-align:left;color:#ddede3;cursor:pointer}
+.courseDesk button:hover,.courseDesk summary:hover,.shortcuts button:hover{background:#213b35;color:#fff}
+.courseDesk small{margin-left:auto;color:var(--dim);font:13px monospace}
+.chapters button span,.line span{font:700 14px monospace;color:#8eb6ab}
+.chapters [aria-pressed=true]{background:#2e4435;box-shadow:inset 4px 0 var(--ac);color:var(--ac)}
+.chapters [aria-pressed=true] :is(span,small){color:inherit}
+.courses .line{border-bottom:1px solid var(--rule);border-radius:0}
+.courses .line[data-featured=true]{background:#203b36;color:#fff}
+.courses .line span{width:18px}
+.line>.pixel{color:var(--ac);width:12px}
+.courses .line[data-featured=false]>.pixel{opacity:.35}
+.line span svg{color:var(--mint)}
+.courseDesk summary{color:var(--mint);padding-top:12px;font-weight:600}
+.courseDesk summary small{float:right}
+.dailyRace{background:#223c37;border-top:3px solid var(--mint);padding:14px 18px 16px;margin-bottom:6px;border-radius:4px}
+.dailyRace h3{margin-bottom:7px}
+.dailyRace h3 svg{color:var(--mint);width:20px;height:20px}
+.dailyRace p{margin:0 0 2px;font-size:15px}
+.dailyRace button{margin-top:14px;min-height:37px;border:1px solid #85cbac80;justify-content:center;color:var(--mint);font-weight:700}
+.dailyRace button:hover{color:#122a25;background:var(--mint)}
+.challenges>button{min-height:calc(var(--row) - 4px);padding-left:18px}
+.challenges>button svg{color:var(--ac)}
+.shortcuts{gap:4px;flex-wrap:wrap;border-top:1px solid #3a514b;padding:11px 0 14px}
+.shortcuts button{font-size:14px;color:#c1d7cd;padding:10px;white-space:nowrap}
+.shortcuts .credit{margin:0 0 0 auto;padding:0;border:0}
+.shortcuts .credit svg{width:17px}
+@media(max-width:1250px){.home #st small{display:none}.homeBar{gap:4px}.home .tabs>*{font-size:13px;padding:10px 7px}}
+@media(max-width:1080px){
+ .homeBar{flex-wrap:wrap;padding:12px 0 10px;min-height:0}
+ .home .mast{display:contents}.home .tabs{order:3;flex-basis:100%;justify-content:space-between}
+ .home #st{margin-left:auto;border:none}
+ .home #st small{display:inline}
+ .courseDesk button{font-size:14px;gap:9px;padding:0 8px}
+ .courseDesk h3{font-size:17px}
+ .home .brief{width:47%}
+ .home .harbourView:after{background:linear-gradient(90deg,#09222afa,#0b232be6 30%,transparent 63%)}
+ .launchCourse button{font-size:14px;padding:9px 13px}
+}
+@media(max-height:770px) and (min-width:981px){
+ .home #feature{min-height:clamp(250px,42vh,335px)}
+ .home .brief{padding-top:18px;padding-bottom:21px}
+ .home .brief h2{font-size:43px;margin:7px 0}
+ .home .brief p{margin-bottom:12px;font-size:14px}
+ .courseDesk{padding:16px 0 10px}
+ .homeBar{min-height:58px}
+ .home .harbour{height:100%}
+ .dailyRace{padding:10px 16px}
+ .shortcuts{padding:6px 0 9px}
+}
+@media(max-width:900px){
+ .courseDesk{grid-template-columns:1fr 1.6fr}
+ .challenges{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap}
+ .dailyRace{display:flex;align-items:center;gap:10px;flex:1;margin:0;padding:10px;flex-wrap:wrap}
+ .dailyRace h3,.dailyRace button{margin:0}
+ .challenges button{width:auto}
+ .home #feature{min-height:260px}
+ .home .brief{width:55%}
+ .shortcuts .credit{margin:auto}
+}
+@media(max-width:680px){
+ .home .tabs{justify-content:center}
+ .home #st small{display:none}
+ .courseDesk{grid-template-columns:1fr}
+ .chapters{display:flex;overflow:auto;align-items:center}
+ .chapters h3{display:none}
+ .chapters button{white-space:nowrap}
+ .chapters small{display:none}
+ .home #feature{display:block;padding-top:155px}
+ .home .brief{box-sizing:border-box;width:100%;padding:14px 18px 22px;background:#102b30}
+ .home .harbour{width:620px;left:auto;right:0;height:175px}
+ .home .harbourView:after{display:none}
+ .home .vista{top:0;right:0;width:100%;height:150px;border:none}
+ .home .vista svg{height:100%}
+ #seaMotion{bottom:auto;top:9px}
+ .launchCourse{flex-wrap:wrap}
+}
+
+/* Keep the time budget separate from route completion. */
+#hud .runPlate{background:#0c1d1ef0;box-shadow:0 3px #08151266;border-radius:4px}
+#hud #runName:not(:empty){font-size:14px;line-height:1.3;margin-bottom:3px}
+#hud #pace:not(:empty){font-variant-numeric:tabular-nums;margin-top:3px}
+#paceTrack{height:3px;background:#42534f;margin:5px 0 2px}
+#paceFill{display:block;height:100%;background:#ffda79;transform-origin:left}
+#hud.minimal #paceTrack{display:none}
+#hud #info:not(:empty){line-height:1.4;color:#c5d8d2}
+#hud .routeTrack{height:6px;margin:8px 0}
+#hud .routeRow.details{font-size:12px;color:#cbe1da}
+#hud #routePct{font:800 16px Consolas,monospace}
+.dailyWeek{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0 4px;min-width:134px}
+.dailyWeek i{font:700 13px/18px system-ui;text-align:center;color:#b0c8be;background:#112825;border-radius:2px}
+.dailyWeek .cleared{background:#97e5bc;color:#102421}
+.dailyWeek i:last-child{outline:1px solid #ffd15a;outline-offset:1px}
+.dailyRace .dailyWeek+small{display:block;color:#bde9d5}
+.dailyRace button{margin-top:9px}
+.dailyClear,.nextGoal{font:700 13px/1.5 system-ui;color:#ffdb80;margin-bottom:7px}
+.medalLadder{display:grid;grid-template-columns:repeat(3,1fr);list-style:none;padding:0;margin:10px auto 4px;max-width:470px;gap:5px}
+.medalLadder li{background:#0f211e;color:#b2c8bf;border-top:3px solid #405651;padding:6px 2px;font:600 13px/1.4 Consolas,monospace}
+.medalLadder b{font:750 13px system-ui}
+.medalLadder li:first-child{--tier:#f4a673}
+.medalLadder li:nth-child(2){--tier:#d3e5f1}
+.medalLadder li:last-child{--tier:#ffcf57}
+.medalLadder .earnedTier{border-color:var(--tier);color:var(--tier)}
+.medalLadder .nextTier{background:#2c443c;color:#fff9e8;border-color:#91e5c5}
+@media(max-width:540px){.medalLadder b{display:block}}
+@media(max-height:720px){
+ #ov .recap{padding-block:12px}
+ .recap>.award svg{height:48px;width:43px}
+ .recap h2,.recap>.award,.nextGoal{margin-bottom:4px}
+ .medalLadder{margin-top:5px}
+ .medalLadder li{padding-block:3px}
+}

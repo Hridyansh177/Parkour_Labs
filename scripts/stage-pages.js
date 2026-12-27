@@ -15,6 +15,8 @@ for (const [name, source] of files) {
   if (!data.equals(Buffer.from(source))) throw Error('Stale release file ' + name);
   const file = new URL(name, site);
   mkdirSync(new URL('.', file), { recursive: true });
-  writeFileSync(file, data, { flag: 'wx' });
+  // Pages has no WebSocket backend, including when served on a custom domain.
+  const output = name === 'index.html' ? data.toString().replace('<html ', '<html data-static-pages ') : data;
+  writeFileSync(file, output, { flag: 'wx' });
 }
 console.log('Staged', files.size, 'public assets for GitHub Pages');

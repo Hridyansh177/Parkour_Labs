@@ -7,7 +7,7 @@ export function settings(host) {
       !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) {
     throw new Error('Set GAME_HOST to a lowercase staging DNS hostname without a port or scheme.');
   }
-  return { bindHost: '0.0.0.0', origins: new Set(['https://' + host]), ranked: false };
+  return { bindHost: '0.0.0.0', requireOrigin: true, origins: new Set(['https://' + host]), ranked: false };
 }
 
 // Compose leaves 16 minutes. Allow a full Trials race plus loading time.

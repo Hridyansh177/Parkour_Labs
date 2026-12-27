@@ -56,9 +56,9 @@ group('Remix',[
 ]);
 group('Obstacles',[
  ['bridge','Bridge builder','Finish an Obstacles course','bridges',1,50,'Bridge Builder'],
- ['allBridges','Across the Divide','Finish all four Obstacles tiers','tiers',4,200],
+ ['allBridges','Across the Divide','Finish four Obstacles courses','tiers',4,200],
  ['cleanBridge','Safe Crossing','Finish an Obstacles course without falling','cleanTiers',1,100],
- ['bridgeGod','Bridge God','Clear all four tiers without falling','cleanTiers',4,400,'Master Builder'],
+ ['bridgeGod','Bridge God','Clear four different Obstacles courses without falling','cleanTiers',4,400,'Master Builder'],
  ['blocks100','Brick by Brick','Place 100 blocks in completed Obstacles runs','blocks',100,100],
  ['architect','Architect','Place 1,000 blocks in completed Obstacles runs','blocks',1000,300,'The Architect']
 ]);
@@ -88,7 +88,7 @@ export function validRewards(r){
   &&(r.showcase===undefined||unique(r.showcase,3,id=>r.earned.includes(id)))
   &&(r.title===''||r.earned.includes(r.title)&&!!byId.get(r.title)?.title)
   &&unique(r.seeds,100,s=>typeof s==='string'&&s.length>0&&s.length<=256)
-  &&unique(r.cleanTiers,4,id=>typeof id==='string'&&/^obs-[1-4]$/.test(id))
+  &&unique(r.cleanTiers,7,id=>typeof id==='string'&&/^obs-[1-7]$/.test(id))
   &&r.stats!==null&&typeof r.stats==='object'&&!Array.isArray(r.stats)
   &&Object.entries(r.stats).every(([k,n])=>metrics.has(k)&&Number.isFinite(n)&&n>=0);
 }
@@ -178,7 +178,7 @@ export function initRewards(p,main,extras,score,legacy){
  campaign(p,main,extras);days(p);
  s.tiers=0;
  for(const id of Object.keys(p.best)){
-  if(/^obs-[1-4]@routes2$/.test(id))s.tiers++;
+  if(/^obs-[1-7]@routes2$/.test(id))s.tiers++;
   const m=/^remix-([biaemn])-(.+?)-(?:msj|ms|mj|sj|m|s|j|x)(?:-[a-z0-9]+)?-(classic|mixed\d+-[a-z0-9]+)$/.exec(id);
   if(!m)continue;
   const style=m[3]==='classic'?'classic':'mixed';
@@ -224,7 +224,7 @@ export function awardFinish(p,run,xp,main,extras,day){
    add('bridges');add('blocks',run.placed||0);
    if(run.clean&&!r.cleanTiers.includes(run.id))r.cleanTiers.push(run.id);
    s.cleanTiers=r.cleanTiers.length;
-   s.tiers=[1,2,3,4].filter(n=>p.best['obs-'+n+'@routes2']!==undefined||r.cleanTiers.includes('obs-'+n)).length;
+   s.tiers=[1,2,3,4,5,6,7].filter(n=>p.best['obs-'+n+'@routes2']!==undefined||r.cleanTiers.includes('obs-'+n)).length;
   }
  }
  if(day)advanceMissions(p,run,xp,day);

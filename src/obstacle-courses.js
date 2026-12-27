@@ -1,4 +1,4 @@
-// Obstacles mode: four whole-block bridging tiers (Phase 3).
+// Obstacles mode: seven whole-block bridging tiers.
 //
 // These are ordinary course definitions plus `mode:'obstacles'`, integer `buildBounds`, `par` and `timeLimit`.
 // The movement tests build each crossing with real placement rays.
@@ -63,6 +63,49 @@ const DEFINITIONS=[
         L.wall({f,l:x,fl:2,wl:2,y0:-4,y1:y-1});
         L.ceil({f,l:x,fl:2,wl:2,y0:y+2,y1:9});
       }
+    }}),
+
+  // Either flank works. The second buttress leaves a raised central exit.
+  obstacleCourse({id:'obs-5',name:'Split Current',difficulty:'Master',estimate:'3 min',par:36,timeLimit:210,
+    hints:['Choose either side of the pier. Land on blue.','Return to the middle and stack two blocks over the sill.'],
+    medals:[165,100,52],requires:['obs-4'],buildBounds:{x0:-7,x1:7,y0:-5,y1:6,z0:-36,z1:6},
+    build:L=>{
+      L.next({gap:9,l:-5,wl:10,fl:4,role:'checkpoint'});
+      L.next({gap:10,l:-2,wl:4,fl:5,y:2,role:'finish'});
+      L.wall({f:2,l:-3,fl:6,wl:6,y0:-5,y1:10});
+      for(const l of [-7,1])L.wall({f:16,l,fl:5,wl:6,y0:-5,y1:10});
+      L.wall({f:16,l:-1,fl:2,wl:2,y0:-5,y1:1});
+    }}),
+
+  // A transverse bridge runs behind the first screen and under the gantry.
+  obstacleCourse({id:'obs-6',name:'Crosswind',difficulty:'Insane',estimate:'3 min',par:39,timeLimit:240,
+    hints:['Take the left lane and climb two blocks to blue.','Bridge right under the beam, then turn left through the far gap.'],
+    medals:[190,115,59],requires:['obs-5'],buildBounds:{x0:-10,x1:10,y0:-5,y1:7,z0:-37,z1:6},
+    build:L=>{
+      L.next({gap:8,l:-8,wl:4,fl:5,y:2,role:'checkpoint'});
+      L.frame(-4,-14,'E').next({gap:8,l:-2,wl:4,fl:4,y:2});
+      L.frame(0,-16,'N').next({gap:10,l:-2,wl:5,fl:5,y:2,role:'finish'});
+      L.frame(0,-3,'N');
+      L.wall({f:3,l:-4,fl:5,wl:14,y0:-5,y1:11});
+      L.wall({f:5,l:-10,fl:1,wl:6,y0:-5,y1:1});
+      L.ceil({f:8,l:-3,fl:6,wl:6,y0:4,y1:11});
+      L.wall({f:14,l:-10,fl:3,wl:15,y0:-5,y1:11});
+    }}),
+
+  // Leave headroom for towering only between the low galleries.
+  obstacleCourse({id:'obs-7',name:'Crown Ascent',difficulty:'Nightmare',estimate:'4 min',par:40,timeLimit:270,
+    hints:['Stay low on the right. Stack three after the roof, then drop to blue.','Go left under the arch. Stack four in the open and cut right to gold.'],
+    medals:[210,125,65],requires:['obs-6'],buildBounds:{x0:-7,x1:7,y0:-5,y1:7,z0:-46,z1:6},
+    build:L=>{
+      L.next({gap:9,l:1,wl:4,fl:3,y:3});
+      L.next({gap:6,l:-4,wl:8,fl:4,role:'checkpoint'});
+      L.next({gap:11,l:-2,wl:5,fl:5,y:4,role:'finish'});
+      L.wall({f:1,l:-7,fl:5,wl:9,y0:-5,y1:11});
+      L.ceil({f:1,l:2,fl:3,wl:5,y0:2,y1:11});
+      L.wall({f:7,l:-7,fl:1,wl:14,y0:-5,y1:2});
+      L.wall({f:23,l:-2,fl:4,wl:9,y0:-5,y1:11});
+      L.ceil({f:23,l:-7,fl:3,wl:5,y0:2,y1:11});
+      L.wall({f:30,l:-7,fl:1,wl:14,y0:-5,y1:3});
     }})
 ];
 

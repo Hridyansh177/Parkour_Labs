@@ -39,7 +39,7 @@ function rhythmHud(id){
 }
 // Cache HUD nodes once. Only update a value when its displayed precision changes.
 const runUI={};
-for(const id of ['trialMotion','runName','bestTime','pace','limit','runRules','checkCount','routePct','routeFill','velocity','fallCount','ghostPace'])
+for(const id of ['trialMotion','runName','bestTime','pace','paceTrack','paceFill','limit','runRules','checkCount','routePct','routeFill','velocity','fallCount','ghostPace'])
  runUI[id]=document.getElementById(id);
 function hudText(el,value){
  if(el.textContent!==value)el.textContent=value;
@@ -47,13 +47,13 @@ function hudText(el,value){
 function hudMarkup(el,value){
  if(el._html!==value){el._html=value;el.innerHTML=value}
 }
-let medalTarget=null,lastHint='',hintUntil=0,lastProgress=-1;
+let lastBudget=-1,medalTarget=null,lastHint='',hintUntil=0,lastProgress=-1;
 function setupHud(c,key){
  hud.classList.toggle('minimal',!!S.minimalHud);
  hud.classList.toggle('obstacle',!!G.obs);
  hud.classList.toggle('limited',G.rules.lives<Infinity);
  hud.classList.toggle('trial',!!G.trial);
- hudText(runUI.runName,G.trial?'':c.name);
+ hudText(runUI.runName,G.trial?'':c.remix?.day?'Daily challenge · '+c.remix.day:c.name);
  const best=PR.best[key];
  hudText(runUI.bestTime,G.trial||best===undefined?'':'PB '+fmt(best));
  const mods=c.remix?MODIFIER_IDS.filter(k=>c.remix.mods[k]).map(k=>MODIFIERS[k].label).join(' · '):'';
@@ -63,6 +63,14 @@ function setupHud(c,key){
   const i=c.medals.findIndex(t=>(best??Infinity)>t);
   if(i>=0)medalTarget={name:['Bronze','Silver','Gold'][i],time:c.medals[i]};
  }
+ // After gold, race the PB. Generated courses use the same clock for repeat runs.
+ if(!medalTarget&&!G.lesson&&!G.trial&&!G.obs&&!G.manual&&best>0&&(c.remix||G.tab==='campaign'&&c.medals&&!LIBRARY_COURSES.includes(c))){
+  medalTarget={name:'Beat PB',time:best};
+  hudText(runUI.bestTime,'');
+ }
+ lastBudget=-1;
+ runUI.paceTrack.hidden=true;
+ runUI.pace.style.color='';
  lastHint='';hintUntil=0;lastProgress=-1;
  hudSchedule.info=hudSchedule.timer=hudSchedule.keys=-Infinity;
 }
@@ -91,6 +99,13 @@ function updateRunHud(c,p){
  let pace='';
  if(medalTarget){
   const left=medalTarget.time-G.t;
+  const budget=S.medalPace===false?-1:Math.max(0,Math.min(100,Math.ceil(100*left/medalTarget.time)));
+  if(budget!==lastBudget){
+   lastBudget=budget;
+   runUI.paceTrack.hidden=budget<0;
+   if(budget>=0)runUI.paceFill.style.transform='scaleX('+budget/100+')';
+   runUI.pace.style.color=budget<0?'':budget===0?'#ffac94':budget<=20?'#ffce68':'#abead3';
+  }
   pace=medalTarget.name+' · '+fmt(medalTarget.time);
   if(S.medalPace!==false&&G.t>0)pace+='  /  '+Math.abs(left).toFixed(1)+(left>=0?'s left':'s over');
  }else if(G.lesson)pace=G.t<60?'Goal  /  60s':'Keep going · No time limit';

@@ -43,7 +43,7 @@ const DEV_COURSES=DEV?(await import('./dev-courses.js')).DEV_COURSES:[];
 let generateRemix,remixId,mixedId,obstacleLayout,compileMixed,classicThemes,themeForSeed,mixedScenery;
 let trials=[],trialRun,createCourse,checkpoint,courseData,practiceRows,createPractice;
 let obstacleThemes,obstacleScenery,OBSTACLE_COURSES=[];
-let openLobby;
+let openLobby,trialsHome,remixHome,remixScenery,courseHome;
 const modeImports={
  multiplayer:async()=>{
   const lobby=await import('../multiplayer/lobby.js');
@@ -51,15 +51,16 @@ const modeImports={
   openLobby=lobby.openLobby;
  },
  trials:async()=>{
-  ({courses:trials,createRace:trialRun,createCourse,checkpoint,courseData,practiceRows,createPractice}=await import('./mcc28.js'));
+  [{courses:trials,createRace:trialRun,createCourse,checkpoint,courseData,practiceRows,createPractice},{trialsHome}]=await Promise.all([import('./mcc28.js'),import('./trials-menu.js')]);
  },
  remix:async()=>{
-  [{generateClassic:generateRemix,classicId:remixId},{mixedId,obstacleLayout,compileMixed},{classicThemes,themeForSeed,mixedScenery}]=await Promise.all([
-   import('./remix.js'),import('./mixed.js'),import('./mixed-scenery.js')]);
+  [{generateClassic:generateRemix,classicId:remixId},{mixedId,obstacleLayout,compileMixed},{classicThemes,themeForSeed,mixedScenery},{remixHome,remixScenery}]=await Promise.all([
+   import('./remix.js'),import('./mixed.js'),import('./mixed-scenery.js'),import('./remix-menu.js')]);
  },
+ custom:async()=>{({courseHome}=await import('./course-menu.js'))},
  obstacles:async()=>{
-  [{createBuilder,BUILD},{obstacleThemes,obstacleScenery},{OBSTACLE_COURSES}]=await Promise.all([
-   import('./building.js'),import('./obstacle-scenery.js'),import('./obstacle-courses.js')]);
+  [{createBuilder,BUILD},{obstacleThemes,obstacleScenery},{OBSTACLE_COURSES},{courseHome}]=await Promise.all([
+   import('./building.js'),import('./obstacle-scenery.js'),import('./obstacle-courses.js'),import('./course-menu.js')]);
  }
 };
 // Four new routes per chapter. Practice retains its original records.
@@ -235,6 +236,7 @@ function resetProgress(){
 }
 
 export {
+  trialsHome, remixHome, remixScenery, courseHome,
   B, BUILD, CHAPTERS, COURSES, CUSTOM, DEV, DEV_COURSES,
   G, L, MAT, OBSTACLE_COURSES, PLAYTEST, PR, PRACTICE,
   PS, QS, REMIX, S, TICK, TM, bestKey,

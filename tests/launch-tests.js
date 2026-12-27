@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
-import {daily,routeQuery,readRoute,awards,backup,restore,recordRun} from '../src/launch.js';
+import {dailyProgress,daily,routeQuery,readRoute,awards,backup,restore,recordRun} from '../src/launch.js';
+const history={'2026-12-29':10,'2026-12-31':9,'2027-01-01':8};
+assert.equal(dailyProgress(history,'2027-01-02').streak,2);
+assert.equal(dailyProgress(history,'2027-01-03').streak,0);
+for(const time of [8,7])recordRun({daily:history,done:{},best:{}},{mode:'remix',day:'2027-01-02',time});
+const week=dailyProgress(history,'2027-01-02');
+assert.equal(week.streak,3);
+assert.equal(history['2027-01-02'],7);
+assert.equal(week.days.length,7);
+assert.equal(week.days[6].done,true);
 const today=daily('2026-12-25');
 assert.deepEqual(today,daily('2026-12-25'));
 assert.notEqual(today.seed,daily('2026-12-26').seed);

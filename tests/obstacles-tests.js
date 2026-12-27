@@ -103,16 +103,16 @@ for(const c of OBSTACLE_COURSES){
   ok(`${c.id}: medals strictly decrease`,c.medals[0]>c.medals[1]&&c.medals[1]>c.medals[2],c.medals.join(','));
 }
 
-ok('exactly four courses, ids obs-1..obs-4, mode obstacles, category course',
-  OBSTACLE_COURSES.length===4&&OBSTACLE_COURSES.map(c=>c.id).join()==='obs-1,obs-2,obs-3,obs-4'
+ok('seven courses, ids obs-1..obs-7, mode obstacles, category course',
+  OBSTACLE_COURSES.length===7&&OBSTACLE_COURSES.map(c=>c.id).join()==='obs-1,obs-2,obs-3,obs-4,obs-5,obs-6,obs-7'
   &&OBSTACLE_COURSES.every(c=>c.mode==='obstacles'&&c.category==='course'));
-ok('difficulties run Beginner → Intermediate → Advanced → Expert',
-  OBSTACLE_COURSES.map(c=>c.difficulty).join()==='Beginner,Intermediate,Advanced,Expert');
+ok('difficulties run Beginner through Nightmare',
+  OBSTACLE_COURSES.map(c=>c.difficulty).join()==='Beginner,Intermediate,Advanced,Expert,Master,Insane,Nightmare');
 ok('ids are unique and chain via requires',
-  new Set(OBSTACLE_COURSES.map(c=>c.id)).size===4
+  new Set(OBSTACLE_COURSES.map(c=>c.id)).size===7
   &&OBSTACLE_COURSES.every((c,i)=>i===0?c.requires.length===0:c.requires.length===1&&c.requires[0]===OBSTACLE_COURSES[i-1].id));
-ok('one checkpoint midway on obs-3 and obs-4 only',
-  OBSTACLE_COURSES.filter(c=>c.id==='obs-3'||c.id==='obs-4').every(c=>buildCourse(c).checkpoints.length===1)
+ok('one checkpoint midway from obs-3 onward',
+  OBSTACLE_COURSES.slice(2).every(c=>buildCourse(c).checkpoints.length===1)
   &&OBSTACLE_COURSES.filter(c=>c.id==='obs-1'||c.id==='obs-2').every(c=>buildCourse(c).checkpoints.length===0));
 
 const [bend,weave,climb,lock]=OBSTACLE_COURSES.map(buildCourse);
@@ -121,7 +121,7 @@ const walls=weave.solids.filter(p=>p.kind==='wall');
 ok('alternate sides of three canyon fins',walls.length===3&&walls.every((p,i)=>p.w>=8&&p.x*(i%2?1:-1)>0));
 ok('climb, drop to the checkpoint, then climb out',routeOf(OBSTACLE_COURSES[2]).map(p=>p.y).join()==='0,3,0,3');
 ok('two distinct window heights',lock.solids.filter(p=>p.kind==='ceiling').map(p=>p.y-p.th).join()==='2,4');
-ok('bounded static course sizes',[bend,weave,climb,lock].every(w=>w.solids.length<=12));
+ok('bounded static course sizes',OBSTACLE_COURSES.map(buildCourse).every(w=>w.solids.length<=12));
 
 import {createRuntime} from '../src/mechanics.js';
 import {createState,tick} from '../src/physics.js';
@@ -129,7 +129,7 @@ import {createBuilder} from '../src/building.js';
 
 // Walk each line at sneak speed. Build against the previous block's exposed
 // face, or jump and place beneath the feet. Never inject blocks or positions.
-function crossing(c,restart){
+function crossing(c,restart,side=1){
   const level=buildCourse(c),{world,env}=createRuntime(level),start=restart?level.checkpoints[0]:level.start;
   const s=createState(start.x,start.y+.01,start.z),builder=createBuilder({world,bounds:c.buildBounds});
   let ticks=0,blue=restart;
@@ -180,9 +180,23 @@ function crossing(c,restart){
       wait(12);
     }
     line(1.5,-20.5);line(1.5,-23.5);tower(3);line(1.5,-31.5);
-  }else{
+  }else if(c.id==='obs-4'){
     if(!restart){line(-1.5,-1.5);line(-1.5,-12.5)}
     line(2.5,-12.5);tower(2);line(2.5,-25.5);
+  }else if(c.id==='obs-5'){
+    if(!restart){line(side*1.5,-1.5);line(side*3.5,-1.5);line(side*3.5,-13.5)}
+    line(.5,-13.5);tower(2);line(.5,-27.5);
+  }else if(c.id==='obs-6'){
+    if(!restart){line(-1.5,-1.5);line(-5.5,-1.5);tower(2);line(-5.5,-13.5)}
+    line(5.5,-13.5);line(5.5,-22.5);line(.5,-22.5);line(.5,-27.5);
+  }else if(c.id==='obs-7'){
+    if(!restart){
+      line(2.5,-1.5);line(2.5,-8.5);tower(3);line(2.5,-20.5);
+      for(let i=0;i<10;i++)move({f:true});
+      wait(12);
+    }
+    line(-2.5,-23.5);line(-2.5,-31.5);tower(4);
+    line(-2.5,-34.5);line(.5,-34.5);line(.5,-38.5);
   }
   return s.on?.t==='finish'&&builder.count()>0&&(blue||!level.checkpoints.length);
 }
@@ -191,9 +205,11 @@ for(const c of OBSTACLE_COURSES){
   if(buildCourse(c).checkpoints.length)ok(c.id+' finishes after losing all wool at respawn',crossing(c,true));
 }
 
+ok('Split Current also clears via the left lane',crossing(OBSTACLE_COURSES[4],false,-1));
+
 // Rendering must leave the entire legal building volume unobstructed.
 const {obstacleThemes,obstacleScenery}=await import('../src/obstacle-scenery.js');
-ok('every bridging tier has a distinct biome',new Set(OBSTACLE_COURSES.map(c=>obstacleThemes[c.id].name)).size===4);
+ok('every bridging tier has a distinct biome',new Set(OBSTACLE_COURSES.map(c=>obstacleThemes[c.id].name)).size===7);
 for(const c of OBSTACLE_COURSES){
   const before=JSON.stringify(c),b=c.buildBounds;
   const low=obstacleScenery(c,false),full=obstacleScenery(c,true);

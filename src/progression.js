@@ -6,7 +6,7 @@ const ranks=[
  [65,'Grandmaster','#ff897c'],[80,'Elite','#ff9dda'],[99,'Legend','#ff617e'],[100,'Mythic','#ffe486']
 ];
 const campaign=[40,60,80,100,120],classic=[25,40,55,70,90,110,130];
-const mixed=[40,60,80,105,135,165,200],obstacles=[50,80,115,150];
+const mixed=[40,60,80,105,135,165,200],obstacles=[50,80,115,150,180,215,250];
 export const maxPrestige=10;
 // Level 1 takes 100 XP. Each subsequent level costs 20 more.
 export const levelFloor=level=>(level-1)*(100+10*(level-2));
@@ -22,7 +22,7 @@ function baseXP(run){
  const rank=Math.max(0,RANKS.indexOf(run.difficulty));
  switch(run.mode){
   case 'campaign':return campaign[Math.min(4,rank)];
-  case 'obstacles':return obstacles[Math.min(3,rank)];
+  case 'obstacles':return obstacles[rank];
   case 'remix':return (run.mixed?mixed:classic)[rank];
   case 'trials':return Number.isFinite(run.score)&&run.score>0&&run.score<=90?run.score*5:0;
   default:return 0;
@@ -36,7 +36,7 @@ export function createProgress(save,courses=[],trialScore=0){
  for(const c of courses)if(save.done[c.id]||save.best[c.id]!==undefined)
   p.xp+=baseXP({mode:'campaign',difficulty:c.difficulty});
  for(const id of Object.keys(save.best)){
-  const obs=/^obs-([1-4])@routes2$/.exec(id);
+  const obs=/^obs-([1-7])@routes2$/.exec(id);
   if(obs)p.xp+=obstacles[Number(obs[1])-1];
   const rx=/^remix-([biaemn])-.+-(classic|mixed\d+-[a-z0-9]+)$/.exec(id);
   // Intermediate and Insane share 'i' in old IDs. Use the lower verified value.

@@ -37,6 +37,8 @@ test('staging accepts one HTTPS origin, disables ranked and drains before closin
   const origin = 'http://127.0.0.1:' + port;
   const url = 'ws://127.0.0.1:' + port + PATH;
   assert.equal((await fetch(origin + '/health')).status, 200);
+  const missing = new WebSocket(url);
+  await assert.rejects(once(missing, 'open'), /403/);
   const bad = new WebSocket(url, { origin: 'https://other.example' });
   await assert.rejects(once(bad, 'open'), /403/);
   const socket = new WebSocket(url, { origin: 'https://game.example' });

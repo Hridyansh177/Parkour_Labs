@@ -138,3 +138,29 @@
  .mpPodium .mpPortrait{width:48px;height:60px}
  .mpStandings .mpPlaces li{gap:4px;padding:3px;font-size:12px}
 }
+
+.mpHome.mpJoined :is(.homeBar,.arenaArt,.arenaCopy strong,#seaMotion){display:none}
+.mpHome.home{border:0;background:transparent}
+.mpHome.home .arenaHero{box-sizing:border-box;position:relative;isolation:isolate;overflow:hidden;border-radius:6px;padding:clamp(24px,3vw,44px);min-height:clamp(230px,23vw,310px);display:flex;align-items:center;background:#181931}
+.arenaArt,.arenaHero:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.mpHome.home .arenaHero:after{content:"";background:linear-gradient(90deg,#10132efc 2%,#191c3dcc 33%,transparent 65%)}
+.mpHome.home .arenaCopy{width:min(42%,400px)}
+.arenaCopy strong{font:bold 13px monospace;color:#ffda83;letter-spacing:1px}
+.mpHome.home h2{font:900 clamp(32px,3.5vw,52px)/1.1 system-ui;letter-spacing:-.055em;margin:9px 0}
+.mpHome.home h2:before{display:none}
+.mpHome.home .mpIntro{margin:0;color:#edf4f2}
+.mpHome.home>header,.mpHome.home #mpEntry,.mpHome.home #mpNotice{max-width:920px;margin:12px auto}
+.mpHome.home #mpEntry{display:grid;grid-template-columns:1fr 1fr;gap:0 5%}
+.mpHome.home .mpJoinRow{grid-column:2;grid-row:1;border:0;margin:0;padding:0}
+.mpHome.home #mpNameHelp,.mpHome.home #mpCreate{grid-column:1}
+.mpHome.home #mpRanked{grid-column:2;grid-row:2/4}
+@media(max-width:760px){
+ .mpHome.home #mpEntry{display:block}
+ .mpHome.home .mpJoinRow{margin-top:20px}
+ .mpHome.home .arenaCopy{width:78%}
+ .mpHome.home .arenaHero:after{background:linear-gradient(90deg,#10132efc,#10132eaa 70%,transparent)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .mpHome.home .arenaHero:not(.still) .raceLights{animation:raceBlink 2.5s steps(4) infinite alternate}
+}
+@keyframes raceBlink{to{opacity:.42}}

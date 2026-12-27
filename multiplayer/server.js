@@ -10,8 +10,18 @@ const host = '127.0.0.1';
 const localOrigins = new Set([8080, 8081].flatMap(port =>
   ['localhost', host].map(name => 'http://' + name + ':' + port)));
 
+export function deliver(ws, type, fields) {
+  if (ws.readyState !== WebSocket.OPEN) return;
+  // Check the hard ceiling even when snapshots are the only outgoing messages.
+  const queued = ws.bufferedAmount;
+  if (queued > 16384) return ws.terminate();
+  if (type === 'snapshot' && queued > 8192) return;
+  ws.send(JSON.stringify({ v: VERSION, type, ...fields }));
+  if (type === 'left' && fields.reason === 'REPLACED') ws.close(1000, 'REPLACED');
+}
+
 export function createService({ helloMs = 5000, capacity = 64, graceMs = 15000, heartbeatMs = 15000,
-  bindHost = host, origins = localOrigins, ranked = false, ledgerPath, serveGame, checkOrigin } = {}) {
+  bindHost = host, origins = localOrigins, ranked = false, ledgerPath, serveGame, checkOrigin, requireOrigin = false } = {}) {
   const allowedOrigins = new Set(origins);
   const started = performance.now();
   const now = () => performance.now() - started;
@@ -32,18 +42,12 @@ export function createService({ helloMs = 5000, capacity = 64, graceMs = 15000, 
     const reject = status => socket.end('HTTP/1.1 ' + status + '\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     if (req.url !== PATH) return reject('404 Not Found');
     // Non-browser loopback probes have no Origin. Browser origins are explicit.
+    if (requireOrigin && !req.headers.origin) return reject('403 Forbidden');
     if (checkOrigin ? !checkOrigin(req.headers.origin) : req.headers.origin !== undefined && !allowedOrigins.has(req.headers.origin)) return reject('403 Forbidden');
     if (stopping || sockets.clients.size >= capacity) return reject('503 Service Unavailable');
     sockets.handleUpgrade(req, socket, head, ws => sockets.emit('connection', ws));
   });
 
-  function deliver(ws, type, fields) {
-    if (ws.readyState !== WebSocket.OPEN) return;
-    if (type === 'snapshot' && ws.bufferedAmount > 8192) return;
-    if (ws.bufferedAmount > 16384) return ws.terminate();
-    ws.send(JSON.stringify({ v: VERSION, type, ...fields }));
-    if (type === 'left' && fields.reason === 'REPLACED') ws.close(1000, 'REPLACED');
-  }
   const rooms = createRooms({ send: deliver, graceMs, now, onRankedResult: result => queue.result(result) });
   const queue = createRanked({ send: deliver, now, enabled: ranked === true, ledgerPath,
     start: (players, courseId) => !draining && rooms.startRanked(players, courseId) });

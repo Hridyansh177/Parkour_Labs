@@ -1,6 +1,7 @@
 import { identityPortrait, identityDetails } from '../src/identity.js';
 
 const errors = {
+  DRAINING: 'The race server is restarting. Try again in a few minutes.',
   PREVIEW_ACTIVE: 'This room is racing. Try again after the race.',
   NOT_READY: 'At least two players must be connected and everyone must be ready.',
   CAMPAIGN_ONLY: 'Choose Campaign to try the movement preview.',
@@ -289,6 +290,7 @@ export function mountLobby({local=true,root,send,leave,back,inviteCode,inviteURL
     get('Entry').hidden = inRoom;
     get('Room').hidden = !inRoom;
     root.classList.toggle('mpJoined',inRoom);
+    if (root.classList.contains('mpHome')) root.classList.toggle('home',!inRoom);
     get('Title').textContent = inRoom ? 'Private lobby' : 'Private rooms';
     get('Manual').hidden = true;
     if (inRoom) get('Title').focus();

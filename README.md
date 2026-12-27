@@ -29,7 +29,7 @@ Tutorial runs leave records, rewards and Campaign statistics alone. New profiles
 | Campaign | Learn movement on handcrafted routes, earn medals and compare checkpoint splits. |
 | Remix | Generate Classic or Mixed courses across seven difficulties. Copy a seed link or race the daily challenge. |
 | Parkour Trials | Choose bonus paths and an ending against the clock, or practice individual challenges. |
-| Obstacles | Place wool and bridge across gaps. Adjust placement assistance in Settings. |
+| Obstacles | Bridge across seven courses from Beginner to Nightmare using unlimited wool. Adjust placement assistance in Settings. |
 | [Course Builder](http://localhost:8080/editor.html) | Design and play custom courses locally. |
 
 ## Default controls
@@ -67,6 +67,7 @@ The workflow stages only the built browser assets in a fresh `_site/` directory.
 | --- | --- |
 | `npm test` | Run the main automated suite. |
 | `npm run test:resources` | Check rendering resources, skins, camera and scenery. |
+| `npm run test:readiness` | Run performance, launch, release and multiplayer checks after installing multiplayer dependencies. |
 | `npm run test:performance` | Run automated performance checks. Measure browser FPS separately. |
 | `npm run build` | Generate the release in `scripts/release/`. |
 | `npm run preview` | Serve the build at [localhost:8081](http://localhost:8081/). |

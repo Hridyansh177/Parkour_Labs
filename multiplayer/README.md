@@ -62,7 +62,7 @@ After welcome, send `createRoom` with a name or `joinRoom` with name and code. A
 - Bind only to IPv4 loopback. Browser origins are limited to HTTP localhost and 127.0.0.1 on ports 8080 and 8081. Local command-line probes may omit Origin.
 - Allow 64 concurrent sockets. Accept text JSON up to 4 KiB, with a burst of 16 messages and refill of 10 per second. These limits cover handshakes, clock probes and lobby commands.
 - One transport heartbeat checks all connections every 15 seconds. Closing the service requests graceful disconnects and bounds the wait for stalled peers.
-- The staging files in deploy/ are unverified. Public accounts and public ranked play are unavailable.
+- The staging suite checks the asset list, origin policy, ranked rejection and shutdown on loopback. Follow [the staging guide](deploy/README.md) to check the proxy and certificates before inviting players. Public accounts and public ranked play are unavailable.
 
 ## Racing
 
