@@ -1,4 +1,17 @@
-# Private multiplayer staging
+# Private multiplayer hosting
+
+## GitHub Pages and Render
+
+The repository [Blueprint](../../render.yaml) prepares one free Singapore web service for private rooms. The browser game stays on GitHub Pages. The Pages client still needs the assigned endpoint before online play can open. Local development continues to use `npm run multiplayer`.
+
+1. After pushing the Blueprint, create a Render Blueprint from the repository's main branch. Keep the repository root as the working directory for shared course and physics imports. Confirm one free web service before applying.
+2. Keep `GAME_HOST=hridyansh177.github.io`. Browser origins omit the project path. Use the actual game URL including `/Parkour_Labs/` for invites.
+3. Check `https://<assigned-host>/health` for HTTP 200, status `ok` and a matching client build. The WebSocket address is `wss://<assigned-host>/v1/play`. Render handles TLS. Both endpoints share the assigned port.
+4. Deploy server updates manually between sessions. Keep the Pages and server protocol builds compatible. Shutdown allows up to 295 seconds for active races. Restarts clear in-memory rooms. Keep a single instance.
+
+The [free service](https://render.com/docs/free) can sleep after inactivity. Allow for wake-up when opening multiplayer. Avoid background polling during solo play. The origin check limits browser access and provides no player authentication. Ranked and verified scores remain outside this deployment.
+
+## Docker staging
 
 This is a single-host rehearsal. One Node 24 process owns all in-memory rooms. Caddy terminates HTTPS, serves the browser files selected by the release graph and proxies same-origin WebSocket upgrades on `/v1/play`. Only Caddy publishes ports. The game still loads Three.js from its existing CDN. The development board API is absent. Ranked is disabled in the launcher and has no environment override.
 

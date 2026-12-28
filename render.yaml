@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: parkour-lab-races
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: "off"
+    # Keep the repository root so the race worker can import shared src modules.
+    buildCommand: npm ci --prefix multiplayer --omit=dev --ignore-scripts --no-audit --no-fund
+    startCommand: node multiplayer/deploy/render.js
+    healthCheckPath: /health
+    maxShutdownDelaySeconds: 300
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: GAME_HOST
+        value: hridyansh177.github.io

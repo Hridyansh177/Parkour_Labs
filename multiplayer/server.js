@@ -21,7 +21,8 @@ export function deliver(ws, type, fields) {
 }
 
 export function createService({ helloMs = 5000, capacity = 64, graceMs = 15000, heartbeatMs = 15000,
-  bindHost = host, origins = localOrigins, ranked = false, ledgerPath, serveGame, checkOrigin, requireOrigin = false } = {}) {
+  bindHost = host, origins = localOrigins, ranked = false, ledgerPath, serveGame, checkOrigin, requireOrigin = false,
+  healthCors = false } = {}) {
   const allowedOrigins = new Set(origins);
   const started = performance.now();
   const now = () => performance.now() - started;
@@ -33,6 +34,10 @@ export function createService({ helloMs = 5000, capacity = 64, graceMs = 15000, 
   const server = createServer({ headersTimeout: 5000, requestTimeout: 10000 }, (req, res) => {
     if (serveGame) return serveGame(req, res);
     if (req.method !== 'GET' || req.url !== '/health') return res.writeHead(404).end();
+    if (healthCors) {
+      res.setHeader('Vary', 'Origin');
+      if (allowedOrigins.has(req.headers.origin)) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+    }
     res.writeHead(draining ? 503 : 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({ status: draining ? 'draining' : 'ok', v: VERSION, build: BUILD,
       tickRate: TICK_RATE, serverTick: tick(now()), connections: sockets.clients.size }));
