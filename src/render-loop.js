@@ -1,8 +1,8 @@
 // One animation loop owns the fixed-step accumulator and render scheduling.
 import {
   R, SHADOW_INTERVAL, UI, backdrop, builder, cam, cameraMotion,
-  cameraRange, circuit, clouds, deg, followPlayer, hand, handTemp,
-  impacts, invalidateScene, lowGraphics, player, poseBuildingHand, reducedMotion, rt,
+  cameraRange, circuit, drawAtmosphere, deg, followPlayer, hand, handTemp,
+  impacts, invalidateScene, player, poseBuildingHand, reducedMotion, rt,
   runner, runnerMotion, scene, shouldPaint, showBuildTarget, sun, swingBreak,
   swingStart, tpv, trailView, woolOutline
 } from './world-renderer.js';
@@ -16,10 +16,12 @@ import { thirdPersonDistance } from './java-camera.js';
 import { hudSchedule, hudText, measureFrames, updateRunHud } from './run-hud.js';
 import { formatClock, formatTier } from './obstacle-run.js';
 import { keyRows, overlayLines } from './practice-hud.js';
+import { fallTransition } from './world-effects.js';
 
 let acc=0;
 export function resetClock(){acc=0}
 export function createRenderLoop({ trialResult, tick }){
+const fade=fallTransition(document.getElementById('fallFade'));
 let last=performance.now(),shadowClock=0;
 const _dir=new THREE.Vector3(),_camA=new THREE.Vector3();
 const handTan=Math.tan(35*deg);
@@ -43,7 +45,7 @@ function updateKeys(){
 function show(el,on){if(el._on!==on){el._on=on;el.style.display=on?'block':'none'}}
 function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d=Math.min(elapsed,.5);last=now;
  if(document.hidden)return;
- if(viewer)return replayFrame(d);
+ if(viewer){fade(null);return replayFrame(d)}
  if(!G.paused&&G.trial&&!G.trial.practice&&G.run){
   const before=G.trial.remaining;
   G.trial.advance(elapsed);G.t=900-G.trial.remaining;
@@ -133,8 +135,8 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d
    if(onK)updateKeys()}
  }
  impacts.update(d,active&&!reducedMotion.matches);
- clouds.follow(cam,lowGraphics());
- if(backdrop)for(const m of backdrop.batches)m.visible=cam.position.y>backdrop.base+.2;
+ drawAtmosphere(d,active,p);
+ fade(backdrop,p.y,cam.position.y,d,active,reducedMotion.matches);
  circuit?.prepare();
  R.render(scene,cam)}
 addEventListener('pagehide',()=>stopPlay(true));

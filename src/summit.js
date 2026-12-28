@@ -15,12 +15,25 @@ export function archiveSummit(p){
 export function summitScene(box,detail,solids){
  const rock='424c68',slate='687b99',snow='e8f5ff',blue='6fc6e6',red='eb4434',gold='ffd16b';
  const finish=solids.find(p=>p.t==='finish');
- box(0,-16,-12,180,2,180,'839fb6');
+ box(0,-16,-12,180,2,180,'20385b');
+ // A fault in the glacier under the climbing line. Jagged banks and
+ // thin blue strata reveal the drop without a bright sheet of snow.
+ const banks=detail?5:4,span=40/banks;
+ for(let i=0;i<banks;i++){
+  const z=5.5-(i+.5)*span,split=Math.round(Math.sin(i*1.4)*3);
+  for(const side of [-1,1]){
+   const width=12+(i*5+side+1)%4,x=split+side*(width/2+2.85);
+   const h=2.8+(i*7+side+1)%5;
+   box(x,-14,z,width,h,span-.01,'37557e');
+   if(detail)box(x,h-14,z,width+.14,.47,span-.02,'769cba');
+   if(detail)box(x-side*(width*.5),h-15.1,z,.13,.23,span-.13,'66b6d0');
+  }
+ }
  function peak(x,z,h,w){
   // Stagger neighboring snow lines so overlapping ridges never share a top face.
   h+=x*.021;
-  box(x,-14,z,w,h+6,w,rock);
-  box(x,h-8,z,w*.78,5,w*.78,slate);
+  box(x,-14,z,w,h+(detail?6:11),w,rock);
+  if(detail)box(x,h-8,z,w*.78,5,w*.78,slate);
   box(x,h-3,z,w*.79,2,w*.79,snow);
   box(x,h-1,z,w*.48,3,w*.48,snow);
  }
@@ -60,7 +73,7 @@ export function summitScene(box,detail,solids){
  box(x,finish.y+.55,z,.72,.42,.72,snow);
  flag(x,finish.y+.97,z);
  if(!detail)return;
- for(let i=0;i<9;i++)peak(i*8-35,-66,18+(i*7)%16,12);
+ for(let i=0;i<6;i++)peak(i*12-35,-66,18+(i*7)%16,12);
  for(let i=0;i<13;i++){
   const a=2*Math.PI*i/13,cx=29*Math.cos(a),cz=-12+29*Math.sin(a),y=6.25+i%4;
   box(cx,y,cz,11,.58,4,'ccddec');

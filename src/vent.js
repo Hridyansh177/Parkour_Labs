@@ -14,6 +14,21 @@ export function archiveVent(p){
 export function ventScene(box,detail){
  const dark='243140',steel='566471',rust='ad4733',gold='ffb134',cream='ffe2a1';
  box(10,-13,-14,170,1,170,dark);
+ // Lower utility runs cross the open shaft under the exposed duct.
+ // Stagger the two heights so the return pipe passes under the feed.
+ for(const [x,c] of [[6.5,rust],[7.6,'397782']]){
+  box(x,-9.55,-19,.74,.74,24,c);
+  if(detail)for(const z of [-9,-16,-23,-30])box(x,-9.62,z,.88,.88,.38,steel);
+ }
+ for(const z of [-18,-26]){
+  box(10,-10.9,z,29,.78,.9,'374759');
+  if(detail)for(const x of [3,16])box(x,-12,z,.62,1.1,.72,steel);
+  box(7.05,-10.12,z,1.65,.57,.52,steel);
+ }
+ if(detail)for(const z of [-10,-22,-29]){
+  box(7,-12,z,2.8,2.4,.5,dark);
+  box(7,-9.6,z,2.8,.44,.19,steel);
+ }
  // Floor lights at both low openings. A mint threshold marks headroom
  // returning, leaving the striped gold launch edges unambiguous.
  for(const [x,z] of [[0,-2.96],[11.5,-7.46]]){
@@ -29,9 +44,10 @@ export function ventScene(box,detail){
   box(x,bottom-.4,z,w,.4,d,rust);
   if(detail)for(let j=0;j<3;j++)box(x,bottom-2-j*3,z,w+.04,.45,d+.04,j===1?cream:dark,j===1);
  }
- for(let i=0;i<8;i++){
-  box(7.8,0,-6.81+i*.375,.33,.014,.375,i%2?dark:gold);
-  box(10.19+i*.375,0,-14.3,.375,.014,.33,i%2?dark:gold);
+ const stripe=detail?.375:.75;
+ for(let i=0;i<3/stripe;i++){
+  box(7.8,0,-6.9975+(i+.5)*stripe,.33,.014,stripe,i%2?dark:gold);
+  box(10.0025+(i+.5)*stripe,0,-14.3,stripe,.014,.33,i%2?dark:gold);
  }
  // A suspended elbow spans the alley. Bands and brackets break up the underside.
  for(const z of [-16.3,-19,-21.7]){

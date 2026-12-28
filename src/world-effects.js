@@ -1,4 +1,148 @@
 // Render-only effects. No moving camera, additional lights or collision boxes.
+// Fade by depth on the way down and by time on return. Never delay input.
+export function fallTransition(layer){
+ let opacity=0,tint;
+ return (backdrop,y,eyeY,dt,active,reduced)=>{
+  let next=0;
+  if(active&&backdrop?.fadeY!==undefined){
+   const depth=backdrop.fadeY-y;
+   if(depth>-.9){
+    const t=Math.min(1,Math.max((depth+.9)/1.5,1-(eyeY-backdrop.fadeY-.2)/1.2));
+    next=t*t*(3-2*t);
+    if(tint!==backdrop.basinTint){
+     tint=backdrop.basinTint;
+     layer.style.setProperty('--basin','#'+tint);
+    }
+   }else if(!reduced&&opacity>0)next=Math.max(0,opacity-dt/.12);
+  }
+  if(next!==opacity){
+   opacity=next;
+   layer.style.opacity=String(opacity);
+  }
+ };
+}
+
+// Repaint a single reusable surface at load time. Its markings are pixels,
+// never separate pieces of terrain that could look like jump targets.
+export function basinSurface(THREE,scene,document){
+ let mesh,ctx;
+ const size=512;
+ return (basin,solids,kind,accent,courseSeed)=>{
+  if(!mesh){
+   const canvas=document.createElement('canvas');
+   canvas.width=canvas.height=size;ctx=canvas.getContext('2d');
+   const map=new THREE.CanvasTexture(canvas);
+   map.wrapS=map.wrapT=THREE.RepeatWrapping;
+   map.magFilter=THREE.NearestFilter;
+   const material=new THREE.MeshBasicMaterial({map});
+   mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),material);
+   mesh.rotation.x=-Math.PI/2;
+  }
+  const {x,y,z,w,d,color}=basin;
+  const sx=size/w,sz=size/d;
+  const water=['quay','beacon','delta','spillway','thaw','drift','port','blossom','obs-1','obs-5','intro'].includes(kind);
+  let seed=parseInt(color,16);
+  if(courseSeed)for(const ch of String(courseSeed))seed=Math.imul(seed^ch.charCodeAt(0),16777619);
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  ctx.fillStyle='#'+color;ctx.fillRect(0,0,size,size);
+  // Broad stepped bands reveal the scale of narrower wakes and broken rock.
+  for(let i=0;i<85;i++){
+   let u=Math.floor(rand()*size),v=Math.floor(rand()*size);
+   ctx.fillStyle=i%3?'#02193322':'#85ddd51a';
+   for(let j=0;j<6;j++){
+    ctx.fillRect(u,v,24+Math.floor(rand()*24),6);
+    u+=Math.floor(rand()*13)-6;v+=6;
+   }
+  }
+  for(let i=0;i<1600;i++){
+   ctx.fillStyle=i%4?'#00163042':'#c2faff41';
+   const u=Math.floor(rand()*size),v=Math.floor(rand()*size);
+   ctx.fillRect(u,v,2+Math.floor(rand()*8),water?1:2+Math.floor(rand()*4));
+   if(water&&i%5===0)ctx.fillRect(u+3,v+2,4,1);
+  }
+  paintDepth(ctx,kind,accent,rand,size);
+  // Bake offset, stepped silhouettes into the surface. Higher platforms
+  // cast longer shadows, including when real-time shadows are disabled.
+  ctx.fillStyle='#04162d52';
+  for(const p of solids){
+   if(p.kind!=='platform'||p.y<=y)continue;
+   const drop=p.y-y;
+   ctx.fillRect(Math.round(size/2+(p.x-x-p.w/2-drop*.32)*sx),
+    Math.round(size/2+(p.z-z-p.d/2-drop*.19)*sz),
+    Math.ceil(p.w*sx),Math.ceil(p.d*sz));
+  }
+  // Keep the texel scale of the long Trials course close to Campaign.
+  mesh.material.map.repeat.set(basin.repeatX??1,basin.repeatZ??1);
+  mesh.material.map.needsUpdate=true;
+  mesh.position.set(x,y,z);mesh.scale.set(w,d,1);
+  scene.add(mesh);
+  return mesh;
+ };
+}
+
+// Marks belong to the distant surface, so they have parallax without
+// producing more objects or changing the geometry used for landing.
+function paintDepth(ctx,kind,accent,rand,size){
+ const ink='#06182c66',glow='#'+accent+'88',pale='#caf8fa57';
+ const mark=(x,y,w,h,fill)=>{ctx.fillStyle=fill;ctx.fillRect(x,y,w,h)};
+ const roll=n=>Math.floor(rand()*n);
+ switch(kind){
+  case 'city':case 'orbit':case 'wire':case 'relay':case 'duct':{
+   const space=kind==='orbit';
+   if(space){
+    mark(0,0,size,size,'#030925b0');
+    for(let i=0;i<650;i++)mark(roll(size),roll(size),1,1,i%7?pale:glow);
+   }
+   const step=space?64:kind==='city'?34:48;
+   for(let i=7;i<size;i+=step){
+    mark(i,0,6,size,ink);mark(0,i,size,5,ink);
+    for(let j=2;j<size;j+=step){
+     mark(i+1,j,1,3+roll(10),glow);
+     mark(j,i+3,2+roll(9),1,pale);
+     if(!space)mark(i+8,j+11,7+roll(12),6+roll(10),ink);
+    }
+   }
+   break;
+  }
+  case 'mesa':case 'keep':case 'watcher':case 'obs-2':case 'obs-4':case 'obs-7':
+  case 'skate':case 'frost':case 'obs-3':case 'obs-6':case 'drift':{
+   const ice=['skate','frost','obs-3','obs-6','drift'].includes(kind);
+   const hot=kind==='keep'||kind==='obs-4';
+   for(let i=0;i<46;i++){
+    let x=roll(size),y=roll(size);
+    const sign=roll(2)?1:-1;
+    for(let j=0;j<13;j++){
+     const w=4+roll(6);
+     mark(x-1,y-1,w+2,hot?7:5,ink);
+     mark(x,y,w,hot?4:2,ice?pale:glow);
+     if(hot&&j%3)mark(x+1,y+1,w-1,1,'#ffe089ad');
+     x+=w-2;y+=sign*(roll(5)-1);
+    }
+   }
+   break;
+  }
+  case 'mill':case 'pine':case 'spore':case 'obs-1':case 'obs-5':case 'blossom':
+  case 'ruins':case 'pagoda':case 'balloon':case 'spring':case 'switchback':{
+   const field=kind==='mill',cloud=kind==='balloon',stone=kind==='ruins'||kind==='pagoda';
+   for(let i=0;i<105;i++){
+    let x=roll(size),y=roll(size);
+    if(field||stone){
+     mark(x,y,30,20,ink);
+     for(let j=0;j<4;j++)mark(x+2+j*7,y+2,5,16,field?'#ffc95566':glow);
+    }else{
+     for(let j=0;j<6;j++){
+      const w=cloud?19:5+roll(8);
+      mark(x-2,y+3,w+3,6,ink);
+      mark(x,y,w,6,cloud?pale:kind==='pine'?'#185a45aa':glow);
+      x+=roll(11)-5;y+=4;
+     }
+    }
+   }
+   break;
+  }
+ }
+}
+
 export function skyTexture(THREE,document,sky,haze,ground){
  const canvas=document.createElement('canvas');
  canvas.width=2;canvas.height=256;
@@ -27,10 +171,75 @@ export function cloudBank(THREE,scene){
  }
  mesh.visible=false;mesh.frustumCulled=false;
  scene.add(mesh);
- return {material,follow(camera,low){
+ return {material,follow(camera,low,dt=0){
   mesh.visible=!low&&material.opacity>0;
-  if(mesh.visible)mesh.position.copy(camera.position);
+  if(mesh.visible){
+   mesh.position.copy(camera.position);
+   if(dt)mesh.rotation.y+=Math.min(dt,.1)*.004;
+  }
  }};
+}
+
+// Clip the footprint to the supporting block. No raycasts or shadow textures.
+export function contactShadow(THREE,scene){
+ let mesh;
+ return (p,support)=>{
+  if(mesh)mesh.visible=false;
+  if(!support||Math.abs(p.y-support.y)>.07)return;
+  const left=Math.max(p.x-.32,support.x-support.w/2),right=Math.min(p.x+.32,support.x+support.w/2);
+  const back=Math.max(p.z-.26,support.z-support.d/2),front=Math.min(p.z+.26,support.z+support.d/2);
+  if(!(right>left&&front>back))return;
+  if(!mesh){
+   mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({
+    color:0x142032,transparent:true,opacity:.23,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
+   }));
+   mesh.rotation.x=-Math.PI/2;scene.add(mesh);
+  }
+  mesh.scale.set(right-left,front-back,1);
+  mesh.position.set((left+right)/2,support.y+.003,(back+front)/2);
+  mesh.visible=true;
+ };
+}
+
+// Short falling highlights share one instanced draw. Only update at 15 Hz.
+export function cascade(THREE,scene,geo){
+ let mesh,matrix,time=0,elapsed=0;
+ const drops=[];
+ function add(x,bottom,z,w,h,d,hot){
+  for(let i=0;i<3&&drops.length<36;i++){
+   const phase=(drops.length*.381966)%1;
+   drops.push({x:x+w*(i-1)*.28,y:bottom+1,z:z+d/2+.045,
+    size:w*.13,span:h-2,phase,speed:hot?1.7:6+i,color:hot?0xffcb55:0xb8f6ff});
+  }
+ }
+ function clear(){
+  drops.length=0;
+  if(mesh)mesh.visible=false;
+ }
+ function update(dt,enabled){
+  if(!enabled||!drops.length){if(mesh)mesh.visible=false;return}
+  if(!mesh){
+   matrix=new THREE.Matrix4();
+   mesh=new THREE.InstancedMesh(geo,new THREE.MeshBasicMaterial(),36);
+   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+   mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
+  }
+  elapsed+=Math.min(dt,.1);
+  if(mesh.visible&&elapsed<1/15)return;
+  time+=elapsed;elapsed=0;
+  if(!mesh.visible){
+   const color=new THREE.Color();
+   mesh.count=drops.length;
+   drops.forEach((drop,i)=>mesh.setColorAt(i,color.setHex(drop.color)));
+   mesh.instanceColor.needsUpdate=true;mesh.visible=true;
+  }
+  for(let i=0;i<drops.length;i++){
+   const a=drops[i],y=a.y+a.span-(a.phase*a.span+time*a.speed)%a.span;
+   mesh.setMatrixAt(i,matrix.makeScale(a.size,.6+a.phase,.04).setPosition(a.x,y,a.z));
+  }
+  mesh.instanceMatrix.needsUpdate=true;
+ }
+ return {add,clear,update};
 }
 
 const chips={

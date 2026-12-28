@@ -23,7 +23,7 @@ export function createSimulation(course, { sharedTiles } = {}) {
   const guide = MAIN_ROUTES.includes(course) && routeGuide(course);
   const state = createState();
   // Stable references across clients, even if a door changes pose or collision order.
-  const refs = world.order.slice(0, world.order.length - trapdoors.length);
+  const refs = solids.concat(world.order.slice(rt.terrainSolids.length, world.order.length - trapdoors.length));
   for (const door of trapdoors) refs.push(door.closedBox, door.openBox);
   const ids = new Map(refs.map((box, i) => [box, i]));
   let cp = 0, falls = 0, finished = false, yaw = 0, pitch = 0, routeStep = 0, onCut = false;
@@ -75,7 +75,7 @@ export function createSimulation(course, { sharedTiles } = {}) {
     }
     const event = tick(state, controls(held, actions, yaw, pitch), world, PROFILE, rt.env);
     rt.tick();
-    if (state.ground && state.on) land(state.on);
+    if (state.ground && state.on) land(state.on.sourcePlatform || state.on);
     const bd = course.boundary;
     const out = bd && (state.x < bd.min[0] || state.x > bd.max[0] ||
       state.y < bd.min[1] || state.y > bd.max[1] || state.z < bd.min[2] || state.z > bd.max[2]);
@@ -91,7 +91,7 @@ export function createSimulation(course, { sharedTiles } = {}) {
     const seq = i => world.bySolid.get(trapdoors[i].collider).seq;
     doors.sort(([a], [b]) => seq(a) - seq(b));
     return {
-      state: { ...state, on: ids.get(state.on) ?? -1, ladder: ladderCells.indexOf(state.ladder) },
+      state: { ...state, on: ids.get(state.on?.sourcePlatform || state.on) ?? -1, ladder: ladderCells.indexOf(state.ladder) },
       yaw, pitch, cp, falls, finished, routeStep, onCut, doors
     };
   }

@@ -450,3 +450,4 @@
  .medalLadder{margin-top:5px}
  .medalLadder li{padding-block:3px}
 }
+#fallFade{position:fixed;inset:0;pointer-events:none;opacity:0;background:linear-gradient(#09162866,#071524ed),var(--basin,#215974)}

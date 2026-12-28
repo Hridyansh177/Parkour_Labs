@@ -12,7 +12,20 @@ export function archiveSwitchback(p){
 
 export function switchbackScene(box,detail,solids){
  const rock='5b6165',moss='628252',pine='25584d',oak='754434',red='d6432c',cream='ffdf9a';
- box(0,-11,-6,150,1,150,'426f68');
+ box(0,-11,-6,150,1,150,'223e3e');
+ // Whitewater snakes beneath the ridge. Stagger the rapids so the
+ // angular bends read clearly even from the upper rope bridge.
+ const bends=detail?5:4,span=44/bends;
+ for(let i=0;i<bends;i++){
+  const x=-26+(i+.5)*span,z=-6+Math.round(Math.sin(i*1.2)*3),y=-9.88+i*.1;
+  box(x,-10,z,span,10+y,6.4,'1e6574');
+  for(const side of [-1,1]){
+   const height=1.3+(i*5+side+1)%3;
+   box(x,-10,z+side*5.2,span-.02,height,4,'3b5750');
+   if(detail)box(x,height-10,z+side*5.2,span-.08,.15,3.94,'507348');
+  }
+  if(i%2===0)box(x-.4,y,z,.29,.06,2.91,'89c9ba');
+ }
  for(const [i,p] of solids.entries()){
   if(p.kind!=='platform')continue;
   const y=p.y-1;
@@ -53,15 +66,15 @@ export function switchbackScene(box,detail,solids){
   box(x,y+1.48,z,5,.18,3,moss);
  }
  if(!detail)return;
- for(let i=0;i<16;i++){
-  const x=-31+(i%9)*8,z=i<9?-33:23,h=9+(i*7)%14;
-  box(x,-10,z,8,h+10,10,rock);
-  box(x,h,z,8,.42,10,moss);
+ for(let i=0;i<10;i++){
+  const x=-31+(i%5)*15,z=i<5?-33:23,h=9+(i*5)%14;
+  box(x,-10,z,15,h+10,10,rock);
+  box(x,h,z,15,.42,10,moss);
   box(x,h+.42,z,6,3,7,'576967');
   box(x,h+3.42,z,4,1.4,5,'ccd9cb');
  }
- for(let i=0;i<10;i++){
-  const x=i<5?-25:22,z=-23+i%5*7,h=5+(i*5)%9;
+ for(let i=0;i<8;i++){
+  const x=i<4?-25:22,z=-23+i%4*9,h=5+(i*5)%9;
   box(x,-10,z,5,h+10,5,moss);
   box(x,h,z,.65,4,.65,oak);
   for(let j=0;j<3;j++)box(x,h+1+j*1.5,z,4-j,1.65,4-j,j===1?'39765a':pine);

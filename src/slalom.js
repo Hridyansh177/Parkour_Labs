@@ -18,7 +18,15 @@ export const gateColor=p=>gapSide(p)>0?'cf3346':'225ba5';
 
 export function slalomScene(box,detail,solids){
  const snow='ebf8ff',rock='5b7798',ink='203551',gold='ffad14';
- box(20,-14,-15,190,2,170,'84b0cf');
+ box(20,-14,-15,190,2,170,'295277');
+ // The frozen ravine bends with the two legs. Keep the dark fissure on the valley floor.
+ box(0,-11.98,-16,3.5,.06,35,ink);
+ box(26,-11.98,-32,48.5,.06,3,ink);
+ if(detail)for(let i=0;i<8;i++){
+  const side=i%2?1:-1;
+  box(side*2,-11.89,-3-i*3.8,2.8,.12,1.4,'539db6');
+  box(7+i*5,-11.89,-32+side*1.7,2.8,.12,2.4,'539db6');
+ }
  for(const p of solids){
   if(p.kind==='platform'){
    const y=p.y-(p.th||1);
@@ -45,7 +53,7 @@ export function slalomScene(box,detail,solids){
  }
  for(let i=0;i<10;i++)for(let j=0;j<2;j++)
   box(48,5+j*.72,-35.24+i*.72,.65,.72,.72,(i+j)%2?snow:ink);
- // Stepped ridgelines frame both directions without a skybox or animated snow.
+ // Stepped ridgelines frame both directions.
  for(const [x,z,h] of [[-19,-6,27],[-20,-29,34],[-6,-55,33],[13,-57,26],
   [32,-56,31],[51,-55,27],[74,-40,36],[73,-20,27],[40,-8,24],[21,1,27]]){
   box(x,-13,z,18,h-7,18,rock);

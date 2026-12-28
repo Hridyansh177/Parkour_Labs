@@ -991,7 +991,8 @@ function bindRunner(){
 }
 function videoSettings(){
  const count=PR.rewards.earned.length;
- return `<label>Graphics <select id="quality"><option value="auto">Automatic</option><option value="low">Performance</option><option value="normal">Balanced</option><option value="high">Detailed</option></select></label>
+ return `<label>Graphics <select id="quality"><option value="auto">Automatic</option><option value="low">Performance</option><option value="normal">Balanced</option><option value="high">Quality</option></select></label>
+ <small>Performance keeps scenery simple. Balanced adds animated skies and particles. Quality adds distant landscapes and shadows.</small>
  <fieldset class="runnerSettings"><legend>Third-person body</legend>
  <svg viewBox="0 0 64 80" aria-hidden="true">
   <g id="runnerPreview"></g>

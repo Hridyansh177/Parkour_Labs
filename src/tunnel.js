@@ -14,6 +14,15 @@ export function archiveTunnel(p){
 export function tunnelScene(box,detail,solids){
  const navy='28334b',steel='536077',red='bd4036',gold='ffb834',cream='ffdfa2';
  box(-13,-14,0,160,2,150,navy);
+ // A perpendicular lower line cuts under the elevated carriages.
+ box(-17,-12,-5,48,1.26,3.9,'1c2336');
+ for(const z of [-6,-4])box(-17,-10.74,z,48,.2,.17,'9297a4');
+ if(detail)for(const x of [-34,-16,-7,5]){
+  box(x,-12,-7.42,.24,4.2,.24,steel);
+  box(x,-7.8,-7.42,.52,.25,.49,'eb8350',true);
+ }
+ if(detail)for(let i=0;i<14;i++)
+  box(-40+i*3.4,-10.74,-5,.42,.09,3.24,'554450');
  for(const p of solids){
   if(p.kind!=='platform')continue;
   const bottom=p.y-(p.th||1);
@@ -66,7 +75,7 @@ export function tunnelScene(box,detail,solids){
  for(let i=0;i<9;i++){
   const x=-42+i*7,h=12+(i*7)%17;
   box(x,-12,-34,7,h,8,i%2?steel:navy);
-  box(x,h-12,-34,5,1,6,red);
+  if(detail)box(x,h-12,-34,5,1,6,red);
   if(detail)for(let j=0;j<3;j++)box(x,h-14-j*3,-29.95,5,.55,.14,cream,true);
  }
  if(!detail)return;

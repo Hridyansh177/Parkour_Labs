@@ -27,6 +27,8 @@ console.log('Round resource reuse, eviction and ownership passed');
 import {MAIN_ROUTES,buildCourse} from '../src/courses.js';
 import {OBSTACLE_COURSES} from '../src/obstacle-courses.js';
 import {generateClassic} from '../src/remix.js';
+import {createRuntime} from '../src/mechanics.js';
+import {createState,tick} from '../src/physics.js';
 import {RANKS} from '../src/remix-rules.js';
 import {generateMixed,compileMixed} from '../src/mixed.js';
 
@@ -79,6 +81,52 @@ const sizes=Array.from({length:256},(_,i)=>({
 }));
 checkTiles(sizes);
 checkTiles(sizes,resources.packTerrain(cube,sizes,false));
+{
+ const pad={kind:'platform',id:'pad',x:.25,y:2,z:0,w:2,d:4,t:'cp'};
+ const wall={kind:'wall',id:'wall',x:5,y:3,z:4,w:3,d:3,th:3,t:'n'};
+ const rt=createRuntime({solids:[pad,wall],volumes:[],interactives:[]});
+ assert.equal(rt.world.size,8+27);
+ const groups=resources.groupTerrain(rt.terrainSolids,p=>p.t);
+ assert.deepEqual(groups.map(g=>g.blocks.length),[8,26]);
+ for(const [i,g] of groups.entries()){
+  const mesh=resources.packTerrain(cube,g.blocks,true,true);
+  assert.equal(mesh.index.length,[28,54][i]*6);
+  assert.equal(mesh.edges.length,cube.edges.length);
+  assert.ok(mesh.index.every(v=>v<mesh.position.length/3));
+ }
+ for(const tile of groups[0].blocks){
+  assert.ok(rt.world.has(tile)&&tile.w===1&&tile.d===1);
+  const s=createState(tile.x,tile.y+.01,tile.z);
+  for(let j=0;j<5;j++)tick(s,{yaw:0},rt.world,undefined,rt.env);
+  assert.equal(s.on,pad);
+ }
+}
+{
+ const compiled=buildCourse(generateClassic({difficulty:'Nightmare',seed:'910487'}).course);
+ const strip=compiled.solids.find(p=>p.id==='main.8');
+ const rt=createRuntime(compiled);
+ const tiles=rt.terrainSolids.filter(p=>p.id.startsWith(strip.id+'.ice.'));
+ assert.equal(tiles.length,8);
+ assert.equal(new Set(tiles.map(t=>t.id)).size,8);
+ assert.ok(!rt.world.has(strip));
+ for(const t of tiles)assert.ok(rt.world.has(t)&&t.w===1&&t.d===1&&t.y===strip.y&&t.t==='ice');
+ checkTiles(tiles);
+ assert.equal(resources.groupTerrain(tiles,p=>p.t).length,1);
+ // Compare travel down both lanes and directly along their common edge.
+ for(const x of [1.5,2,2.5]){
+  const a=createState(x,strip.y+.01,strip.z+1.8),b={...a};
+  const touched=new Set();
+  for(let i=0;i<40;i++){
+   const input={yaw:0,f:true,sprintKey:true};
+   tick(a,input,compiled.solids);
+   tick(b,input,rt.world,undefined,rt.env);
+   for(const key of ['x','y','z','vx','vy','vz','ground'])assert.equal(b[key],a[key]);
+   if(tiles.includes(b.on))touched.add(b.on.id);
+  }
+  assert.equal(touched.size,4);
+ }
+ console.log('Classic 910487: eight ice blocks, seamless travel and one batch');
+}
 for(const difficulty of RANKS)for(const seed of ['307080','31']){
  const options={seed,difficulty,randomObstacles:true,fullRun:true};
  checkTiles(buildCourse(generateClassic(options).course).solids);
@@ -92,9 +140,16 @@ for(const [label,courses] of [['Campaign',MAIN_ROUTES],['Obstacles',OBSTACLE_COU
  ['Classic',[generateClassic(route).course]],['Mixed',[generateMixed(route).course]]]){
  let count=0,batches=0;
  for(const c of courses){
-  const solids=(label==='Mixed'?compileMixed(c):buildCourse(c)).solids;
+  const compiled=label==='Mixed'?compileMixed(c):buildCourse(c);
+  const {solids}=compiled;
   const before=JSON.stringify(solids);
   const chunks=resources.groupTerrain(solids,p=>p.color??p.t);
+  const rt=createRuntime(compiled);
+  assert.equal(resources.groupTerrain(rt.terrainSolids,p=>p.color??p.t).length,chunks.length,c.id);
+  for(const b of rt.terrainSolids){
+   if(b.id==='mixed-fence'||b.id==='mixed-pot')continue;
+   assert.ok(b.w<=1&&b.d<=1&&(b.th??1)<=1,c.id+' '+b.id);
+  }
   count+=solids.length;batches+=chunks.length;
   assert.equal(chunks.flatMap(c=>c.blocks).length,solids.length);
   for(const {blocks} of chunks){
@@ -175,14 +230,17 @@ class Vector{
  expandByPoint(){}
  getBoundingSphere(s){return s}
 }
+const sea={};
+let seaLoads=0;
 const ctx={...resources,createCourse,checkpoint,trials,G:{trial:{cp:ids[0]}},S:{scenery:false},
+ paintBasin(basin){assert.equal(basin.y,-12);seaLoads++;ctx.scene.add(sea);return sea},
  document:{createElement:()=>({getContext:()=>({fillRect(){}})})},
  scene:{fog:{},add(o){attached.add(o)},remove(o){assert.ok(attached.delete(o))}},
  THREE:{BoxGeometry:Resource,InstancedMesh:Mesh,Matrix4:Vector,Box3:Vector,Vector3:Vector,Color:Vector,Sphere:Vector,
   CanvasTexture:Resource,MeshLambertMaterial:class extends Resource{constructor(p){super();this.map=p.map;materials.add(this)}},
   MeshBasicMaterial:Resource},
  assets:resources.createRoundPool(96,()=>assert.fail('unexpected eviction')),
- geo:{},world:[],courseMeshes:[],disposeWool(){},campaignScene:()=>null,shownCourse:null,backdrop:null,
+ geo:{},world:[],courseMeshes:[],disposeWool(){},campaignScene:()=>({dispose(){}}),shownCourse:null,backdrop:null,
  cpPads:[],cpTotal:0,routeA:null,routeB:null,rt:null,plats:[]};
 // Capture the Trials texture coordinates alongside each actual instance batch.
 import * as skins from '../src/block-skins.js';
@@ -213,7 +271,8 @@ for(let lap=0;lap<2;lap++){
   assert.equal(ctx.current(),circuit);
   assert.equal(ctx.plats[0].z,checkpoint(id).z);
   for(let i=0;i<25;i++)circuit.prepare();
-  assert.ok(attached.size>0);
+  assert.ok(attached.has(sea)&&attached.size>1);
+  assert.equal(seaLoads,lap+1,'Trials retains its surface through challenge switches');
  }
  ctx.teardown();
  assert.equal(attached.size,0);

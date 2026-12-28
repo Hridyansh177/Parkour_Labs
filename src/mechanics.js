@@ -132,13 +132,49 @@ export function mouseInteracts(mode='both',button){
   return button===0?(mode==='both'||mode==='left'):button===2&&(mode==='both'||mode==='right');
 }
 
+// Split static terrain once, relative to each authored origin. Fractional
+// footprints fit equal tiles without moving either edge or stretching a slab.
+function terrainBlocks({id,solids}){
+  const classic=id?.startsWith('remix-')&&id.endsWith('-classic');
+  const blocks=[];
+  let budget=32768;
+  for(const p of solids){
+    const h=p.th||1,nx=Math.ceil(p.w),nz=Math.ceil(p.d),ny=Math.ceil(h);
+    const count=nx*ny*nz;
+    // Keep custom mega-planes bounded and preserve modeled/interactable shapes.
+    if(!['platform','wall','ceiling','block'].includes(p.kind)||p.id==='mixed-fence'||
+       p.id==='mixed-pot'||p.name==='flower_pot'||!(count>1&&count<=Math.min(budget,4096))){
+      blocks.push(p);
+      continue;
+    }
+    budget-=count;
+    const w=p.w/nx,d=p.d/nz,th=h/ny,x0=p.x-p.w/2,z0=p.z-p.d/2;
+    const ice=classic&&p.t==='ice'&&ny===1&&w===1&&d===1;
+    for(let layer=0;layer<ny;layer++)for(let row=0;row<nz;row++)for(let col=0;col<nx;col++){
+      // Adjacent tiles share exact boundaries even at fractional coordinates.
+      const left=x0+col*w,right=col===nx-1?p.x+p.w/2:x0+(col+1)*w;
+      const back=z0+row*d,front=row===nz-1?p.z+p.d/2:z0+(row+1)*d;
+      const y=p.y-layer*th,bottom=layer===ny-1?p.y-h:p.y-(layer+1)*th;
+      const faces=(col===nx-1?1:0)|(col===0?2:0)|(layer===0?4:0)|
+                  (layer===ny-1?8:0)|(row===nz-1?16:0)|(row===0?32:0);
+      blocks.push({...p,id:p.id+(ice?'.ice.':'.block.'+layer+'.')+row+'.'+col,
+        x:(left+right)/2,y,z:(back+front)/2,w,d,th,faces,
+        tileBounds:[left,right,bottom,y,back,front],sourcePlatform:p,
+        // Classic ice has always reported the exact tile underfoot.
+        landing:ice?null:p});
+    }
+  }
+  return blocks;
+}
+
 export function createRuntime(compiled){
-  const world=BoxWorld.fromSolids(compiled.solids);
+  const terrainSolids=terrainBlocks(compiled);
+  const world=BoxWorld.fromSolids(terrainSolids);
   const ladders=compiled.volumes.filter(v=>v.kind==='ladder').map(v=>({...v}));
   const cells=ladders.flatMap(ladderCells);
   const climbables=cells.filter(c=>c.enabled);
   const trapdoors=compiled.trial?[]:compiled.interactives.filter(i=>i.kind==='trapdoor').map(makeTrapdoor);
-  const rt={world,ladders,ladderCells:cells,trapdoors,env:{climbables},onTrapdoor:null};
+  const rt={world,terrainSolids,ladders,ladderCells:cells,trapdoors,env:{climbables},onTrapdoor:null};
   for(const c of climbables)world.add(ladderPanel(c));
   if(compiled.trial)return trialDevices(rt,compiled.interactives);
   for(const td of trapdoors)world.add(td.collider);

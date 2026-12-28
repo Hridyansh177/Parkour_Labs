@@ -13,9 +13,15 @@ export function archiveBeacon(p){
 // Boxes use bottom Y. The climb, passage walls and balcony floors are solid course geometry.
 export function beaconScene(box,detail){
  const red='c43835',white='fff1ce',iron='283748',oak='805436',brass='e79c43';
- box(-5,-5,-17,180,1.5,180,'246783');
+ const tide=-10;
+ box(-5,tide-1,-17,180,1,180,'123e5a');
+ // The breakwall, tide paint and flared footing carry the light down to sea level.
+ box(0,tide,-20,9,1.4,13,'35495a');
+ box(0,tide+1.4,-20,7.5,1.2,11.5,'4b6270');
+ box(0,-6,-20,6.21,.46,10.21,white);
+ box(0,tide,-12,4.96,6,5.96,iron);
  // Striping wraps the solid tower below the passage and above its lintel.
- for(const [y,h,color] of [[-3.5,3,iron],[-.5,3,white],[2.5,2,red],[4.5,1.46,white],[11.5,1.5,red]])
+ for(const [y,h,color] of [[tide,-.5-tide,iron],[-.5,3,white],[2.5,2,red],[4.5,1.46,white],[11.5,1.5,red]])
   box(0,y,-20,6.06,h,10.06,color);
  box(0,13,-20,7,.55,10.6,iron);
  box(0,13.55,-20,5,.55,5,brass);
@@ -35,32 +41,33 @@ export function beaconScene(box,detail){
   // The departure and finish pilings have solid sides below deck height.
   const lip=(z===-6||z===-24) ? .06 : 0;
   box(x,y-1.3,z,w+lip,.3,d+lip,brass);
-  for(const side of [-1,1])box(x+side*(w/2-.45),-4,z,.55,y+2.7,.7,oak);
+  for(const side of [-1,1])box(x+side*(w/2-.45),tide,z,.55,y-1.3-tide,.7,oak);
  }
  // Red and ivory daymarks beside the switch to the descending piers.
  // Keep them beyond the far edge so the nearest landing stays visible from above.
  for(const [x,y,z] of [[-6,6,-27.42],[-11,4,-31.42],[-17,1,-31.42]]){
-  box(x,-4,z,.42,y+4.8,.42,red);
+  box(x,tide,z,.42,y+.8-tide,.42,red);
   box(x,y+.8,z,.46,.42,.46,white);
  }
  // Show the right turn at the top of the ladder against the red tower wall.
  for(const x of [3.5,7.5])box(x,5.44,-10.96,.54,.38,.12,white);
  // The finish pier points out into a sheltered fishing port.
  for(const x of [-23,-17]){
-  box(x,-4,-22,.4,8,.4,oak);
+  box(x,tide,-22,.4,4-tide,.4,oak);
   box(x,4,-22,.7,.8,.7,'ffda82',true);
   box(x,4.8,-22,.8,.2,.8,iron);
  }
- for(let i=0;i<7;i++){
-  const x=-38+i*10,h=6+(i*5)%9;
-  box(x,-4,-49,10,h,11,'465465');
-  box(x,h-4,-49,10,.6,11,'6b947e');
+ for(let i=0;i<5;i++){
+  const x=-36+i*14,h=6+(i*5)%9;
+  box(x,tide,-49,14,h-4-tide,11,'465465');
+  box(x,h-4,-49,14,.6,11,'6b947e');
  }
  if(!detail)return;
- for(let i=0;i<55;i++)box(i*31%79-43,-3.49,-(i*17%50),1+i%3,.025,.1,i%2?'69a5ba':'90c4cd');
+ for(let i=0;i<45;i++)box(i*31%79-43,tide+.03,-(i*17%50),1+i%3,.025,.1,i%2?'69a5ba':'90c4cd');
+ for(let i=0;i<9;i++)box(Math.sin(i*.8)*.65,tide+.08,-11+i*1.4,3-i*.24,.025,.38,'dfaf70',true);
  for(const [x,z] of [[-12,-9],[-29,-15],[21,-24],[15,-34]]){
-  box(x,-4,z,6,1.6,2,oak);
-  box(x,-2.4,z,.2,8,.2,iron);
-  for(let j=0;j<5;j++)box(x+1.6-j*.3,-2+j*1.4,z,3-j*.6,1.4,.14,j===1?red:white);
+  box(x,tide,z,6,1.2,2,oak);
+  box(x,tide+1.2,z,.2,8,.2,iron);
+  for(let j=0;j<5;j++)box(x+1.6-j*.3,tide+1.6+j*1.4,z,3-j*.6,1.4,.14,j===1?red:white);
  }
 }

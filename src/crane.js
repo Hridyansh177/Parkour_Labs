@@ -15,6 +15,16 @@ export function craneScene(box,detail){
  const yellow='efa632',orange='cb552e',dark='283347',iron='485569',glass='386581',white='f1e6cc';
  const lamp=(x,y,z,w,h,d,c='ffdc83')=>box(x,y,z,w,h,d,c,true);
  box(14,-15,-10,190,1,190,'254963');
+ // The harbor tug and stepped wake give the suspended load a scale reference.
+ box(17,-14,-12,3.6,1.35,8.8,dark);
+ box(17,-12.65,-12,3.72,.32,8.92,orange);
+ box(17,-12.33,-10.7,2.76,1.14,3.12,white);
+ box(17,-11.19,-10.7,2.84,.68,3.18,glass);
+ box(17,-10.51,-10.7,3.05,.23,3.4,white);
+ box(17,-12.33,-13.34,.85,2.48,.84,dark);
+ box(17,-9.85,-13.34,.9,.4,.89,orange);
+ for(const side of [-1,1])for(let i=0;i<(detail?4:2);i++)
+  box(17+side*(2.1+i*.68),-13.96,-10.7-i*2,.31,.04,1.72,i%2?'447894':'79aeba');
  box(0,-14,0,6,13,6,iron);
  box(8,-14,-18,3,13,4,dark);
  // Mast, counterweight and cab behind the checkpoint.
@@ -52,7 +62,7 @@ export function craneScene(box,detail){
  for(const [x,y,z,w,d,c] of [[27,-1,-12.5,2,2,glass],[24,0,-3,2,2,orange],
   [19,1,-3,3,2,glass],[16,1,2,4,4,iron]]){
   box(x,-14,z,w,y+13,d,c);
-  for(let j=0;j<3;j++)box(x,y-1.3-2.7*j,z,w+.04,.23,d+.04,dark);
+  for(let j=0;j<(detail?3:1);j++)box(x,y-1.3-2.7*j,z,w+.04,.23,d+.04,dark);
  }
  box(16,-14,9,18,12,10,iron);
  for(const x of [13.8,18.2]){
@@ -74,7 +84,7 @@ export function craneScene(box,detail){
   const x=-18+j*6,y=2+(j*7)%16;
   box(x,-14,-43,5.8,y+14,6,iron);
   box(x,y,-43,4,.6,4,dark);
-  for(let k=0;k<3;k++)lamp(x,y-2-k*2,-39.95,4,.52,.1,k===1?'80aac8':'ffc988');
+  for(let k=0;k<2;k++)lamp(x,y-2-k*3,-39.95,4,.52,.1,k===1?'80aac8':'ffc988');
   box(x,-13.97,-33+j%3,3,.04,.25,'668397');
  }
 }

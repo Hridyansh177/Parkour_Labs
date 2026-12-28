@@ -13,10 +13,18 @@ export function archiveSpring(p){
 // Two static batches. The mint crystal seams are unlit geometry, not point lights.
 export function springScene(box,detail,solids){
  const rock='493c68',deep='302b50',violet='725888',mint='70ffd2',gold='ffcb72';
- box(3,-28,-9,100,1,100,'15353d');
+ box(3,-28,-9,100,1,100,'0c2031');
  for(const p of solids){
   if(p.kind!=='platform')continue;
   const y=p.y-(p.th||1),slime=p.t==='slime';
+  // Deep crystal strata underneath each bounce pad echo the colour of the shaft.
+  if(slime){
+   box(p.x,y-5,p.z,5.12,.24,5.12,'2c9487',true);
+   if(detail){
+    box(p.x,y-7,p.z,5.42,.18,5.42,'337781',true);
+    box(p.x,y-9,p.z,5.68,.15,5.68,'444f77',true);
+   }
+  }
   box(p.x,-27,p.z,p.w*.78,y+26.6,p.d*.78,deep);
   const exit=p.id==='main.p2'||p.id==='main.p5';
   box(p.x,y-.4,p.z,p.w,.4,p.d,slime?mint:exit||p.t==='finish'?gold:violet,slime||exit);

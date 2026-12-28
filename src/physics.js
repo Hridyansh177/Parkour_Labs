@@ -46,7 +46,7 @@ export function blockViewVector(yaw,pitch){
   const c=SIN[F(p+16384)&65535];
   return [F(SIN[y&65535]*c),-SIN[p&65535],F(SIN[F(y+16384)&65535]*c)];
 }
-export const bounds=b=>[b.x-b.w/2,b.x+b.w/2,b.y-(b.th||1),b.y,b.z-b.d/2,b.z+b.d/2]; // y = TOP surface
+export const bounds=b=>b.tileBounds||[b.x-b.w/2,b.x+b.w/2,b.y-(b.th||1),b.y,b.z-b.d/2,b.z+b.d/2]; // y = TOP surface
 export const createState=(x=0,y=0,z=0)=>({
   x,y,z,vx:0,vy:0,vz:0,ground:false,on:null,sprint:false,jcd:0,
   pose:'stand',fallDistance:0,ladder:null,lastHit:false,lastMinor:false,
@@ -62,7 +62,7 @@ const addCoord=(b,x,y,z)=>({minX:b.minX+(x<0?x:0),maxX:b.maxX+(x>0?x:0),minY:b.m
 const offsetBB=(b,x,y,z)=>({minX:b.minX+x,maxX:b.maxX+x,minY:b.minY+y,maxY:b.maxY+y,minZ:b.minZ+z,maxZ:b.maxZ+z});
 const intersects=(a,b)=>a.maxX>b.minX&&a.minX<b.maxX&&a.maxY>b.minY&&a.minY<b.maxY&&a.maxZ>b.minZ&&a.minZ<b.maxZ;
 const worldBox=b=>{const[x0,x1,y0,y1,z0,z1]=bounds(b);return{minX:x0,maxX:x1,minY:y0,maxY:y1,minZ:z0,maxZ:z1}};
-// Array path is the oracle and stays byte-for-byte; a BoxWorld is asked for the pieces that
+// Array path scans authored boxes directly. A BoxWorld is asked for the pieces that
 // strictly overlap the query box instead. Pieces of one source are merged back into a single box
 // (spec 7.3 rule 6): sweeps must behave like the whole solid even when the body starts inside it,
 // otherwise a cell seam inside a large platform can clamp movement the array would allow.
@@ -70,8 +70,9 @@ function boxesIn(world,bb){
   if(!Array.isArray(world)){
     const out=[],bySrc=new Map();
     for(const p of world.query(bb)){
-      let m=bySrc.get(p.src);
-      if(!m){m={minX:p.minX,maxX:p.maxX,minY:p.minY,maxY:p.maxY,minZ:p.minZ,maxZ:p.maxZ};bySrc.set(p.src,m);out.push(m)}
+      const source=p.src.sourcePlatform||p.src;
+      let m=bySrc.get(source);
+      if(!m){m={minX:p.minX,maxX:p.maxX,minY:p.minY,maxY:p.maxY,minZ:p.minZ,maxZ:p.maxZ};bySrc.set(source,m);out.push(m)}
       else{
         if(p.minX<m.minX)m.minX=p.minX;if(p.maxX>m.maxX)m.maxX=p.maxX;
         if(p.minY<m.minY)m.minY=p.minY;if(p.maxY>m.maxY)m.maxY=p.maxY;
@@ -80,7 +81,16 @@ function boxesIn(world,bb){
     }
     return out;
   }
-  const out=[];for(const b of world){const c=worldBox(b);if(intersects(bb,c))out.push(c)}return out
+  const out=[];
+  let previous;
+  for(const b of world){
+    const source=b.sourcePlatform||b;
+    if(source===previous)continue;
+    previous=source;
+    const c=worldBox(source);
+    if(intersects(bb,c))out.push(c);
+  }
+  return out
 }
 function colliding(world,bb){return boxesIn(world,bb)}
 export function noCollision(world,bb){
@@ -310,7 +320,7 @@ export function tick(s,inp,world,P=PROFILE,env=null){
   const below=surfaceUnder(world,s.x,s.y,s.z);
   const landed=r.hitY&&vy0<0;
   s.ground=landed;
-  s.on=s.ground?below:null;
+  s.on=s.ground?(below?.landing||below):null;
   if(r.hitY){
     if(below&&below.t==='slime'&&!sneak){
       if(vy0<0){s.vy=-vy0;ev.bounced=true}else s.vy=0;

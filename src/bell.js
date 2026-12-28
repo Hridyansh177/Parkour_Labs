@@ -15,7 +15,23 @@ export function archiveBell(p){
 export function bellScene(box,detail,solids){
  const oak='633e36',slate='403949',copper='397b73',brick='9a5444',sand='e4b880';
  const bronze='ae6226',gold='f2b347',light='ffdf90';
- box(0,-11,-12,150,2,150,'704b50');
+ box(0,-11,-12,150,2,150,'503441');
+ // Sunken cloister around the belfry. Its four low roofs leave a dark
+ // courtyard inside, where the long supports cast their shadows.
+ for(const side of [-1,1]){
+  for(const across of [false,true]){
+   const x=across?1:1+side*10.3,z=across?-12+side*10.3:-12;
+   const span=across?16:23;
+   box(x,-9,z,across?span:3.8,3.4,across?3.8:span,oak);
+   box(x,-5.6,z,across?span:4.2,.53,across?4.2:span,'99483b');
+   if(detail)box(x,-5.07,z,across?span:2.45,.49,across?2.45:span,'c56b43');
+   if(detail)box(x,-4.58,z,across?span:.46,.26,across?.46:span,copper);
+   if(detail)for(const i of [-5,0,5]){
+    box(x+(across?i:-side*1.92),-7.65,z+(across?-side*1.92:i),
+      across?.76:.09,1.27,across?.09:.76,'edac52',true);
+   }
+  }
+ }
  for(const p of solids){
   if(p.kind!=='platform'||['landing-7','landing-8','landing-13'].includes(p.id))continue;
   const y=p.y-(p.th||1);
@@ -28,7 +44,7 @@ export function bellScene(box,detail,solids){
  for(const x of [-.87,2.87]){
   box(x,4,-15.09,.5,3,.17,oak);
   box(x,5,-15.24,.42,.82,.14,light,true);
-  for(const y of [4.84,5.82])box(x,y,-15.24,.53,.16,.24,bronze);
+  if(detail)for(const y of [4.84,5.82])box(x,y,-15.24,.53,.16,.24,bronze);
  }
  for(const side of [-1,1]){
   box(-3.12,8.16,-12+side*.84,.72,.78,.16,bronze);

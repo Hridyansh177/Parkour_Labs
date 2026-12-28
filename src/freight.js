@@ -14,6 +14,14 @@ const rust='aa422d',teal='286373',navy='263440',iron='52616a',cream='ffe6ad',amb
 export function freightScene(box,detail,solids){
  const lamp=(x,y,z,w,h,d,c=cream)=>box(x,y,z,w,h,d,c,true);
  box(-14,-13,-12,165,1,165,'594f48');
+ // In the low yard, strapped rail bundles line one side of a marked service lane.
+ box(-8,-12,-11,4.1,.15,26,'373840');
+ if(detail)for(let i=0;i<7;i++)box(-8,-11.85,-.8-i*3.7,.17,.04,1.6,'b99958');
+ for(const z of [-4,-11]){
+  box(-4,-12,z,2.38,1.43,5.32,iron);
+  box(-4,-10.57,z,1.67,.74,5.27,'766254');
+  for(const offset of [-1.52,1.52])box(-4,-11.93,z+offset,1.79,2.17,.31,navy);
+ }
  // Each track has a ballast bed and a pair of continuous rails. The lower
  // siding sits below the viaduct so the drop is visible from the roof.
  function track(x,y,z,length,across=false){

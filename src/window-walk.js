@@ -12,7 +12,20 @@ export function archiveWindows(p){
 
 export function windowScene(box,detail,solids){
  const stucco='eabf91',tile='ba5742',cream='fff0c8',teal='257577',dark='383849';
- box(12,-13,-16,150,1,150,'b98b76');
+ box(12,-13,-16,150,1,150,'694453');
+ // The upper windows overlook a canal. Two bridges sit far below the
+ // playable windows, bordered by narrow limestone towpaths.
+ box(10,-12,-15,9,.16,52,'236073');
+ for(const x of [4.6,15.4]){
+  box(x,-12,-15,1.8,.79,52,'ad795c');
+  if(detail)box(x,-11.21,-15,1.92,.15,52,'d7a97b');
+ }
+ for(const z of [-6.7,-25.7]){
+  for(const x of [6.3,13.7])box(x,-11.84,z,1.43,2.6,2.88,'965547');
+  box(10,-9.24,z,11.5,.38,3.1,'b16047');
+  if(detail)for(const side of [-1,1])box(10,-8.86,z+1.4*side,11.5,.46,.24,'d39c6b');
+ }
+ if(detail)for(let i=0;i<14;i++)box(7+i*5%7,-11.83,7-i*3.3,.16,.035,1+i%3,'6db5b2');
  for(const p of solids){
   if(p.kind!=='platform')continue;
   const top=p.y-(p.th||1);
@@ -40,7 +53,7 @@ export function windowScene(box,detail,solids){
  windowFrame(1.5,0,-9.5,false);
  windowFrame(18.5,2,-18.5,true);
  // The final blind turn passes the near face of the chimney.
- for(const y of [3.4,4.45])box(21.5,y,-28.44,1.92,.16,.10,cream);
+ if(detail)for(const y of [3.4,4.45])box(21.5,y,-28.44,1.92,.16,.10,cream);
  for(let i=-2;i<=2;i++)box(22.06,3.93+i*.18,-29.03+Math.abs(i)*.17,.1,.18,.2,teal);
  box(21.5,7,-30,2.4,.35,3.4,cream);
  box(21.5,7.35,-30,2,.18,3,dark);

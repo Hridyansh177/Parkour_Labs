@@ -1,6 +1,6 @@
 // Ghost storage and playback share a single recording buffer across retries.
 import {
-  R, UI, builder, cam, geo, hand, hud,
+  R, UI, builder, cam, geo, hand, hud, drawAtmosphere,
   invalidateScene, landingMarker, ov, player, scene, showBuildTarget, trailView
 } from './world-renderer.js';
 import {
@@ -105,7 +105,7 @@ function replayFrame(dt){
  const {x,y,z}=ghostBody.position,a=ghostBody.rotation.y+(v.angle.selectedIndex===1?Math.PI/2:0);
  const top=v.angle.selectedIndex===2,radius=top?.05:4;
  cam.position.set(x+radius*Math.sin(a),y+(top?9:2.8),z+radius*Math.cos(a));
- cam.lookAt(x,y+.9,z);R.render(scene,cam);
+ cam.lookAt(x,y+.9,z);drawAtmosphere(dt,v.playing);R.render(scene,cam);
 }
 function ghostFrame(active,alpha,p){
  ghostBody.visible=false;

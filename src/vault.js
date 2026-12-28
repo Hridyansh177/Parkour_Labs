@@ -16,6 +16,19 @@ export function vaultScene(box,detail){
  const coal='182032',steel='344155',silver='83919f',gold='ffb537',bronze='b56c28',light='ffdf93';
  const lamp=(x,y,z,w,h,d,c=light)=>box(x,y,z,w,h,d,c,true);
  box(0,-11,-12,170,1,170,'111628');
+ // A recessed bank of safe drawers in the pit. Brass catches shrink to
+ // dashes when seen through the gaps between the actual gold platforms.
+ for(const x of [2.5,7.1,11.7]){
+  box(x,-10,-18.4,3.44,1.38,4.5,coal);
+  for(const z of [-19.5,-17.3]){
+   box(x,-8.62,z,3.22,.17,2.02,steel);
+   if(detail)box(x,-8.45,z,1.13,.12,.25,bronze);
+  }
+ }
+ if(detail)for(const y of [-8.4,-5.1]){
+  box(9,y,-13.08,12.9,.26,.2,bronze);
+  box(.25,y,-21.42,6.94,.26,.2,bronze);
+ }
  // Leave the approach and the floor-panel trench open.
  for(const side of [-1,1]){
   box(side*2.25,-10,-8,1,15,10,steel);

@@ -13,7 +13,14 @@ export function archiveSpillway(p){
 // One static batch for the spill gates, frozen channels and distant gorge.
 export function spillwayScene(box,detail,solids){
  const slate='435c72',rock='607c8a',rim='b1c8cc',snow='e2f2ed',amber='eea139';
- box(8,-16,-32,170,2,200,'186a87');
+ box(8,-16,-32,170,2,200,'164b68');
+ // Spill channels radiate from the four gates. The old flood line sits far below the posts.
+ for(let i=0;i<4;i++){
+  const x=-12+i*7;
+  box(x,-14,-38,1.1,2.4,67,slate);
+  box(x,-11.6,-38,1.18,.24,67,'879ca1');
+  if(detail)for(const z of [-54,-22])box(x,-11.36,z,1.2,.13,1.1,amber);
+ }
  for(const p of solids){
   const y=p.y-(p.th||1);
   if(p.t==='ice'){
@@ -41,7 +48,7 @@ export function spillwayScene(box,detail,solids){
   box(x,-15,-74,3.5,23,6,slate);
   box(x,8,-74,4.5,1,7,snow);
   if(i===4)continue;
-  box(x+3.5,-15,-74,3.5,20,3,'47aec9');
+  box(x+3.5,-15,-74,3.5,20,3,'47aec9',false,true);
   box(x+3.5,-14.95,-71,3.6,1.4,4,'ace5eb');
   box(x+3.5,5,-74,3.5,1,5,amber);
  }
@@ -57,7 +64,7 @@ export function spillwayScene(box,detail,solids){
   }
  }
  if(!detail)return;
- for(let i=0;i<43;i++)box(-12+i*13%43,-14.98,-(i*17%72),.28,.035,1+i%5,'7bcbd2');
+ for(let i=0;i<43;i++)box(-12+i*13%43,-13.98,-(i*17%72),.28,.035,1+i%5,'7bcbd2');
  for(let i=0;i<4;i++)for(let j=0;j<3;j++)
   box(-16.5+i*7+j,-15,-72.45,.28,17+j,.18,'97e2ea');
 }

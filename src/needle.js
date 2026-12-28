@@ -15,7 +15,17 @@ export function archiveNeedle(p){
 export function needleScene(box,detail,solids){
  const clay='a74d36',sand='f2ba7c',shade='663747',water='369b9e',ivory='ffe4ae';
  box(-12,-13,-8,150,1,150,shade);
- box(-12,-12,-8,39,.4,41,'257984');
+ // Weathered, offset shelves flank the aqueduct deep in the gorge.
+ box(-12,-12,-8,39,.4,41,'155364');
+ const shelves=detail?3:2,span=40/shelves;
+ for(const side of [-1,1])for(let i=0;i<shelves;i++){
+  const width=3+(i*3+side+1)%5,height=1.4+(i*2+side+1)%4;
+  const x=-12+side*(19-width/2),z=-28+(i+.5)*span;
+  box(x,-11.62,z,width,height,span-.05,'883e39');
+  if(detail)box(x,-11.62+height,z,width+.37,.37,span-.02,'c97c51');
+  if(detail)box(x-side*(width*.5+.43),-11.58,z,.46,.042,5.4,'64c3b4');
+ }
+ if(detail)for(let i=0;i<6;i++)box(-21+i*7%19,-11.57,-24+i*6.2,.29,.043,2.16,water);
  for(const p of solids){
   const bottom=p.y-(p.th||1);
   if(p.kind==='block'){

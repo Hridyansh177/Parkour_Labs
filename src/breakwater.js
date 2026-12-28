@@ -14,7 +14,14 @@ export function archiveBreakwater(p){
 export function breakwaterScene(box,detail,solids){
  const stone='485962',iron='253844',foam='c9e7e1',red='be4034',white='f5ebd4',orange='fa762c';
  const light=(x,y,z,w,h,d,c='ffe296')=>box(x,y,z,w,h,d,c,true);
- box(13,-11,-13,180,1,180,'235561');
+ box(13,-11,-13,180,1,180,'163e4b');
+ // Paired channel buoys sit below the first descent and lead out past the stern.
+ for(const [x,z,paint] of [[-6,-9,red],[3,-4,'208b77'],[21,-7,red],[23,-16,'208b77']]){
+  box(x,-10,z,1.2,.55,1.2,iron);
+  box(x,-9.45,z,.65,1.15,.65,paint);
+  box(x,-9.1,z,.69,.26,.69,white);
+  light(x,-8.3,z,.28,.35,.28,paint);
+ }
  for(const p of solids){
   if(p.kind!=='platform'||p.x>=25)continue;
   if(p.w===1){
@@ -67,6 +74,9 @@ export function breakwaterScene(box,detail,solids){
  }
  box(34,-5,-10.25,.16,5,.16,iron);
  box(34,-.8,-9.43,.1,.75,1.5,red);
+ for(const side of [-1,1])for(let i=0;i<5;i++){
+  box(26-2*i,-9.95,-10.25+side*(2.86+i*.62),1.94,.09,.66,i%2?foam:'75a6ac');
+ }
  if(!detail)return;
  // Foam and distant stepped cliffs stay below or outside the route.
  for(let j=0;j<42;j++){

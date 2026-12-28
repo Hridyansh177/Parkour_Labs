@@ -15,6 +15,15 @@ export function relayScene(box,detail,solids){
  const night='20223e',iron='474664',white='dddce6',red='d24b5b',blue='66e8ff',gold='ffca55';
  const lamp=(x,y,z,w,h,d,color)=>box(x,y,z,w,h,d,color,true);
  box(14,-16,0,170,1,170,'171b35');
+ // Tiny tail lights below the mast trace two levels of city traffic.
+ box(14,-15,1,54,.38,4.6,'0e142b');
+ box(17,-12.82,0,4.1,.54,50,night);
+ for(const z of [-19,-6,8,20])box(17,-15,z,1.75,2.18,1,iron);
+ for(let i=0;i<(detail?6:4);i++){
+  const lane=i%2?1:-1;
+  lamp(-9+(i*13)%46,-14.6,1+lane*.95,1.84,.055,.19,lane>0?'ff706e':'97cde4');
+  lamp(17+lane*.82,-12.24,-21+(i*11)%43,.2,.052,2.13,lane>0?'ff706e':'97cde4');
+ }
  for(const p of solids){
   if(p.kind!=='platform')continue;
   const pad=p.t==='slime',top=p.y-(pad?1.9:p.th||1);
@@ -61,6 +70,6 @@ export function relayScene(box,detail,solids){
   const x=-14+i%9*7,z=i<9?-35:35,h=6+i*7%17;
   box(x,-15,z,6,h+15,7,iron);
   box(x,h,z,5,1,6,night);
-  for(let j=0;j<3;j++)lamp(x,h-2-j*2.5,z-Math.sign(z)*3.55,4.6,.55,.1,(i+j)%3?'898bcc':'ffcb96');
+  for(let j=0;j<2;j++)lamp(x,h-2-j*4,z-Math.sign(z)*3.55,4.6,.55,.1,(i+j)%3?'898bcc':'ffcb96');
  }
 }

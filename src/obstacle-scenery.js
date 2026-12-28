@@ -12,7 +12,7 @@ export const obstacleThemes={
 export function obstacleScenery(course,detailed){
   const b=course.buildBounds,[,,water,cap,rock,light,kind]=obstacleThemes[course.id].palette;
   const boxes=[],floor=b.y0-13,hot=kind==='basalt',ice=kind==='snow';
-  const put=(x,y,z,w,h,d,color,lit=false)=>boxes.push({x,y,z,w,h,d,color,lit});
+  const put=(x,y,z,w,h,d,color,lit=false,stream=false)=>boxes.push({x,y,z,w,h,d,color,lit,stream});
   let seed=Number(course.id.slice(-1));
   const roll=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n)};
   put(0,floor-1,-15,144,1,160,water,hot);
@@ -74,7 +74,7 @@ export function obstacleScenery(course,detailed){
     const z=b.z0-9,x=side*9;
     put(x,floor,z,9,8-floor,9,rock);
     put(x,8,z,9,1,9,cap);
-    put(x,floor,z+5,2,9-floor,1,crystal?'b278ff':hot?'ff8023':'47b5eb',true);
+    put(x,floor,z+5,2,9-floor,1,crystal?'b278ff':hot?'ff8023':'47b5eb',true,!crystal);
     if(detailed){
       // Two narrow vertical streaks and a broken line of foam at the base.
       put(x-.57,floor,z+5.54,.24,8.5-floor,.08,glints[1],true);

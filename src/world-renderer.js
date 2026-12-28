@@ -1,11 +1,15 @@
 // WebGL scene, pooled resources, course loading and character presentation.
 import {
-  BUILD, G, MAT, PR, PS, S, TICK,
+  BUILD, G, MAT, PR, PS, S, TICK, PRACTICE,
   checkpoint, compileMixed, createBuilder, createCourse, mixedScenery, obstacleScenery, obstacleThemes,
   save, trials
 } from './game-state.js';
 import { createRunnerMotion, followDistance, zoom } from './third-person.js';
-import { cloudBank, impactPool, skyTexture } from './world-effects.js';
+import { cloudBank, impactPool, skyTexture, cascade, contactShadow, basinSurface } from './world-effects.js';
+import { PROFILE } from './physics.js';
+import { atmosphereSky } from './sky-atmosphere.js';
+import { ambientParticles } from './ambient-particles.js';
+import { distantVista } from './distant-vista.js';
 import { javaCamera } from './java-camera.js';
 import { anchors, runnerCapacity, runnerColors, runnerParts } from './runner-designs.js';
 import { drawAura, equipped, makeTrail, trailLimit } from './cosmetics.js';
@@ -155,7 +159,20 @@ function movementFeedback(ev){
  }
 }
 const clouds=cloudBank(THREE,scene),cloudMat=clouds.material;
+const particles=ambientParticles(THREE,scene),vista=distantVista(THREE,scene);
+function drawAtmosphere(dt,active,p){
+ const low=lowGraphics(),quality=S.quality==='high',moving=active&&!low&&!reducedMotion.matches;
+ scene.background?.userData?.followSky?.(cam);
+ clouds.follow(cam,low,moving?dt:0);
+ vista.follow(cam,quality);
+ particles.update(cam,dt,shownCourse,moving,quality);
+ falls.update(dt,moving);
+ footprint(p,!low&&active&&p&&player.visible&&PS.ground?PS.on:null);
+}
 function daylight(sky=0xdfefff,haze=0xffffff,ground=0x586474){
+ const contrast=!lowGraphics()&&sky!==0xdfefff;
+ hemisphere.intensity=contrast?.70:.76;
+ sun.intensity=contrast?.76:.66;
  const tint=new THREE.Color();
  hemisphere.color.setHex(0xdfefff).lerp(tint.setHex(sky),.21);
  hemisphere.groundColor.setHex(0x586474).lerp(tint.setHex(ground),.26);
@@ -165,6 +182,8 @@ function daylight(sky=0xdfefff,haze=0xffffff,ground=0x586474){
 }
 daylight();
 const geo=new THREE.BoxGeometry(1,1,1),edge=new THREE.LineBasicMaterial({color:0x10141a});
+const falls=cascade(THREE,scene,geo),footprint=contactShadow(THREE,scene);
+const paintBasin=basinSurface(THREE,scene,document);
 // The translucent runner and its optional wool share one instanced draw.
 function makeRunner(){
  const parts=[],root=new THREE.Object3D();
@@ -400,6 +419,7 @@ function skinMaterial(name){
  return tintedSkin(tile,color);
 }
 function surfaceFor(p){
+ p=p.sourcePlatform||p;
  if(G.tab==='custom'){
   const skin=editorSkin(p.color??(p.t==='start'?MAT.start:undefined));
   if(skin)return tintedSkin(skin.tile,skin.color);
@@ -514,20 +534,34 @@ function landscapeFor(c){
 function tileTexture(pattern){
  return skinFor(pattern==='grate'?'metal':pattern).tile;
 }
+// Extra practice shares the chapter palettes, with a separate basin per drill.
+// Leave user-authored courses and their colors alone.
+const drillThemes={
+ 't-gap-basics':'quay','b1-hops':'beacon','t-sprint-launch':'delta','b2-sprint':'spring',
+ 't-diagonal-drift':'corner','t-upward-bound':'bell','b3-levels':'skate','b5-chains':'tunnel',
+ 't-three-block':'wire','i3-threes':'freight','t-momentum-line':'spillway','i4-ceilings':'duct',
+ 't-neo-intro':'vault',neo:'drift','i2-corners':'relay','t-double-neo':'spire',
+ 'a1-neo-gauntlet':'thaw','a3-fours':'pinch','t-quad-run':'switchback','a4-quads':'summit',
+ 't-final-mix':'skate','a5-finale':'delta',marathon:'summit'
+};
 function campaignScene(c,solids,detailed=S.scenery===true){
- const theme=landscapeFor(c);if(!theme)return null;
+ const drill=solids.length&&PRACTICE.includes(c)?drillThemes[c.id]:null;
+ const theme=drill?landscapes[drill]:landscapeFor(c);if(!theme)return null;
  const mixed=c.remix?.theme,obstacles=c.mode==='obstacles';
- const id=mixed?mixed.kind:trials.includes(c)?c.theme:c.id==='route-quay-v2'?'quay':c.id.replace(/^route-(city-)?/,''),[sky,haze,ground,deck,frame,accent,pattern]=theme;
+ const id=drill||(mixed?mixed.kind:trials.includes(c)?c.theme:c.id==='route-quay-v2'?'quay':c.id.replace(/^route-(city-)?/,'')),[sky,haze,ground,deck,frame,accent,pattern]=theme;
  const hex=s=>parseInt(s,16);
  let seed=hex(deck);
  const rnd=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
- scene.background=assets.get('sky:'+sky+haze+ground,()=>skyTexture(THREE,document,sky,haze,ground));
+ const low=lowGraphics();
+ scene.background=assets.get((low?'sky:':'atmosphere:')+sky+haze+ground,()=>
+  (low?skyTexture:atmosphereSky)(THREE,document,sky,haze,ground));
+ if(S.quality==='high')vista.set(id,theme);
  daylight(hex(sky),hex(haze),hex(ground));
  scene.fog=new THREE.Fog(hex(haze),24,107);
  cloudMat.opacity=['duct','vault','spring','spire','drift','relay','keep','city','ruins','spore','orbit','watcher','obs-4'].includes(id)?0:.48;
  // Keep the sky and palette without building scenery, pixel textures or extra draw calls.
- if(!solids.length||!detailed&&!mixed&&!obstacles&&!routeSkins[c.id]&&!['quay','beacon','duct','delta','spillway','spring','tunnel','skate','bell','corner'].includes(id))return {top:cmat(hex(deck)),side:cmat(hex(frame)),batches:[],dispose(){
-  scene.background=baseSky;scene.fog=baseFog;daylight();
+ if(!solids.length||!drill&&!detailed&&!mixed&&!obstacles&&!routeSkins[c.id]&&!['quay','beacon','duct','delta','spillway','spring','tunnel','skate','bell','corner'].includes(id))return {top:cmat(hex(deck)),side:cmat(hex(frame)),batches:[],dispose(){
+  vista.clear();scene.background=baseSky;scene.fog=baseFog;daylight();
  }};
  const block=(color,kind,vertexColors=false)=>tintedSkin(tileTexture(kind),hex(color),vertexColors);
  const top=obstacles?block('ffffff',pattern,true):null;
@@ -535,13 +569,43 @@ function campaignScene(c,solids,detailed=S.scenery===true){
  const pads=obstacles?{cp:block('51e5ed','metal'),finish:block('ffcf36','metal')}:null;
  const left=Math.min(...solids.map(s=>s.x-s.w/2)),right=Math.max(...solids.map(s=>s.x+s.w/2));
  const north=Math.min(...solids.map(s=>s.z-s.d/2)),south=Math.max(...solids.map(s=>s.z+s.d/2));
- const cx=(left+right)/2,cz=(north+south)/2,base=Math.min(...solids.map(s=>s.y))-9;
+ const cx=(left+right)/2,cz=(north+south)/2,lowestSolid=Math.min(...solids.map(s=>s.y)),base=lowestSolid-9;
  const boxes=[],lights=[];
+ // Large scenery basins are visual only. Their surfaces can sit well above
+ // the simulation's void and at a different height from the support bases.
+ let basin=null;
  // All scenery boxes use bottom y. A second unlit batch carries lamps and lit windows.
- function box(x,y,z,w,h,d,color,lit=false){if(h>0)(lit?lights:boxes).push([x,y+h/2,z,w,h,d,hex(color)])}
+ function box(x,y,z,w,h,d,color,lit=false,stream=false){
+  if(!basin&&w>=80&&d>=80&&y+h<lowestSolid){
+   basin={x,y:y+h,z,w,d,color};return;
+  }
+  if(h>0)(lit?lights:boxes).push([x,y+h/2,z,w,h,d,hex(color)]);
+  if(stream&&!low)falls.add(x,y,z,w,h,d,id==='obs-4');
+ }
  const lamp=(x,y,z,w,h,d,color='ffe4a0')=>box(x,y,z,w,h,d,color,true);
+ if(drill){
+  box(cx,base-4,cz,right-left+160,2,south-north+160,ground);
+  // Keep silhouettes outside the route so no decorative tops suggest jumps.
+  const cold=['drift','skate','summit','spillway'].includes(id);
+  const grove=['spring','switchback','delta'].includes(id);
+  for(let i=0;i<18;i++){
+   const dir=i%2?1:-1,x=(dir<0?left:right)+dir*(6+rnd()*6);
+   const z=north+(south-north+12)*(i>>1)/8-6,h=2+rnd()*4;
+   if(grove){
+    box(x,base-2,z,.8,h,.8,frame);
+    box(x,base-2+h,z,3,1.7,3,'326c59');
+   }else if(cold){
+    box(x,base-2,z,4,h,3,frame);
+    box(x,base-2+h,z,2.5,1,2,'789ea9');
+   }else{
+    box(x,base-2,z,2,h,4,frame);
+    box(x,base-3+h,z,2.1,.13,4.1,accent);
+   }
+  }
+  return finishScene();
+ }
  if(obstacles){
-  for(const p of obstacleScenery(c,detailed))box(p.x,p.y,p.z,p.w,p.h,p.d,p.color,p.lit);
+  for(const p of obstacleScenery(c,detailed))box(p.x,p.y,p.z,p.w,p.h,p.d,p.color,p.lit,p.stream);
   return finishScene();
  }
  if(mixed){
@@ -690,10 +754,10 @@ function campaignScene(c,solids,detailed=S.scenery===true){
   }
  }
  // Outside the playable rectangle, build four edges and a second, hazier skyline.
- const N=north-15,S=south+15,W=left-15,E=right+15;
+ const N=north-15,southEdge=south+15,W=left-15,E=right+15;
  for(let i=0;i<36;i++){
   const t=(Math.floor(i/4)+.5)/9;
-  const x=i%4<2?W+(E-W)*t:i%4===2?W:E,z=i%4<2?(i%4?S:N):N+(S-N)*t;
+  const x=i%4<2?W+(E-W)*t:i%4===2?W:E,z=i%4<2?(i%4?southEdge:N):N+(southEdge-N)*t;
   const dx=Math.sign(x-cx),dz=Math.sign(z-cz),h=7+Math.floor(rnd()*15);
   if(['summit','switchback','drift','pinch'].includes(id)){
    const snow=['summit','drift'].includes(id),sand=id==='pinch';
@@ -721,8 +785,8 @@ function campaignScene(c,solids,detailed=S.scenery===true){
  switch(id){
   case 'vault':case 'spire':{
    const y=base+(id==='spire'?34:24);
-   box(cx,y,cz,E-W,1,S-N,frame);
-   for(let z=N;z<S;z+=6){
+   box(cx,y,cz,E-W,1,southEdge-N,frame);
+   for(let z=N;z<southEdge;z+=6){
     box(cx,y-1,z,E-W,1,1,dark);lamp(cx,y-1.2,z,7,.2,.8);
    }
    if(id==='vault'){
@@ -732,7 +796,7 @@ function campaignScene(c,solids,detailed=S.scenery===true){
     wheel(0,10,N+6,7,true);wheel(-10,3,N+6,4,false);wheel(9,0,N+6,5,false);
    }
    break}
-  case 'pinch':for(const z of [N+6,S-6]){
+  case 'pinch':for(const z of [N+6,southEdge-6]){
    for(const x of [-9,9])stack(x,z,23,6,frame);
    box(0,11,z,19,3,5,deck);box(0,14,z,14,2,5,frame);
   }break;
@@ -764,9 +828,14 @@ function campaignScene(c,solids,detailed=S.scenery===true){
   });
   mesh.receiveShadow=!k;mesh.frustumCulled=false;scene.add(mesh);return mesh;
  }).filter(Boolean);
- return {top,side,pads,base,batches,routeSkin:routeSkins[c.id],dispose(){
+ const lowest=Math.min(lowestSolid,c.buildBounds?.y0??Infinity);
+ const fadeY=Math.min(lowest-1,Math.max(basin?.y??base,PROFILE.voidY+2));
+ const surface=basin&&paintBasin(basin,solids,c===introCourse?'intro':id,accent,drill?c.id:c.remix?.seed);
+ return {top,side,pads,base,batches,fadeY,basinTint:basin?.color??ground,routeSkin:routeSkins[c.id],dispose(){
+  if(surface)scene.remove(surface);
+  falls.clear();
   for(const m of batches){scene.remove(m);m.dispose?.()}
-  scene.background=baseSky;scene.fog=baseFog;daylight();
+  vista.clear();scene.background=baseSky;scene.fog=baseFog;daylight();
  }};
  }
 }
@@ -863,6 +932,13 @@ function trialSky(c){
  if(shownCourse?.theme===c.theme)return;
  if(backdrop)backdrop.dispose();
  shownCourse=c;backdrop=campaignScene(c,[],false);
+ // Trials streams tiles across one long map. Reuse one surface below the
+ // lowest checkpoint rather than rebuilding it at each challenge.
+ const sea=paintBasin({x:-44,y:-12,z:520,w:480,d:1440,color:'164863',repeatX:2,repeatZ:6},[],'port','73dbd8');
+ const releaseSky=backdrop.dispose;
+ backdrop.dispose=()=>{scene.remove(sea);releaseSky()};
+ backdrop.basinTint='164863';
+ Object.defineProperty(backdrop,'fadeY',{get:()=>G.online?-12:Math.max(-12,(G.rp?.y??0)-14)});
  circuit.detail=S.scenery===true;
  scene.fog.near=circuit.detail?24:14;
  scene.fog.far=circuit.detail?64:32;
@@ -894,7 +970,7 @@ function load(c,shared){
  const rdx=routeB&&routeA?routeB.x-routeA.x:0,rdz=routeB&&routeA?routeB.z-routeA.z:0;
  routeDx=rdx;routeDz=rdz;routeDen=Math.max(1,rdx*rdx+rdz*rdz);
  cpPads=plats.filter(q=>q.t==='cp');cpTotal=cpPads.length;
- const {terrain,mesh}=courseModels(THREE,plats,rt,detailMaterial);
+ const {terrain,mesh}=courseModels(THREE,rt.terrainSolids,rt,detailMaterial);
  if(mesh){scene.add(mesh);world.push(mesh)}
  addTerrain(c,terrain);addMechanics(comp);
  R.shadowMap.needsUpdate=true;
@@ -909,7 +985,7 @@ function addTerrain(c,terrain){
  }
  const attr=(array,size)=>new THREE.BufferAttribute(array,size);
  for(const {material,blocks} of groupTerrain(terrain,surfaceFor)){
-  const data=packTerrain(unitCube,blocks,!pads);
+  const data=packTerrain(unitCube,blocks,!pads,true);
   const batch=new THREE.BufferGeometry();
   batch.setAttribute('position',attr(data.position,3));
   batch.setAttribute('normal',attr(data.normal,3));
@@ -920,8 +996,7 @@ function addTerrain(c,terrain){
    const soil=new THREE.Color('#'+rock),grass=new THREE.Color('#'+deck);
    const colors=new Float32Array(data.position.length);
    for(let i=0;i<colors.length/3;i++){
-    const face=i%24;
-    (face>=8&&face<12?grass:soil).toArray(colors,3*i);
+    (data.normal[i*3+1]>.5?grass:soil).toArray(colors,3*i);
    }
    batch.setAttribute('color',attr(colors,3));
   }
@@ -1000,7 +1075,7 @@ function enableBuilding(bounds){
 
 export {
   R, SHADOW_INTERVAL, UI, armJoint, backdrop, builder, burst,
-  cam, cameraMotion, cameraRange, circuit, clouds, cpPads, cpTotal,
+  cam, cameraMotion, cameraRange, circuit, clouds, cpPads, cpTotal, drawAtmosphere,
   deg, enableBuilding, followPlayer, geo, hand, handTemp, heldWool,
   hud, impacts, invalidateScene, landingMarker, landscapeFor, load, lowGraphics,
   movementFeedback, ov, plats, player, poseBuildingHand, reducedMotion, resetCameraRange,

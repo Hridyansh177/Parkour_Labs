@@ -15,6 +15,19 @@ export function clockScene(box,detail,solids){
  const oak='5e3635',iron='302739',brass='c7823c',gold='ffd477',green='35706a';
  const lamp=(x,y,z,w,h,d)=>box(x,y,z,w,h,d,gold,true);
  box(-2,-10,-11,120,1,120,iron);
+ // Two horizontal winding drums in the pit. Recessed spokes and dark
+ // bearing caps separate this brasswork from the climbable teeth above.
+ const drums=[[-7.7,-6,3.7],[1.83,-4.62,3.15]];
+ for(const [x,z,r] of detail?drums:[drums[0]]){
+  box(x,-9,z,1.16,4.13,1.16,green);
+  box(x,-4.87,z,1.69,.35,1.69,'744127');
+  box(x,-7.73,z,2*r,.45,.66,'975631');
+  box(x,-7.73,z,.66,.45,2*r,'975631');
+  for(let i=0;i<8;i++){
+   const angle=Math.PI*i/4,px=x+r*Math.sin(angle),pz=z+r*Math.cos(angle);
+   box(px,-7.84,pz,r*.68,.73,r*.68,'ab6837');
+  }
+ }
  box(-2,-9,-11,5,5,5,oak);
  for(const p of solids){
   if(p.kind!=='platform')continue;
@@ -57,15 +70,15 @@ export function clockScene(box,detail,solids){
   box(x,y-.22,z,r*2,.44,.5,brass);
   box(x,y-r,z,.44,r*2,.5,brass);
  }
- wheel(-10,9,-23,5,20);
- wheel(-17,3,-23,3.1,16);
+ wheel(-10,9,-23,5,12);
+ wheel(-17,3,-23,3.1,12);
  if(!detail)return;
- wheel(9,9,-23,4.5,20);
+ wheel(9,9,-23,4.5,16);
  for(let i=0;i<12;i++){
   const x=-24+4*i,h=6+(i*7)%13;
   box(x,-9,-32,3.96,h+9,6,oak);
   box(x,h,-32,4,.45,6.4,green);
   box(x,h+.45,-32,3,.8,5,green);
-  for(let j=0;j<3;j++)lamp(x,h-2-j*2.6,-28.96,2.3,.64,.08);
+  for(let j=0;j<2;j++)lamp(x,h-2-j*4,-28.96,2.3,.64,.08);
  }
 }

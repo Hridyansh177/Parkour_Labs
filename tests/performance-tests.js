@@ -89,3 +89,93 @@ view.map.onDraw([{key:'1,2'}]);
 assert.equal(updates,2);
 assert.equal(view.bridge.visible,false);
 console.log('Trials row uploads and tile identity checks passed');
+
+// The shipped Three.js version creates CanvasTexture without userData.
+// Resolve a real themed backdrop with zero solids, as Trials does on entry.
+import {atmosphereSky} from '../src/sky-atmosphere.js';
+import {fallTransition} from '../src/world-effects.js';
+import {basinSurface} from '../src/world-effects.js';
+import {mixedThemes,classicThemes} from '../src/mixed-scenery.js';
+{
+ // Exercise every surface style, including switching back from a tiled Trials
+ // surface. The GPU-facing objects stay the same across all theme changes.
+ let allocations=0,signature;
+ const context={fillRect(...rect){signature.update(this.fillStyle+rect.join(','))}};
+ const document={createElement(){allocations++;return {getContext:()=>context}}};
+ const vector=()=>({set(...values){this.values=values}});
+ const THREE={
+  CanvasTexture:class{repeat=vector()},PlaneGeometry:class{},
+  MeshBasicMaterial:class{constructor({map}){this.map=map}},
+  Mesh:class{constructor(geometry,material){Object.assign(this,{geometry,material,rotation:{},position:vector(),scale:vector()})}}
+ };
+ const surface=basinSurface(THREE,{add(){}},document);
+ const floor={x:0,y:-12,z:0,w:240,d:240,color:'164863'};
+ signature=createHash('sha256');
+ const mesh=surface({...floor,repeatX:2,repeatZ:6},[],'port','73dbd8');
+ const draw=({kind,palette},seed)=>{
+  signature=createHash('sha256');
+  assert.equal(surface({...floor,color:palette[2]},[],kind,palette[5],seed),mesh);
+  assert.deepEqual(mesh.material.map.repeat.values,[1,1]);
+  return signature.digest('hex');
+ };
+ const hashes=new Set();
+ for(const theme of [...Object.values(mixedThemes),...Object.values(classicThemes)]){
+  const hash=draw(theme,'31');
+  assert.equal(hash,draw(theme,'31'));
+  assert.notEqual(hash,draw(theme,'32'));
+  hashes.add(hash);
+ }
+ assert.equal(hashes.size,14);
+ assert.equal(allocations,1);
+ console.log('14 seeded basin textures reuse a single canvas and mesh');
+}
+{
+ let writes=0,opacity=0;
+ const fade=fallTransition({style:{setProperty(){},set opacity(value){writes++;opacity=Number(value)}}});
+ const water={fadeY:-8,basinTint:'165a73'};
+ for(let i=0;i<100;i++)fade(water,0,1.62,.016,true,false);
+ assert.equal(writes,0);
+ fade(water,-8,-6.38,.016,true,false);
+ assert.ok(opacity>0&&opacity<1);
+ fade(water,-9,-7.38,.016,true,false);
+ assert.equal(opacity,1);
+ fade(water,-23,-21.38,.016,true,false);
+ assert.equal(writes,2);
+ fade(water,0,1.62,.06,true,false);
+ assert.equal(opacity,.5);
+ fade(water,0,1.62,.06,true,false);
+ assert.equal(opacity,0);
+ fade(water,-10,-8.38,.016,true,true);
+ fade(water,0,1.62,.016,true,true);
+ assert.equal(opacity,0);
+ fade(water,-12,-10.38,.016,true,false);
+ fade(null);
+ assert.equal(opacity,0);
+}
+import {skyTexture} from '../src/world-effects.js';
+{
+ const ctx={createLinearGradient(){return this},createRadialGradient(){return this},addColorStop(){},
+  fillRect(){},save(){},restore(){},translate(){},scale(){}};
+ const document={createElement:()=>({getContext:()=>ctx})};
+ const THREE={CanvasTexture:class{constructor(image){Object.assign(this,{image,repeat:{},offset:{}})}},Fog:class{}};
+ const scene={},S={quality:'high'},course={theme:'drift'};
+ let horizon=false;
+ const scope={S,scene,THREE,document,atmosphereSky,skyTexture,cloudMat:{},baseSky:null,baseFog:null,
+  trials:[course],landscapeFor:()=>['152d58','59b9af','1d4860','cde4e5','456389','87ffd1','stone'],
+  lowGraphics:()=>S.quality==='low',assets:{get:(k,create)=>create()},cmat(){},daylight(){},
+  vista:{set(){horizon=true},clear(){horizon=false}}};
+ runInNewContext(section('function campaignScene(', '// Group static blocks'),scope);
+ for(const quality of ['high','low','normal']){
+  S.quality=quality;
+  const backdrop=scope.campaignScene(course,[],false),sky=scene.background;
+  assert.equal(horizon,quality==='high');
+  assert.equal(sky.image.width,quality==='low'?2:512);
+  if(quality!=='low'){
+   sky.userData.followSky({fov:100,aspect:16/9,rotation:{x:0,y:1}});
+   assert.ok(Number.isFinite(sky.offset.x+sky.offset.y));
+  }
+  backdrop.dispose();
+  assert.equal(horizon,false);
+ }
+ console.log('Atmosphere presets, panorama and scenery cleanup passed');
+}

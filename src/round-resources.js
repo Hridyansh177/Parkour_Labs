@@ -29,8 +29,9 @@ export function createRoundPool(limit,release){
 export function groupTerrain(solids,surfaceFor){
  const groups=new Map();
  for(const p of solids){
-  const material=surfaceFor(p);
-  const key=[material.uuid??material,p.t,p.kind,p.color,Math.floor(p.z/64),Math.floor((p.x+32)/64)].join('|');
+  if(p.faces===0)continue;
+  const origin=p.sourcePlatform||p,material=surfaceFor(origin);
+  const key=[material.uuid??material,p.t,p.kind,p.color,Math.floor(origin.z/64),Math.floor((origin.x+32)/64)].join('|');
   if(!groups.has(key))groups.set(key,{material,blocks:[]});
   groups.get(key).blocks.push(p);
  }
@@ -39,28 +40,50 @@ export function groupTerrain(solids,surfaceFor){
 
 // Expand a single immutable unit cube directly into the final GPU buffers.
 // Box faces are laid out in axis pairs. Mixed widths can end between tiles.
-export function packTerrain(cube,blocks,outline){
- const n=blocks.length,position=new Float32Array(n*72),normal=new Float32Array(n*72);
- const uv=new Float32Array(n*48),index=new (n*24>65535?Uint32Array:Uint16Array)(n*36);
- const edges=outline?new Float32Array(n*cube.edges.length):null;
- function put(dst,at,src,x,y,z,w,h,d){
-  for(let i=0;i<src.length;i+=3){
-   dst[at+i]=x+src[i]*w;dst[at+i+1]=y+src[i+1]*h;dst[at+i+2]=z+src[i+2]*d;
-  }
+export function packTerrain(cube,blocks,outline,cull=false){
+ // Tiles stay consecutive within their parent's batch. Keep one outer
+ // silhouette per platform and let the tile textures supply internal seams.
+ let faces=0,lines=0,last=null;
+ for(const b of blocks){
+  const source=cull&&b.sourcePlatform||b;
+  if(source!==last)lines++;
+  last=source;
+  if(!cull||b.faces===undefined)faces+=6;
+  else for(let bits=b.faces;bits;bits&=bits-1)faces++;
  }
- for(let b=0;b<n;b++){
-  const {x,y,z,w,d,th}=blocks[b],h=th||1;
-  put(position,b*72,cube.position,x,y-h/2,z,w,h,d);
-  if(edges)put(edges,b*cube.edges.length,cube.edges,x,y-h/2,z,w,h,d);
-  normal.set(cube.normal,b*72);
-  // Fit complete rows across fractional footprints. Keep slab sides half-height.
-  const across=Math.max(1,Math.round(w));
-  const deep=Math.max(1,Math.round(d));
-  for(let i=0;i<48;i+=2){
-   uv[b*48+i]=cube.uv[i]*(i<16?deep:across);
-   uv[b*48+i+1]=cube.uv[i+1]*(i>=16&&i<32?deep:h);
+ const position=new Float32Array(faces*12),normal=new Float32Array(faces*12);
+ const uv=new Float32Array(faces*8),index=new (faces*4>65535?Uint32Array:Uint16Array)(faces*6);
+ const edges=outline?new Float32Array(lines*cube.edges.length):null;
+ let f=0,e=0;
+ last=null;
+ for(const b of blocks){
+  const source=cull&&b.sourcePlatform||b;
+  if(edges&&source!==last){
+   const {x,y,z,w,d,th=1}=source;
+   for(let i=0;i<cube.edges.length;i+=3){
+    edges[e++]=x+cube.edges[i]*w;
+    edges[e++]=y-th/2+cube.edges[i+1]*th;
+    edges[e++]=z+cube.edges[i+2]*d;
+   }
+   last=source;
   }
-  for(let i=0;i<36;i++)index[b*36+i]=b*24+cube.index[i];
+  const {x,y,z,w,d,th=1}=b;
+  const across=Math.max(1,Math.round(w)),deep=Math.max(1,Math.round(d));
+  const mask=cull?b.faces??63:63;
+  for(let face=0;face<6;face++){
+   if(!(mask&(1<<face)))continue;
+   for(let j=0;j<4;j++){
+    const i=face*4+j,v=f*4+j;
+    position[v*3]=x+cube.position[i*3]*w;
+    position[v*3+1]=y-th/2+cube.position[i*3+1]*th;
+    position[v*3+2]=z+cube.position[i*3+2]*d;
+    normal[v*3+(face>>1)]=face%2?-1:1;
+    uv[v*2]=cube.uv[i*2]*(face<2?deep:across);
+    uv[v*2+1]=cube.uv[i*2+1]*(face===2||face===3?deep:th);
+   }
+   for(let j=0;j<6;j++)index[f*6+j]=(f-face)*4+cube.index[face*6+j];
+   f++;
+  }
  }
  return {position,normal,uv,index,edges};
 }
