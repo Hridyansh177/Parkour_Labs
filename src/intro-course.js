@@ -16,20 +16,33 @@ export const introCourse=normalizeCourse({
   deck(3,5),deck(2,4),deck(3,5),{...deck(2,7,0,6),role:'finish'}
  ]}]
 });
-export function offerIntro({seen,attempts,invite,shared,playtest}){
- return !seen&&!attempts&&!invite&&!shared&&!playtest;
+export function offerIntro({seen,state,attempts,invite,shared,playtest}){
+ if(attempts||invite||shared||playtest)return false;
+ return state==='started'||(!state&&!seen);
 }
 
-export function pierHint(index,keys,hold,sprinting){
- const {f,jump,resp,sprint,l,r}=keys;
- const accelerate=(hold?'Hold ':'Tap ')+sprint+' to sprint.';
- if(index===0)return '1 / 3   Jump\nMove the mouse to aim. Hold '+f+' and press '+jump+' near the edge.';
- if(index<4)return '1 / 3   Jump\nKeep moving through the jump. Land on the cyan checkpoint ahead.';
- if(index===4)return '2 / 3   Checkpoint saved\nPress '+resp+' to return here, or jump to the long runway ahead.';
- if(index<9)return '3 / 3   Sprint jump\n'+(sprinting?'Keep moving.':accelerate)+' Run up and press '+jump+' just before the edge.';
- if(index<11)return 'Checkpoint 2 saved\nAim right with the mouse or use '+r+' in the air. '+resp+' brings you back here.';
- if(index<14)return 'Follow the bend\nUse '+l+' to drift left. Line up with the runway before the next jump.';
- return 'Home stretch\n'+(sprinting?'Keep your sprint.':accelerate)+' Jump from the edge and reach the gold finish.';
+// Settings backups only support scalar fields. Keep the legacy seen flag for
+// old saves and store a checkpoint number rather than a geometry index.
+export function setIntroProgress(settings,state,checkpoint=0,elapsed=0,falls=0){
+ settings.tutorialState=state;
+ settings.tutorialSeen=state!=='started';
+ if(state==='started'){
+  settings.tutorialCheckpoint=checkpoint;
+  settings.tutorialElapsed=elapsed;
+  settings.tutorialFalls=falls;
+ }else{
+  delete settings.tutorialCheckpoint;
+  delete settings.tutorialElapsed;
+  delete settings.tutorialFalls;
+ }
+}
+
+export function introResume(settings){
+ if(settings.tutorialState!=='started')return null;
+ const {tutorialCheckpoint:checkpoint,tutorialElapsed:elapsed,tutorialFalls:falls}=settings;
+ if((checkpoint!==1&&checkpoint!==2)||!Number.isFinite(elapsed)||elapsed<0||
+    !Number.isSafeInteger(falls)||falls<0)return {checkpoint:0,elapsed:0,falls:0};
+ return {checkpoint,elapsed,falls};
 }
 
 // Both piers and channel markers share the existing scenery batches.

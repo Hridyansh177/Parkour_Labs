@@ -47,7 +47,7 @@ function hudText(el,value){
 function hudMarkup(el,value){
  if(el._html!==value){el._html=value;el.innerHTML=value}
 }
-let lastBudget=-1,medalTarget=null,lastHint='',hintUntil=0,lastProgress=-1;
+let lastBudget=-1,medalTarget=null,lastHint='',hintUntil=0,lastProgress=-1,lastFalls=0;
 function setupHud(c,key){
  hud.classList.toggle('minimal',!!S.minimalHud);
  hud.classList.toggle('obstacle',!!G.obs);
@@ -71,7 +71,7 @@ function setupHud(c,key){
  lastBudget=-1;
  runUI.paceTrack.hidden=true;
  runUI.pace.style.color='';
- lastHint='';hintUntil=0;lastProgress=-1;
+ lastHint='';hintUntil=0;lastProgress=-1;lastFalls=G.falls;
  hudSchedule.info=hudSchedule.timer=hudSchedule.keys=-Infinity;
 }
 function updateRunHud(c,p){
@@ -83,7 +83,8 @@ function updateRunHud(c,p){
   return;
  }
  const rules=G.rules;
- hudText(runUI.checkCount,rules.checkpointsActive?'CP '+G.splits.rows.length+'/'+cpTotal:'CP off');
+ const reached=G.lesson?(G.rp.checkpoint||0):G.splits.rows.length;
+ hudText(runUI.checkCount,rules.checkpointsActive?'CP '+reached+'/'+cpTotal:'CP off');
  hudText(runUI.limit,rules.timeLimit<Infinity?'Time left '+Math.max(0,rules.timeLimit-G.t).toFixed(1)+'s':'');
  const pct=Math.min(100,Math.max(0,progress(p)));
  if(pct!==lastProgress){
@@ -94,12 +95,14 @@ function updateRunHud(c,p){
  if(!S.minimalHud||rules.lives<Infinity)hudText(runUI.fallCount,rules.lives<Infinity?'Falls '+G.falls+'/'+rules.lives:G.falls+(G.falls===1?' fall':' falls'));
  if(S.minimalHud)return;
  const falls=G.falls;
+ const coaching=G.coach&&S.coaching!==false&&!G.manual&&!G.online;
  hudText(runUI.velocity,(PS.sprint?'Sprint ':keys[B.sneak]?'Sneak ':'')+(G.speed||0).toFixed(1)+' b/s');
  hudText(runUI.ghostPace,G.friend&&!G.manual?'Friend '+fmt(G.friend.time):replay&&S.ghost!==false?'Ghost '+fmt(replay.time):'');
  let pace='';
  if(medalTarget){
   const left=medalTarget.time-G.t;
-  const budget=S.medalPace===false?-1:Math.max(0,Math.min(100,Math.ceil(100*left/medalTarget.time)));
+  const reassure=coaching&&medalTarget.name==='Bronze'&&left<0;
+  const budget=S.medalPace===false||reassure?-1:Math.max(0,Math.min(100,Math.ceil(100*left/medalTarget.time)));
   if(budget!==lastBudget){
    lastBudget=budget;
    runUI.paceTrack.hidden=budget<0;
@@ -107,12 +110,15 @@ function updateRunHud(c,p){
    runUI.pace.style.color=budget<0?'':budget===0?'#ffac94':budget<=20?'#ffce68':'#abead3';
   }
   pace=medalTarget.name+' · '+fmt(medalTarget.time);
-  if(S.medalPace!==false&&G.t>0)pace+='  /  '+Math.abs(left).toFixed(1)+(left>=0?'s left':'s over');
+  if(reassure)pace='Keep going · Your finish still counts';
+  else if(S.medalPace!==false&&G.t>0)pace+='  /  '+Math.abs(left).toFixed(1)+(left>=0?'s left':'s over');
  }else if(G.lesson)pace=G.t<60?'Goal  /  60s':'Keep going · No time limit';
  else if(!G.obs)pace=courseGoal(c,G.tab,falls);
  hudText(runUI.pace,pace);
- const hint=G.obs?courseGoal(c,G.tab,falls):(G.onCut?G.guide?.cut:G.guide?.[G.routeStep])||c.objective||c.drill?.objective||'';
- if(lastHint!==hint){lastHint=hint;hintUntil=G.t+7}
+ const safePier=coaching&&c.id==='route-quay-v2'&&!G.onCut&&(G.routeStep===2||G.routeStep===3);
+ const hint=G.obs?courseGoal(c,G.tab,falls):(coaching&&G.coach.tip)||
+  (safePier?'Turn right and follow the wide pier.':G.onCut?G.guide?.cut:G.guide?.[G.routeStep])||c.objective||c.drill?.objective||'';
+ if(lastHint!==hint||coaching&&falls!==lastFalls){lastHint=hint;hintUntil=G.t+7;lastFalls=falls}
  if(G.obs)hudMarkup(UI.info,hint);
  else{
   const text=G.t<hintUntil?hint:'';

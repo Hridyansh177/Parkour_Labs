@@ -20,6 +20,7 @@ import { MAIN_ROUTES as MAIN, ROOFTOP } from './courses.js';
 import { courseKey, notebook } from './run-records.js';
 import { runRules } from './remix-rules.js';
 import { routeGuide } from './route-guide.js';
+import { createCoach, coachTip } from './campaign-coach.js';
 import { introCourse } from './intro-course.js';
 import { markGround, resetFPS, setupHud } from './run-hud.js';
 import { createRun } from './obstacle-run.js';
@@ -27,7 +28,26 @@ import { createSplits } from './practice-hud.js';
 import { PROFILE, tick as phTick } from './physics.js';
 import { hasStarted } from './verified-run.js';
 
+function coachLanding(step){
+ const coach=G.coach;
+ coach.step=step;
+ coach.jumped=coach.sprinting=false;
+ const attempt=coach.attempts[step];
+ coach.tip=attempt?.misses>=2&&S.coaching!==false?coachTip(G.course,plats,step,attempt,{
+  jump:kn(B.jump),sprint:kn(B.sprint),hold:S.holdSprint,
+  enabled:sprintControl.button(keys[B.sprint])==='sprintKey'
+ }):'';
+}
 function respawn(count,manualReset=false){if(manualReset&&!G.done)G.proof?.respawn();trailView.clear();if(G.run)markGhostJump();resetStride();G.speed=0;if(builder){builder.clear();G.useDown=G.usePressed=false;resetSwing()}const p=G.manual||G.rp;
+ if(G.coach&&!G.manual){
+  const coach=G.coach;
+  if(count&&S.coaching!==false&&coach.step>=0){
+   const attempt=coach.attempts[coach.step]??={misses:0};
+   attempt.misses++;
+   attempt.jumped=coach.jumped;attempt.sprinting=coach.sprinting;
+  }
+  coachLanding(G.cp);
+ }
  if(G.trial){
   const turn=count?checkpoint(G.trial.cp,PS).turn:p.turn;
   G.yaw=-turn*Math.PI/2;G.pitch=0;PS.on=null;circuit.near(p);
@@ -51,11 +71,14 @@ function respawn(count,manualReset=false){if(manualReset&&!G.done)G.proof?.respa
   // Look over the rim at drop starts. Leave the view alone during play.
   G.pitch=G.guide&&next.t==='slime'&&p.y-next.y>=6?-.51:0;
  }
- if(G.lesson){G.yaw=0;G.pitch=-.22;G.lesson=G.cp+1;lessonHint()}
+ if(G.lesson){
+  if(count)G.lessonMisses[G.lesson-1]++;
+  G.yaw=0;G.pitch=-.22;G.lesson=G.cp+1;
+ }
  if(G.manual){G.yaw=p.yaw;G.pitch=p.pitch;rt.reset()}
  cameraMotion.reset(G.yaw,G.pitch);runnerMotion.reset();resetCameraRange();
  Object.assign(PS,{medium:'',priorForward:false,priorSneak:false,sprintWindow:0,lastHit:false,lastMinor:false,x:p.x,y:p.y+.01,z:p.z,vx:0,vy:0,vz:0,ground:false,jcd:0,sprint:false,pose:'stand',fallDistance:0,ladder:null});G.pp={x:PS.x,y:PS.y,z:PS.z};if(count){G.falls++;if(!G.lesson&&!G.trial?.practice&&!G.manual){PR.falls++;save()}}}
-function beginCourse(c,{list,idx=0,practice=null,reuse=false}={}){
+function beginCourse(c,{list,idx=0,practice=null,reuse=false,lessonResume=null}={}){
  stopPlay();
  cancelGeneration();
  G.runRef=PLAYTEST?null:list===COURSES?c.id:list===REMIX?currentSeed():null;
@@ -67,6 +90,7 @@ function beginCourse(c,{list,idx=0,practice=null,reuse=false}={}){
  G.trial=list===trials?(practice??trialRun()):null;UI.timer.classList.remove('urgent');
  G.idx=idx;G.course=c;G.list=list;G.tab=tabOf(list);G.rules=runRules(c.remix?c.remix.mods:{},c);
  G.guide=MAIN.includes(c)?routeGuide(c):null;
+ G.coach=G.guide&&!G.friend&&!G.online&&!PLAYTEST?createCoach(MAIN,c,PR.done):null;
  G.manual=null;G.placed=0;G.lesson=c===introCourse?1:0;if(!G.lesson)lessonHint();landingMarker.visible=false;resetFPS();
  impacts.clear();
  if(reuse){rt.reset();builder?.clear()}
@@ -80,8 +104,19 @@ function beginCourse(c,{list,idx=0,practice=null,reuse=false}={}){
  UI.split.textContent='';UI.split.className='';
  const key=bestKey(c);
  G.splits=G.trial?null:createSplits(PR.best[key],PR.splits?.[key]);
+ if(G.lesson){
+  sprintControl.reset();
+  G.lessonMisses=new Uint32Array(plats.length);
+  G.lessonButtons=-1;
+  const pad=cpPads[lessonResume?.checkpoint-1];
+  if(pad){
+   G.rp=pad;G.cp=plats.indexOf(pad);
+   G.t=lessonResume.elapsed;G.falls=lessonResume.falls;
+  }else saveLesson();
+ }
  G.proof=!practice&&!PLAYTEST&&!G.online&&(MAIN.includes(c)||c.remix?.day&&c.remix.day===utcDay())?runRecorder.reset():null;
  G.yaw=0;G.pitch=0;respawn(false);G.s0={x:PS.x,y:PS.y,z:PS.z};beginGhost(c);setupHud(c,key);
+ if(G.lesson)lessonHint();
  syncRetryKey();
  if(!practice&&!G.lesson){PR.attempts++;save()}
  ov.style.display='none';hud.style.display='flex';G.paused=false;G.started=true;trackPlay();lockMouse();
@@ -127,8 +162,15 @@ function tick(){
   if(!G.done&&(ev.fell||PS.y<G.rp.y-16)){respawn(true);sfx('fall')}
   return;
  }
+ if(G.coach&&ev.jumped){
+  G.coach.jumped=true;G.coach.sprinting=PS.sprint;
+ }
  if(PS.ground&&PS.on){const i=plats.indexOf(PS.on);
-  if(G.lesson&&i>=0&&(G.lesson!==i+1||G.lessonSprint!==PS.sprint)){G.lesson=i+1;lessonHint()}
+  if(G.coach&&(G.coach.step!==i||G.coach.jumped))coachLanding(i);
+  if(G.lesson&&i>=0){
+   G.lesson=i+1;
+   if(PS.on.t==='cp'&&G.cp<i)saveLesson(PS.on.checkpoint,G.t,G.falls);
+  }
   const cut=G.course.shortcut;
   if(G.course.finishStep&&i>=0&&i<=G.course.finishStep)G.routeStep=Math.max(G.routeStep,i);
   if(cut&&i>=0){
@@ -139,10 +181,23 @@ function tick(){
     G.routeStep=Math.max(G.routeStep,(cut.from+cut.to)/2);
    }else if(i<=cut.finish)G.routeStep=Math.max(G.routeStep,i);
   }
-  if(PS.on.t==='cp'&&G.cp<i&&G.rules.checkpointsActive){G.cp=i;if(!G.manual)G.rp=PS.on;if(!G.manual)checkpointSplit();else G.splits.mark(cpPads.indexOf(PS.on)+1,G.t);if(!G.manual)toast(G.course.mode==='obstacles'?'Checkpoint saved':`Checkpoint ${G.splits.rows.length}/${cpTotal} · ${G.t.toFixed(2)}s`);sfx('cp');if(!reducedMotion.matches)burst(PS.x,PS.y,PS.z)}
+  if(PS.on.t==='cp'&&G.cp<i&&G.rules.checkpointsActive){G.cp=i;if(!G.manual)G.rp=PS.on;if(!G.manual)checkpointSplit();else G.splits.mark(cpPads.indexOf(PS.on)+1,G.t);if(!G.manual)toast(G.course.mode==='obstacles'?'Checkpoint saved':`Checkpoint ${G.lesson?PS.on.checkpoint:G.splits.rows.length}/${cpTotal} · ${G.t.toFixed(2)}s`);sfx('cp');if(!reducedMotion.matches)burst(PS.x,PS.y,PS.z)}
   if(PS.on.t==='finish'&&!G.done){if(G.obs)G.obs.finishTier();finish()}}
  const bd=G.course.boundary,out=bd&&(PS.x<bd.min[0]||PS.x>bd.max[0]||PS.y<bd.min[1]||PS.y>bd.max[1]||PS.z<bd.min[2]||PS.z>bd.max[2]);
- if((ev.fell||out||G.lesson&&PS.y< -5)&&!G.done){respawn(true);toast(G.lesson?(G.cp?'Back at your checkpoint':'Try jumping closer to the edge'):'Fell!');if(G.falls>=G.rules.lives)return failRun('Out of lives');sfx('fall')}
+ if((ev.fell||out||G.lesson&&PS.y< -5)&&!G.done){
+  respawn(true);
+  if(G.coach&&!G.manual&&S.coaching!==false)toast(G.cp?'Back at checkpoint '+G.rp.checkpoint:'Back at the start');
+  else toast(G.lesson?(G.cp?'Back at your checkpoint':'Back at the start'):'Fell!');
+  if(G.falls>=G.rules.lives)return failRun('Out of lives');
+  sfx('fall');
+ }
+ if(G.lesson&&!G.done){
+  // Compare primitive input flags only. No DOM or label work on steady ticks.
+  const buttons=input.f|input.jump<<1|input.l<<2|input.r<<3|spK<<4|PS.sprint<<5|!!keys[B.resp]<<6;
+  if(buttons!==G.lessonButtons||G.lesson!==G.shownLesson||G.falls!==G.shownFalls){
+   G.lessonButtons=buttons;lessonHint();
+  }
+ }
  if(G.run&&!G.done){G.t+=TICK;if(G.t>G.rules.timeLimit)return failRun("Time's up")}
  if(G.obs&&!G.done&&G.obs.expired())return failRun("Time's up")}
 
@@ -198,7 +253,7 @@ function resume(){if(G.lesson)lessonHint();ov.style.display='none';G.paused=fals
 const {
   openInitialScreen, remixPlay, menu, lessonComplete, xpPanel, favorite, shareRun,
   showBoard, copyRoute, start, retryPractice, startPractice, practiceMenu, captureBinding,
-  pause, lessonHint, cancelGeneration, currentSeed, applyOutfit
+  pause, lessonHint, saveLesson, cancelGeneration, currentSeed, applyOutfit
 } = createMenus({ beginCourse, respawn, resume, syncRetryKey, quickRetry });
 const { trialResult, checkpointSplit, finish, failRun } = createResults({
   quickRetry, remixPlay, menu, lessonComplete, practiceDone, xpPanel, favorite,

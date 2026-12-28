@@ -130,6 +130,15 @@ const game={...ui,PR:init(),G:{course:main[0],t:1,idx:0,falls:0,tab:'campaign',l
 runInNewContext(section('function runXP(','// ---------- UI ----------')+section('function xpLabel(','function profileBook('),game);
 game.finish();
 const screen=game.ov.innerHTML;
+assert.ok(screen.includes('First Campaign medal')&&screen.includes('Play Beacon Walk'));
+assert.ok(screen.indexOf('id="b2"')<screen.indexOf('id="b1"'));
+assert.ok(screen.indexOf('data-retry')<screen.indexOf('class="clearDetails"'));
+assert.ok(screen.indexOf('class="clearDetails"')<screen.indexOf('id="copyScore"'));
+assert.equal(game.b1.onclick,game.quickRetry);
+let nextIndex;
+game.start=i=>{nextIndex=i};
+game.b2.onclick();
+assert.equal(nextIndex,1);
 assert.ok(screen.includes('Gold rush')&&screen.includes('Achievements +'));
 assert.ok(screen.indexOf('id="b1"')<screen.indexOf('split rows'),'Retry stays above split rows');
 const paid=game.PR.progress.xp;

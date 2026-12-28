@@ -141,8 +141,9 @@ function terrainBlocks({id,solids}){
   for(const p of solids){
     const h=p.th||1,nx=Math.ceil(p.w),nz=Math.ceil(p.d),ny=Math.ceil(h);
     const count=nx*ny*nz;
+    // Timed platforms are removed and reinserted by identity on a beat.
     // Keep custom mega-planes bounded and preserve modeled/interactable shapes.
-    if(!['platform','wall','ceiling','block'].includes(p.kind)||p.id==='mixed-fence'||
+    if(p.timed||!['platform','wall','ceiling','block'].includes(p.kind)||p.id==='mixed-fence'||
        p.id==='mixed-pot'||p.name==='flower_pot'||!(count>1&&count<=Math.min(budget,4096))){
       blocks.push(p);
       continue;

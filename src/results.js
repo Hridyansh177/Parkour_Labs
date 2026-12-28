@@ -48,6 +48,7 @@ function finishSplits(){
  const rows=G.splits.rows;
  const finishRow={time:G.t,delta};
  const checkpoints=[...rows,finishRow];
+ const compare=delta!=null||rows.some(r=>r.delta!=null);
  const label=r=>r===finishRow?'Finish':'CP '+r.number;
  // Split deltas are cumulative. Subtract the previous one to isolate each leg.
  let loss=0,segment='';
@@ -57,10 +58,11 @@ function finishSplits(){
    const lost=Math.round((r.delta-(prev?.delta??0))*100);
    if(lost>loss){loss=lost;segment=(prev?label(prev):'Start')+' → '+label(r)}
   }
-  return `<tr><th scope="row">${label(r)}</th><td>${fmt(r.time)}</td><td class="${splitColor(r.delta)}">${splitLabel(r.delta)}</td></tr>`;
+  const difference=compare?`<td class="${splitColor(r.delta)}">${splitLabel(r.delta)}</td>`:'';
+  return `<tr><th scope="row">${label(r)}</th><td>${fmt(r.time)}</td>${difference}</tr>`;
  }).join('');
  const note=loss?`<p class="legLoss">Most time lost <b>${segment}</b> <span class="behind">+${fmt(loss/100)}</span></p>`:'';
- const html=rows.length?`<section class="runSplits">${note}<table class="splitTable"><thead><tr><th>Split</th><th>Time</th><th>vs PB</th></tr></thead><tbody>${body}</tbody></table></section>`:'';
+ const html=rows.length?`<section class="runSplits">${note}<table class="splitTable"><thead><tr><th>Split</th><th>Time</th>${compare?'<th>vs PB</th>':''}</tr></thead><tbody>${body}</tbody></table></section>`:'';
  return {pb,html};
 }
 function runXP(previous,pb){
@@ -74,29 +76,42 @@ function runXP(previous,pb){
   day:c.remix?.day===utcDay()?c.remix.day:null};
  return {...credit(PR.progress,run),run};
 }
-function finishHeader(c,time,previous,falls,count=0){
+function finishHeader(c,time,previous,falls,count=0,milestone='',amount=0){
  const tier=time<=c.medals[2]?3:time<=c.medals[1]?2:time<=c.medals[0]?1:0;
  const color=['#91e5c5','#f4a673','#d3e5f1','#ffcf57'][tier];
  const delta=previous===undefined?null:Math.round((time-previous)*100);
  const status=delta===null?'First clear':delta===0?'Matched personal best':delta<0?'New personal best':'Behind personal best';
  const difference=delta?`<b class="${delta<0?'ahead':'behind'}">${delta<0?'−':'+'}${(Math.abs(delta)/100).toFixed(2)}s</b>`:'';
- const medals=['Bronze','Silver','Gold'];
- const gap=tier<3?Math.max(.01,Math.ceil((time-c.medals[tier])*100-1e-7)/100):0;
- const target=tier<3?`Cut ${gap.toFixed(2)}s for ${medals[tier]}`:'All medals earned';
- const ladder=c.medals.map((goal,i)=>`<li class="${i<tier?'earnedTier':i===tier?'nextTier':''}"><b>${i<tier?'✓ ':''}${medals[i]}</b> ${goal.toFixed(2)}s</li>`).join('');
  const title=String(c.name).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
- return `<h2>${title}</h2>
- <div class="award" style="--metal:${color}">
- <svg viewBox="0 0 32 36" width="64" height="72" aria-hidden="true" shape-rendering="crispEdges">
+ const icon=milestone&&!tier?`<svg viewBox="0 0 16 16" width="52" height="52" fill="var(--metal)" aria-hidden="true"><path d="M2 1h2v1h6v2h5v7H9V9H4v6H2z"/></svg>`:
+ `<svg viewBox="0 0 32 36" width="64" height="72" aria-hidden="true" shape-rendering="crispEdges">
  <path fill="#41b798" d="M1 0h10l10 15H11z"/><path fill="#9df2d2" d="M21 0h10L21 15H11z"/>
  <path fill="var(--metal)" d="M10 10h12v2h4v4h2v14h-3v3h-4v2H11v-2H7v-3H4V16h2v-4h4z"/>
  <path fill="#100e1844" d="M4 26h3v3h4v2h10v-2h4v-3h3v4h-3v3h-4v2H11v-2H7v-3H4z"/>
  <path fill="#fff9" d="M10 12h9v2h-9v3H8v4H6v-5h2v-2h2z"/>
  <path fill="#362510" d="M15 15h2v4h5v3h-2v2h-2v4l-2-2-2 2v-4h-2v-2h-2v-3h5z"/>
- </svg><div><strong>${time.toFixed(2)}s</strong><span>${['Course complete','Bronze','Silver','Gold'][tier]}</span></div></div>
- <ol class="medalLadder" aria-label="Medal targets">${ladder}</ol><div class="nextGoal">${target}</div>
- <div class="runComparison">${status} ${difference}${delta!==null?` <span>· Previous best ${previous.toFixed(2)}s</span>`:''}</div>
- <div class="runSummary">${falls?falls+(falls===1?' fall':' falls'):'Clean run · Zero falls'}${count?' · '+count+(count===1?' checkpoint':' checkpoints'):''}</div>`;
+ </svg>`;
+ const head=`<h2>${title}</h2>
+ <div class="award" style="--metal:${color}">${icon}<div><strong>${time.toFixed(2)}s</strong><span>${['Course complete','Bronze','Silver','Gold'][tier]}</span></div></div>`;
+ const summary=`<div class="runSummary">${falls?falls+(falls===1?' fall':' falls'):'Clean run · Zero falls'}${count?' · '+count+(count===1?' checkpoint':' checkpoints'):''}</div>`;
+
+ const comparison=`<div class="runComparison">${status} ${difference}${delta!==null?` <span>· Previous best ${previous.toFixed(2)}s</span>`:''}</div>`;
+ if(!milestone)return head+medalGoals(c,time,tier)+comparison+summary;
+ return `<div class="firstBanner">${milestone}</div>${head}
+ <div class="firstRecord">Personal best recorded ${difference}${amount?`<b class="firstXP">+${amount} XP</b>`:''}</div>
+ ${summary}`;
+}
+function medalGoals(c,time,tier=c.medals.filter(goal=>time<=goal).length){
+ const medals=['Bronze','Silver','Gold'];
+ const gap=tier<3?Math.max(.01,Math.ceil((time-c.medals[tier])*100-1e-7)/100):0;
+ const target=tier<3?`Cut ${gap.toFixed(2)}s for ${medals[tier]}`:'All medals earned';
+ const ladder=c.medals.map((goal,i)=>`<li class="${i<tier?'earnedTier':i===tier?'nextTier':''}"><b>${i<tier?'✓ ':''}${medals[i]}</b> ${goal.toFixed(2)}s</li>`).join('');
+ return `<ol class="medalLadder" aria-label="Medal targets">${ladder}</ol><div class="nextGoal">${target}</div>`;
+}
+function campaignMilestone(c,time,main,profile){
+ if(!main.includes(c))return '';
+ if(time<=c.medals[0]&&!main.some(p=>profile.best[p.id]<=p.medals[0]))return 'First Campaign medal';
+ return !profile.done[c.id]&&profile.best[c.id]===undefined?'First clear':'';
 }
 function finish(){
  if(G.done)return;
@@ -104,8 +119,11 @@ function finish(){
  if(G.manual)return practiceDone();
  G.stopPlay?.();
  const ghostResult=saveGhost();
- G.done=true;G.run=false;const c=G.course,t=G.t,b=PR.best[bestKey(c)];const {pb,html}=finishSplits();sfx(pb&&b!==undefined?'record':'win');
- const day=c.remix?.day,boardKey=MAIN.includes(c)?c.boardId||c.id:day===utcDay()?'daily-'+day:null;
+ G.done=true;G.run=false;const c=G.course,t=G.t,b=PR.best[bestKey(c)];
+ const milestone=!PLAYTEST&&!G.friend&&G.tab==='campaign'?campaignMilestone(c,t,MAIN,PR):'';
+ const {pb,html}=finishSplits();sfx(pb&&b!==undefined?'record':'win');
+ const day=c.remix?.day,boardKey=document.documentElement?.hasAttribute('data-static-pages')?null:
+  MAIN.includes(c)?c.boardId||c.id:day===utcDay()?'daily-'+day:null;
  const xp=runXP(b,pb);
  recordRun(PR,{mode:G.tab,day,time:t,clean:!G.falls,gold:t<=c.medals[2],nightmare:c.remix?.difficulty==='Nightmare'});
  PR.done[c.id]=true;
@@ -119,13 +137,17 @@ function finish(){
  const mult=c.mode==='obstacles'?`<div class="runBonus">Multiplier ${multiplierFor(t,c.par).toFixed(1)}×</div>`:'';
  if(document.pointerLockElement)document.exitPointerLock();G.paused=true;
  const list=G.list||COURSES,nxt=G.idx+1<(list===COURSES?MAIN.length:list.length);
- ov.style.display='flex';ov.innerHTML=`<div class="pn result recap" data-celebrate="${pb}">
+ const retry=`<button${milestone&&nxt?'':' class="pri"'} id="b1" data-retry>${c.remix?'Retry same seed':'Retry'}</button>`;
+ const advance=milestone&&nxt?`<button class="pri" id="b2">Play ${list[G.idx+1].name}</button>`:'';
+ ov.style.display='flex';ov.innerHTML=`<div class="pn result recap${milestone?' firstRecap':''}" data-celebrate="${pb}">
  ${day?`<div class="dailyClear">Daily challenge · ${dailyProgress(PR.daily,day).streak}-day streak</div>`:''}
- ${finishHeader(c,t,b,G.falls,G.splits?.rows.length)}${mult}
- <nav class="resultActions" aria-label="Course actions"><button class="pri" id="b1" data-retry>${c.remix?'Retry same seed':'Retry'}</button>${nxt?'<button id="b2">Next course</button>':G.tab==='remix'?'<button id="b2">New seed</button>':''}<button id="b3">Course select</button></nav>
+ ${finishHeader(c,t,b,G.falls,G.splits?.rows.length,milestone,xp.amount)}${mult}
+ <nav class="resultActions" aria-label="Course actions">${advance}${retry}${advance?'':nxt?'<button id="b2">Next course</button>':G.tab==='remix'?'<button id="b2">New seed</button>':''}<button id="b3">Course select</button></nav>
+ ${milestone?`<details class="clearDetails"><summary>Run details &amp; sharing</summary>
+ ${medalGoals(c,t)}`:''}
  ${html}${xpPanel(xp)}
  ${ghostResult?`<div class="ghostNote">${ghostResult}</div>`:''}
- <div class="resultLinks"><button id="copyScore">Copy result</button>${replay?'<button id="viewReplay">Watch best ghost</button>':''}${boardKey?'<button id="postTime">Verified times</button>':''}${c.remix?'<button id="shareFinish">Copy course link</button>':''}</div></div>`;
+ <div class="resultLinks"><button id="copyScore">Copy result</button>${replay?'<button id="viewReplay">Watch best ghost</button>':''}${boardKey?'<button id="postTime">Verified times</button>':''}${c.remix?'<button id="shareFinish">Copy course link</button>':''}</div>${milestone?'</details>':''}</div>`;
  const links=ov.querySelector('.resultLinks');
  findUI('copyScore').onclick=async()=>{
   const link=c.remix?'\n'+location.origin+location.pathname+'?'+G.runRef:'';

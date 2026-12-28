@@ -1,7 +1,53 @@
 import {browserSource} from './browser-source.js';
 import assert from 'node:assert/strict';
 import {impactPool} from '../src/world-effects.js';
+import {MAIN_ROUTES as MAIN,buildCourse} from '../src/courses.js';
+import {createCoach,coachTip} from '../src/campaign-coach.js';
+import {dailyProgress} from '../src/launch.js';
+import {glyph} from '../src/menu-scene.js';
 const page=browserSource('html','game-state','world-renderer','ghost-race','game','results','run-hud','menus','input','render-loop');
+// Campaign milestones are derived from distinct main clears, independent of XP.
+{
+ const PR={done:{},best:{},daily:{}},S={},ov={style:{}},hud={style:{}};
+ const buttons={},G={falls:1,t:48.35},document={documentElement:{hasAttribute:()=>false}};
+ let played,focused;
+ const ctx={MAIN,COURSES:MAIN,PR,S,ov,hud,G,document,DEV:false,glyph,dailyProgress,
+  CHAPTERS:Array.from({length:5},(_,i)=>['Chapter',MAIN.slice(i*4,i*4+4).map(c=>c.id),[]]),
+  byId:new Map(MAIN.map(c=>[c.id,c])),utcDay:()=>'2026-01-01',harbourArt:'',
+  fmt:n=>n.toFixed(2)+'s',medalOf:()=>'',courseGoal:()=>'Silver target',
+  leaveLesson:()=>{},sfx:()=>{},tutorial:()=>{},start:i=>played=i,
+  findUI:id=>buttons[id]??={focus(){focused=id}}};
+ const menu=browserSource('menus');
+ const build=new Function(...Object.keys(ctx),'let ACTIVE;'+
+  menu.slice(menu.indexOf('let chapterIndex='),menu.indexOf('function wireCampaign('))+
+  menu.slice(menu.indexOf('function lessonComplete('),menu.indexOf('function settings(back)'))+
+  'return {campaignGrid,lessonComplete,openingGoal}');
+ const {campaignGrid,lessonComplete,openingGoal}=build(...Object.values(ctx));
+ lessonComplete();
+ assert.equal(focused,'introCampaign');
+ assert.match(ov.innerHTML,/Play Dockside Dash/);
+ buttons.introCampaign.onclick();assert.equal(played,0);
+ assert.match(campaignGrid(),/Start here[\s\S]*First medal[\s\S]*44.00s/);
+ assert.match(campaignGrid(),/class="moreChallenges"/);
+ assert.doesNotMatch(openingGoal({name:'Practice',objective:'Turn left'}),/Bronze/);
+ PR.book={recent:{}};
+ assert.match(campaignGrid(),/First medal/);
+ for(let i=0;i<3;i++){
+  PR.done[MAIN[i].id]=true;PR.best[MAIN[i].id]=21;
+  const grid=campaignGrid();
+  assert.ok(grid.includes('aria-label="Play '+MAIN[i+1].name+'"'));
+  assert.equal(grid.includes('Personal best'),i<2);
+  assert.equal(grid.includes('campaignMissions'),i===2);
+  assert.ok(grid.includes('id="dailyRun"')&&grid.includes('id="board"'));
+ }
+ document.documentElement.hasAttribute=()=>true;
+ assert.match(campaignGrid(),/offlineBoard/);
+ assert.doesNotMatch(campaignGrid(),/id="board"/);
+ for(const c of MAIN)PR.done[c.id]=true;
+ assert.doesNotMatch(campaignGrid(),/Up next|Start here|First medal/);
+ assert.match(campaignGrid(),/Replay course/);
+ console.log('First Pier handoff, Campaign milestones and static rankings passed');
+}
 // Exercise the fast retry cleanup without loading a scene or stepping physics.
 {
  const setup=page.slice(page.indexOf('function beginCourse('),page.indexOf('// ---------- Game tick'));
@@ -46,6 +92,22 @@ console.log('Launch UI and gameplay loop checks passed');
 
 // Exercise the run display without WebGL and count text/markup writes on idle updates.
 {
+ const dock=MAIN[0],plats=buildCourse(dock).solids;
+ const done=Object.fromEntries(MAIN.slice(1,4).map(c=>[c.id,true]));
+ assert.equal(createCoach(MAIN,dock,done),null);
+ assert.equal(createCoach(MAIN,dock,{[dock.id]:true}),null);
+ assert.equal(createCoach(MAIN,{},{}),null);
+ assert.equal(createCoach(MAIN,dock,{}).tip,'');
+ const tip=(attempt,controls={})=>coachTip(dock,plats,13,attempt,{jump:'J',sprint:'X',...controls});
+ assert.equal(tip({misses:1}),'');
+ assert.match(tip({misses:2,jumped:false}),/Press J/);
+ const missed={misses:2,jumped:true,sprinting:false};
+ assert.match(tip(missed),/sprint \(X\)/);
+ assert.match(tip(missed,{hold:true}),/Hold X/);
+ assert.match(tip(missed,{enabled:true}),/Sprint is on/);
+ assert.doesNotMatch(tip({...missed,sprinting:true}),/sprint/i);
+}
+{
  let writes=0;
  const nodes={};
  function element(id){
@@ -76,6 +138,22 @@ console.log('Launch UI and gameplay loop checks passed');
  assert.equal(nodes.info.value,'');
  assert.equal(nodes.pace.value,'Silver · 30.00s');
  assert.equal(nodes.paceTrack.hidden,true);
+ state.coach={tip:''};state.routeStep=2;settings.medalPace=true;
+ const dock={...course,id:'route-quay-v2',medals:[44,27,18]};
+ display.setupHud(dock,'unplayed');display.updateRunHud(dock,{});
+ assert.match(nodes.info.value,/right.*pier/);
+ state.t=45;display.updateRunHud(dock,{});
+ assert.equal(nodes.info.value,'');
+ assert.match(nodes.pace.value,/finish still counts/);
+ assert.equal(nodes.paceTrack.hidden,true);
+ state.falls++;display.updateRunHud(dock,{});
+ assert.match(nodes.info.value,/right.*pier/);
+ state.coach.tip='Specific tip';display.updateRunHud(dock,{});
+ assert.equal(nodes.info.value,'Specific tip');
+ settings.coaching=false;display.updateRunHud(dock,{});
+ assert.equal(nodes.info.value,'Jump');
+ assert.match(nodes.pace.value,/over/);
+ state.coach=null;state.falls=1;state.t=13;
  state.trial={};start({});
  assert.equal(nodes.info.value,'Trial');
  state.trial=null;state.obs={};start({});
@@ -91,6 +169,15 @@ console.log('Launch UI and gameplay loop checks passed');
 // Compare individual legs against the previous PB, including a faster overall run.
 {
  const view=new Function(page.slice(page.indexOf('function finishHeader('),page.indexOf('function finish(){'))+';return finishHeader')();
+ const milestone=new Function(page.slice(page.indexOf('function campaignMilestone('),page.indexOf('function finish(){'))+';return campaignMilestone')();
+ const profile={best:{},done:{}},dock=MAIN[0];
+ assert.equal(milestone(dock,47,MAIN,profile),'First clear');
+ profile.done[dock.id]=true;profile.best[dock.id]=47;
+ assert.equal(milestone(dock,44,MAIN,profile),'First Campaign medal');
+ profile.best[dock.id]=44;
+ assert.equal(milestone(dock,40,MAIN,profile),'');
+ assert.match(view(dock,44,47,1,1,'First Campaign medal',80),/Bronze[\s\S]*\+80 XP/);
+ assert.doesNotMatch(view(dock,47,undefined,0,1,'First clear'),/Bronze|Previous best/);
  const course={name:'Sprint',medals:[22,16,12]};
  assert.match(view(course,12,undefined,0),/First clear/);
  assert.match(view(course,12,undefined,0),/All medals earned/);

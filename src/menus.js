@@ -2,7 +2,7 @@
 import { resetClock } from './render-loop.js';
 import {
   B, CHAPTERS, COURSES, CUSTOM, DEV, DEV_COURSES, G,
-  L, OBSTACLE_COURSES, PLAYTEST, PR, PRACTICE, PS, QS,
+  L, OBSTACLE_COURSES, PLAYTEST, PR, PRACTICE, PS, QS, keys,
   REMIX, S, TICK, bestKey, byId, classicThemes, consumeRecovery,
   courseData, courseGoal, createPractice, findUI, fmt, generateRemix, kn,
   listFor, medalNames, medalOf, mixedId, modeImports, mouseChoices,
@@ -30,7 +30,8 @@ import { missionBoard } from './missions.js';
 import { playTime, recordRows, summary, validName } from './profile.js';
 import { available, choose, equipped, items, slots } from './cosmetics.js';
 import { portrait } from './runner-designs.js';
-import { introCourse, offerIntro, pierHint } from './intro-course.js';
+import { introCourse, introResume, offerIntro, setIntroProgress } from './intro-course.js';
+import { pierCoach } from './pier-coach.js';
 
 export function createMenus({ beginCourse, respawn, resume, syncRetryKey, quickRetry }){
 let closeLobby,bindCap=null;
@@ -99,12 +100,14 @@ function routePreview(c){
  ${faces.map(([a,b,c,d,e,f,g,color])=>`<polygon fill="#425c50" points="${d} ${c} ${f} ${e}"/><polygon fill="#263e39" points="${b} ${c} ${f} ${g}"/><polygon fill="${color}" points="${a} ${b} ${c} ${d}"/>`).join('')}</g></svg>`
 }
 let chapterIndex=null;
-function featured(c){
+function featured(c,recommended=false){
  const i=COURSES.indexOf(c);
+ const label=recommended&&!PR.done[c.id]?(i===0?'Start here':'Up next'):'';
  return `<div class="brief">
+  ${label?'<div class="nextLabel">'+glyph('flag')+label+'</div>':''}
   <div class="courseMeta">${i<MAIN.length?'Course '+String(i+1).padStart(2,'0'):'Practice'} <i></i> ${c.difficulty} <i></i> ${glyph('clock')} ${c.est}</div>
   <h2 class="${c.name.length>16?'long':''}">${c.name}</h2>
-  <p>${c.objective||c.drill?.objective||courseGoal(c,'campaign')}</p>
+  <p>${i===0&&!PR.done[c.id]?'Hop across the boats and follow the cargo pier to the gold finish. The cyan pad saves your checkpoint.':c.objective||c.drill?.objective||courseGoal(c,'campaign')}</p>
   <div class="launchCourse"><button class="pri" data-i="${i}" aria-label="Play ${c.name}">${glyph('play')}${PR.done[c.id]?'Replay':'Play'} course</button>
   <button class="mapToggle" aria-expanded="false" aria-controls="openingRoute">${glyph('map')} Route preview</button></div></div>
   <div id="openingRoute" class="vista" hidden></div>`
@@ -120,32 +123,58 @@ function dailyCard(){
   <small>${streak?streak+'-day streak'+(done?' · Complete':' · Play today'):'Start a streak'}</small>
   <button id="dailyRun">${done?'Retry daily':'Play daily'} ${glyph('play')}</button></div>`;
 }
+function openingGoal(course){
+ if(!MAIN.includes(course))return `<h3>${glyph('flag')} Extra practice</h3>
+  <b>${course.name}</b><p>${course.drill?.objective||course.objective||courseGoal(course,'campaign')||'Practice the route at your own pace.'}</p>`;
+ return `<h3>${glyph('trophy')} First medal</h3>
+  <b>${course.name}</b><strong><time>${fmt(course.medals[0])}</time> <span>Bronze</span></strong>
+  <p>Finish in this time or faster for Bronze. Every finish counts, even if you take longer.</p>`;
+}
+function campaignFocus(cleared,course){
+ const board=document.documentElement.hasAttribute('data-static-pages')?
+  '<small class="offlineBoard">Verified rankings need a game server. Your times are saved locally.</small>':
+  `<button id="board">${glyph('star')} Leaderboard</button>`;
+ const competitions=dailyCard()+
+  `<button id="cup">${glyph('trophy')} Weekly cup</button>${board}`;
+ if(cleared>=3)return competitions+`<button id="campaignMissions">${glyph('flag')} Missions</button>`;
+ const history=Array.isArray(PR.book?.recent)?PR.book.recent.slice(0,12):[];
+ const recent=history.map(id=>byId.get(id)).find(c=>MAIN.includes(c)&&PR.done[c.id]&&Number.isFinite(PR.best[c.id]));
+ const last=recent||MAIN.find(c=>PR.done[c.id]&&Number.isFinite(PR.best[c.id]));
+ const focus=last?`<h3>${glyph('clock')} Personal best</h3>
+  <b>${last.name}</b><strong>${fmt(PR.best[last.id])}</strong>
+  <p>${courseGoal(last,'campaign')}</p>
+  <p>${S.ghost===false?'Enable ghosts in Settings to record your next run.':'Your fastest recorded run appears as a ghost on replay.'}</p>
+  <button data-i="${COURSES.indexOf(last)}">${glyph('play')} Replay ${last.name}</button>`:openingGoal(course);
+ return `<div class="firstGoal"${last?'':' data-opening-goal'}>${focus}</div>
+  <details class="moreChallenges"><summary>Challenges &amp; rankings</summary>${competitions}</details>`;
+}
 function campaignGrid(){
  const done=id=>PR.done[id],next=MAIN.findIndex(c=>!done(c.id));
+ const cleared=MAIN.filter(c=>done(c.id)).length;
  const current=chapterIndex??(next<0?0:Math.floor(next/4));
  const [title,ids,extra]=CHAPTERS[current],first=ids.find(id=>!done(id))||ids[0];
  const rows=list=>list.map(id=>{
   const c=byId.get(id),i=COURSES.indexOf(c),best=PR.best[id];
-  return `<button class="line" data-i="${i}" data-featured="${id===first}"><span>${done(id)?glyph('check'):i<MAIN.length?String(i+1).padStart(2,'0'):'+'}</span><b>${c.name}</b><small>${best===undefined?c.difficulty:fmt(best)+' '+medalOf(c,best)}</small>${glyph('play')}</button>`
+  return `<div class="courseChoice"><button class="line" data-i="${i}" data-featured="${id===first}"><span>${done(id)?glyph('check'):i<MAIN.length?String(i+1).padStart(2,'0'):'+'}</span><b>${c.name}</b><small>${best===undefined?c.difficulty:fmt(best)+' '+medalOf(c,best)}</small>${glyph('play')}</button>
+   <button class="pickRoute" data-preview="${i}" aria-label="Preview ${c.name}" title="Preview ${c.name}">${glyph('map')}</button></div>`
  }).join('');
  return `${DEV?`<div class="filters"><b>Compare routes</b>
  <button class="pri" data-i="${COURSES.indexOf(ROOFTOP)}">Play Rooftop Escape</button>
  <button data-i="${COURSES.indexOf(FIRE_ESCAPE)}">Play Fire Escape</button>
  <small>Rooftop best · ${fmt(PR.best[ROOFTOP.id])}</small></div>`:''}
  <section class="harbourView" aria-label="Featured course">
-  ${harbourArt}<div id="feature">${featured(byId.get(first))}</div>
+  ${harbourArt}<div id="feature">${featured(byId.get(first),MAIN[next]?.id===first)}</div>
   <button id="seaMotion" aria-label="Pause scenery" title="Pause scenery"></button>
  </section>
  <div class="courseDesk">
-  <nav class="chapters" aria-label="Chapters"><h3>Chapters <span>${MAIN.filter(c=>done(c.id)).length} / ${MAIN.length}</span></h3>
+  <nav class="chapters" aria-label="Chapters"><h3>Chapters <span>${cleared} / ${MAIN.length}</span></h3>
    ${CHAPTERS.map(([name,main],i)=>`<button data-ch="${i}" aria-pressed="${i===current}"><span>0${i+1}</span>${name}<small>${main.filter(done).length}/${main.length}</small></button>`).join('')}
   </nav>
   <div class="courses"><h3>${title}<span>Chapter 0${current+1}</span></h3>
    ${rows(ids)}<details><summary>Extra practice <small>${extra.filter(done).length}/${extra.length}</small></summary>${rows(extra)}</details>
   </div>
   <aside class="challenges">
-   ${dailyCard()}
-   <button id="cup">${glyph('trophy')} Weekly cup</button><button id="board">${glyph('star')} Leaderboard</button>
+   ${campaignFocus(cleared,byId.get(first))}
   </aside>
  </div>`+(DEV?courseGrid(DEV_COURSES,MAIN.length+PRACTICE.length):'')
 }
@@ -165,13 +194,17 @@ function wireCampaign(feature){
   else if(e.target.closest('[data-i]'))start(selected);
  };
  const rows=ov.querySelectorAll('.line');
- for(const row of rows){
-  row.onmouseenter=row.onfocus=()=>{
-   if(selected===+row.dataset.i)return;
-   selected=+row.dataset.i;
-   for(const item of rows)item.dataset.featured=String(item===row);
-   feature.innerHTML=featured(COURSES[selected]);
-   if(previewing)drawRoute();
+ for(const button of ov.querySelectorAll('[data-preview]')){
+  button.onclick=()=>{
+   selected=+button.dataset.preview;
+   for(const item of rows)item.dataset.featured=String(+item.dataset.i===selected);
+   const course=COURSES[selected];
+   feature.innerHTML=featured(course,course===MAIN.find(c=>!PR.done[c.id]));
+   const goal=ov.querySelector('[data-opening-goal]');
+   if(goal)goal.innerHTML=openingGoal(course);
+   previewing=true;drawRoute();
+   feature.querySelector('.mapToggle').focus({preventScroll:true});
+   feature.scrollIntoView({block:'nearest'});
   };
  }
  bindSceneMotion();
@@ -303,11 +336,14 @@ function menu(tab=MENU_TAB){G.proof=null;G.lesson=0;sprintControl.reset();G.frie
   hint.textContent='Parkour Lab needs a desktop browser with a keyboard and mouse for full camera control.';
   ov.querySelector('.pn').prepend(hint);
  }
- if(findUI('dailyRun')){findUI('dailyRun').onclick=dailyRun;findUI('board').onclick=()=>showBoard()}
+ if(findUI('dailyRun'))findUI('dailyRun').onclick=dailyRun;
+ if(findUI('board'))findUI('board').onclick=()=>showBoard();
  findUI('myRuns').onclick=()=>myRuns();
  findUI('getHelp').onclick=()=>myRuns('Help');
  if(findUI('cup'))findUI('cup').onclick=()=>myRuns('Weekly cup');
- if(!S.tutorialSeen&&!PR.attempts){findUI('learn').textContent='Start tutorial';findUI('learn').classList.add('pri')}
+ if(findUI('campaignMissions'))findUI('campaignMissions').onclick=()=>stats('missions');
+ if(S.tutorialState==='started')findUI('learn').textContent='Resume tutorial';
+ else if(!S.tutorialSeen&&!PR.attempts){findUI('learn').textContent='Start tutorial';findUI('learn').classList.add('pri')}
  findUI('learn').onclick=tutorial;st.onclick=stats;se.onclick=()=>settings(menu);co.onclick=()=>controlsPanel(menu)}
 // Trials uses one clock and one score across the entire map.
 function circuitPreview(){
@@ -1005,6 +1041,7 @@ function videoSettings(){
  ${runner.palette||runner.kit?'<small>Changing a color or outfit replaces its equipped cosmetic.</small>':''}
  <label>Run HUD <select id="hudStyle"><option value="standard">Standard</option><option value="minimal">Minimal</option></select></label>
  <label><input type="checkbox" id="medalPace" ${S.medalPace!==false?'checked':''}> Show medal and PB countdown in Standard HUD</label>
+ <label><input type="checkbox" id="campaignCoach" ${S.coaching!==false?'checked':''}> Beginner tips for your first three Campaign clears</label>
  <small>${kn(B.dbg)} toggles diagnostics · ${kn(B.keys)} toggles keystrokes</small>
  <label><input type="checkbox" id="fpsMeter" ${S.fps?'checked':''}> Show FPS</label>
  <label><input type="checkbox" id="bridgeHelp" ${S.assist!==false?'checked':''}> Bridge aim assist</label>
@@ -1015,6 +1052,7 @@ function bindVideo(){
  findUI('hudStyle').value=S.minimalHud?'minimal':'standard';
  findUI('hudStyle').onchange=e=>{S.minimalHud=e.target.value==='minimal';hud.classList.toggle('minimal',S.minimalHud);save()};
  findUI('medalPace').onchange=e=>{S.medalPace=e.target.checked;save()};
+ findUI('campaignCoach').onchange=e=>{S.coaching=e.target.checked;save()};
  findUI('quality').value=S.quality;
  findUI('quality').onchange=e=>{S.quality=e.target.value;updateDetail(S.quality==='high')};
  const refreshRunner=bindRunner();
@@ -1032,44 +1070,93 @@ function bindVideo(){
   catch{toast('Fullscreen unavailable in this window')}
  };
 }
-function markIntroSeen(){
- if(!S.tutorialSeen){S.tutorialSeen=true;L.set('pl_set',S)}
+function saveLesson(checkpoint=0,elapsed=0,falls=0){
+ setIntroProgress(S,'started',checkpoint,elapsed,falls);
+ L.set('pl_set',S);
+}
+function leaveLesson(state){
+ sprintControl.reset();
+ setIntroProgress(S,state);
+ L.set('pl_set',S);
+}
+function skipIntro(){
+ leaveLesson('skipped');
+ menu('campaign');
 }
 function welcome(){
+ const saved=introResume(S);
+ const title=saved?'Welcome back':'Your first run';
+ const help=saved?.checkpoint?'Continue from checkpoint '+saved.checkpoint+' with '+fmt(saved.elapsed)+' on the clock.':
+  'Jump across the docks, sprint over the long gaps and learn how to return to a checkpoint.';
  ov.innerHTML='<section class="pn pierWelcome"><div class="vista">'+routePreview(introCourse)+'</div>'+
- '<div class="pierCopy"><small>PARKOUR LAB &nbsp; / &nbsp; FIRST PIER</small><h1>Your first run</h1>'+
- '<p>Jump across the docks, sprint over the long gaps and learn how to return to a checkpoint.</p>'+
+ '<div class="pierCopy"><small>PARKOUR LAB &nbsp; / &nbsp; FIRST PIER</small><h1>'+title+'</h1>'+
+ '<p>'+help+'</p>'+
  '<p class="pierGoal">Aim for 60 seconds. Take longer if you need to.</p>'+
- '<button class="pri" id="beginIntro">Start tutorial</button><button id="skipIntro">Skip to menu</button>'+
+ '<button class="pri" id="beginIntro">'+(saved?'Resume tutorial':'Start tutorial')+'</button>'+
+ (saved?.checkpoint?'<button id="restartIntro">Start over</button>':'')+
+ '<button id="skipIntro">Skip to menu</button>'+
  '<small>Keyboard and mouse required. Replay anytime under How to play.</small></div></section>';
- findUI('beginIntro').onclick=tutorial;
- findUI('skipIntro').onclick=()=>{markIntroSeen();menu('campaign')};
+ findUI('beginIntro').onclick=()=>playIntro(saved?.checkpoint?saved:null);
+ if(saved?.checkpoint)findUI('restartIntro').onclick=()=>playIntro(null);
+ findUI('skipIntro').onclick=skipIntro;
 }
 function tutorial(){
- markIntroSeen();sprintControl.reset();G.friend=null;
+ if(S.tutorialState==='started')return welcome();
+ playIntro(null);
+}
+function playIntro(lessonResume){
+ G.friend=null;
  ACTIVE=COURSES;MENU_TAB='campaign';
- beginCourse(introCourse,{list:[introCourse]});
+ beginCourse(introCourse,{list:[introCourse],lessonResume});
 }
 function lessonHint(){
  const el=findUI('lesson');
  if(!G.lesson){el.textContent='';return}
- G.lessonSprint=PS.sprint;
+ G.shownLesson=G.lesson;G.shownFalls=G.falls;
  const labels={};
  for(const k of ['f','jump','sprint','resp','l','r'])labels[k]=kn(B[k]);
- el.textContent=pierHint(G.lesson-1,labels,S.holdSprint,PS.sprint);
+ const enabled=sprintControl.button(keys[B.sprint])==='sprintKey';
+ const cue=pierCoach(G.lesson-1,labels,{forward:!!keys[B.f],hold:S.holdSprint,
+  enabled,sprinting:PS.sprint,misses:G.lessonMisses[G.lesson-1]});
+ if(!el.firstChild)el.innerHTML='<div class="pierStage"><b></b><kbd></kbd><kbd></kbd></div>'+
+  '<div class="pierSteps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>'+
+  '<div class="pierHint"></div><div class="pierStatus"></div>';
+ const [header,steps,hint,status]=el.children;
+ const write=(node,text)=>{if(node.textContent!==text)node.textContent=text};
+ write(header.firstChild,cue.stage+' / 6 · '+cue.title);
+ const keycap=(node,key)=>{
+  node.hidden=!key;
+  if(!key)return;
+  write(node,labels[key]);
+  node.classList.toggle('pressed',key==='sprint'?enabled:!!keys[B[key]]);
+ };
+ keycap(header.children[1],cue.stage<=2?'f':null);
+ keycap(header.children[2],cue.stage===1?null:cue.key);
+ if(steps.dataset.stage!==String(cue.stage)){
+  steps.dataset.stage=cue.stage;
+  for(let i=0;i<6;i++)steps.children[i].className=i<cue.stage-1?'done':i===cue.stage-1?'current':'';
+ }
+ write(hint,cue.hint);write(status,cue.status);
 }
 function lessonComplete(){
+ leaveLesson('completed');
  G.done=G.paused=true;G.run=false;G.started=false;
  if(document.pointerLockElement)document.exitPointerLock();
  hud.style.display='none';ov.style.display='flex';sfx('win');
- ov.innerHTML='<section class="pn result"><small>FIRST PIER</small><h2>Tutorial complete</h2>'+
- '<strong class="award">'+fmt(G.t)+(G.t<=60?' · Goal reached':'')+'</strong>'+
- '<p>You made it across. Choose your next course in Campaign.</p>'+
- '<button class="pri" id="introMenu">Explore Campaign</button>'+
- '<button id="introCampaign">Play Dockside Dash</button><button id="repeatIntro" data-retry>Retry tutorial</button></section>';
- findUI('introCampaign').onclick=()=>{ACTIVE=COURSES;start(0)};
+ const dock=MAIN[0];
+ ov.innerHTML=`<section class="pn result pierFinish">
+  <small>FIRST PIER</small><h2>Tutorial complete</h2>
+  <strong class="award">${fmt(G.t)}</strong>
+  <div class="pierRecap">${G.t<=60?'Goal reached · ':''}${G.falls===0?'No falls':G.falls===1?'1 fall':G.falls+' falls'}</div>
+  <div class="pierSkills">${['Jumping','Checkpoints','Sprinting','Steering'].map(skill=>`<span>${glyph('check')}${skill}</span>`).join('')}</div>
+  <div class="pierNext"><small>${glyph('flag')} CAMPAIGN · COURSE 01</small>
+   <h3>${dock.name}</h3><p>${dock.difficulty} · ${dock.est} · Bronze in ${fmt(dock.medals[0])}</p>
+   <button class="pri" id="introCampaign">${glyph('play')} Play ${dock.name}</button></div>
+  <button id="introMenu">Explore Campaign</button><button id="repeatIntro" data-retry>Retry tutorial</button></section>`;
+ findUI('introCampaign').onclick=()=>{ACTIVE=COURSES;start(COURSES.indexOf(dock))};
  findUI('repeatIntro').onclick=tutorial;
  findUI('introMenu').onclick=()=>menu('campaign');
+ findUI('introCampaign').focus({preventScroll:true});
 }
 function settings(back){const row=(k,l,mn,mx,st)=>`<label>${l}: <b id="v_${k}">${S[k]}</b><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${S[k]}"></label>`;
  ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>Settings</h2>${sprintOptions()}${row('mousePercent','Mouse sensitivity (%)',0,200,1)}${row('fov','Field of view (°)',30,110,1)}${row('fovEffects','FOV effects (%)',0,100,1)}${row('vol','Sound volume',0,1,.1)}<label><input type="checkbox" id="tp" ${S.tp?'checked':''}> Default to third-person camera</label>${row('chase','Third-person distance (blocks)',2,4,.25)}<small>Press ${kn(B.view)} to switch views. Scroll in third person to zoom.</small><label><input type="checkbox" id="xh2" ${S.xh?'checked':''}> Show crosshair</label><label><input type="checkbox" id="raceGhost" ${S.ghost!==false?'checked':''}> Race your fastest recorded run</label><small>Ghost recording starts on your next run. Saved on this device.</small><label><input type="checkbox" id="viewBobbing" ${S.bob?'checked':''}> View bobbing</label>${videoSettings()}<label>Interact with gates and trapdoors <select id="mouseUse">${Object.entries(mouseChoices).map(([k,v])=>`<option value="${k}" ${(S.mouseUse??'both')===k?'selected':''}>${v}</option>`).join('')}</select></label><label>Timer position <select id="timerSide"><option value="left">Top left</option><option value="right">Top right</option><option value="center">Top center</option></select></label><button id="kb">Key bindings</button><button class="pri" id="bk">Back</button></div>`;
@@ -1086,7 +1173,7 @@ function pause(){if(!G.started||G.done)return;stopPlay(true);G.paused=true;build
  if(G.lesson){e.textContent='Skip tutorial';c.textContent='Restart tutorial'}
  a.onclick=resume;b.onclick=()=>{respawn(false,true);resume()};c.onclick=quickRetry;d.onclick=()=>settings(pause);
  if(G.trial?.practice){b.textContent='Restart challenge';b.onclick=retryPractice;c.textContent='Choose challenge';c.onclick=practiceMenu}
- e.onclick=PLAYTEST?()=>parent.postMessage({type:'pl-exit'},'*'):()=>menu(G.tab||MENU_TAB)}
+ e.onclick=G.lesson?skipIntro:PLAYTEST?()=>parent.postMessage({type:'pl-exit'},'*'):()=>menu(G.tab||MENU_TAB)}
 let inviteCode=PLAYTEST?'':(QS.get('room')||'').trim().toUpperCase();
 if(inviteCode)history.replaceState(null,'',location.pathname);
 function openInitialScreen(){
@@ -1104,7 +1191,7 @@ load(PLAYTEST?CUSTOM[0]:COURSES[0]);
  G.camP.set(0,3,6);
  if(PLAYTEST){start(0);pause();return}
  if(ghostHash)return challengeGhost(ghostHash);
- if(offerIntro({seen:S.tutorialSeen,attempts:PR.attempts,invite:inviteCode,shared,playtest:PLAYTEST}))return welcome();
+ if(offerIntro({seen:S.tutorialSeen,state:S.tutorialState,attempts:PR.attempts,invite:inviteCode,shared,playtest:PLAYTEST}))return welcome();
  menu(inviteCode?'multiplayer':MENU_TAB);
 }
 function currentSeed(){return routeQuery(RX)}
@@ -1125,6 +1212,6 @@ function captureBinding(e){
 return {
   openInitialScreen, remixPlay, menu, lessonComplete, xpPanel, favorite, shareRun,
   showBoard, copyRoute, start, retryPractice, startPractice, practiceMenu, captureBinding,
-  pause, lessonHint, cancelGeneration, currentSeed, applyOutfit
+  pause, lessonHint, saveLesson, cancelGeneration, currentSeed, applyOutfit
 };
 }
