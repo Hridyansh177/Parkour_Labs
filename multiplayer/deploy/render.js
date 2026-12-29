@@ -10,6 +10,6 @@ export function renderSettings({ GAME_HOST, PORT = '10000' }) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const { config, port } = renderSettings(process.env);
-  // Leave five seconds for socket cleanup before Render's 300 second cutoff.
-  await runService(config, port, 295000);
+  // Free instances use Render's default 30 seconds. Reserve five for socket cleanup.
+  await runService(config, port, 25000);
 }

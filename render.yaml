@@ -10,7 +10,6 @@ services:
     buildCommand: npm ci --prefix multiplayer --omit=dev --ignore-scripts --no-audit --no-fund
     startCommand: node multiplayer/deploy/render.js
     healthCheckPath: /health
-    maxShutdownDelaySeconds: 300
     envVars:
       - key: NODE_VERSION
         value: "24"
