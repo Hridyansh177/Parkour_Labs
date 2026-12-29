@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url';
 
 const source=new URL('../',import.meta.url),out=new URL('release/',import.meta.url);
 function content(file){
-  if(file==='dockside.mp4'||file==='dockside.jpg')return readFileSync(new URL(file,source));
+  if(file.startsWith('audio/')||file==='dockside.mp4'||file==='dockside.jpg')return readFileSync(new URL(file,source));
   const text=readFileSync(new URL(file,source),'utf8');
   return file==='src/game-state.js'?text.replace(/\/\/ dev-only:start[\s\S]*?\/\/ dev-only:end/,'const DEV=false,DEV_COURSES=[];'):text;
 }
@@ -13,11 +13,14 @@ export function graph(entries,initial=false){
   const files=new Map();
   function visit(file){
     if(files.has(file))return;
-    if(!/^(?:src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css)|mobile\.html|dockside\.(?:jpg|mp4)|index\.html|editor\.html|(?:icon|wordmark)\.svg|launch\.css)$/.test(file))throw Error('Unexpected public file '+file);
+    if(!/^(?:src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css)|audio\/(?:(?:daybreak|(?:smooth-)?(?:stride|dusk))\.mp3|pixel\.wav)|mobile\.html|dockside\.(?:jpg|mp4)|index\.html|editor\.html|(?:icon|wordmark)\.svg|launch\.css)$/.test(file))throw Error('Unexpected public file '+file);
     const data=content(file);
     files.set(file,data);
     if(Buffer.isBuffer(data))return;
-    if(file==='index.html'&&!initial)visit('mobile.html');
+    if(file==='index.html'&&!initial){
+      visit('mobile.html');
+      for(const name of ['daybreak.mp3','stride.mp3','dusk.mp3','smooth-dusk.mp3','smooth-stride.mp3','pixel.wav'])visit('audio/'+name);
+    }
     if(file==='mobile.html'){visit('dockside.mp4');visit('dockside.jpg')}
     if(file==='multiplayer/lobby.js')visit('multiplayer/lobby.css');
     const url=new URL(file,source);

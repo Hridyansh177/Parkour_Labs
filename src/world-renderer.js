@@ -15,7 +15,9 @@ import { anchors, runnerCapacity, runnerColors, runnerParts } from './runner-des
 import { drawAura, equipped, makeTrail, trailLimit } from './cosmetics.js';
 import { createBlockAtlas, createSkinTextures } from './block-textures.js';
 import { createRoundPool, createTileWindow, groupTerrain, packTerrain } from './round-resources.js';
-import { skinFor } from './block-skins.js';
+import { createMusic } from './music.js';
+import { createEffects, createFootsteps } from './sound-effects.js';
+import { skinFor, skinNames } from './block-skins.js';
 import { editorSkin } from './editor-skins.js';
 import { MAIN_ROUTES as MAIN, buildCourse } from './courses.js';
 import { gateColor, slalomScene } from './slalom.js';
@@ -90,72 +92,43 @@ function burst(x,y,z,count=12,kind='checkpoint'){
  if(reducedMotion.matches||lowGraphics())return;
  impacts.burst(x,y,z,count,kind);
 }
-// Build each short sound once. Playing a footstep only needs a buffer source and a gain.
-let AC=null;
-const samples=new Map(),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-function unlockAudio(){
- if(!S.vol)return;
- try{
-  AC??=new (window.AudioContext||window.webkitAudioContext)();
-  if(AC.state==='suspended')AC.resume().catch(()=>{});
- }catch{}
-}
-addEventListener('pointerdown',unlockAudio);
-addEventListener('keydown',unlockAudio);
-const cues={
- cp:[659,988],win:[523,659,784],record:[659,831,988,1319],fall:[255],
- jump:[155],stone:[114],ice:[530],wood:[192],slime:[134],bounce:[170],thump:[72]
-};
-function sample(k){
- if(samples.has(k))return samples.get(k);
- const notes=cues[k],melody=notes.length>1,rate=AC.sampleRate;
- const length=melody?.36:k==='fall'?.32:k==='bounce'?.24:.14;
- const buffer=AC.createBuffer(1,Math.ceil((length+.09*(notes.length-1))*rate),rate),data=buffer.getChannelData(0);
- let seed=91;
- notes.forEach((hz,j)=>{
-  let phase=0,noise=0;
-  for(let i=0;i<length*rate;i++){
-   const t=i/rate,u=t/length;
-   seed=(Math.imul(1664525,seed)+1013904223)>>>0;
-   const raw=seed/2147483648-1;
-   noise+=.24*(raw-noise);
-   const bend=melody?1:k==='bounce'?.65+2*u:k==='jump'?.7+u:1.32-u;
-   phase+=2*Math.PI*hz*bend/rate;
-   const tone=Math.sin(phase)+.25*Math.sin(phase*2.01);
-   const body=melody?.24*tone:k==='thump'?.6*tone+.22*noise:k==='ice'?.12*tone+.32*(raw-noise):
-    k==='bounce'||k==='slime'?.42*tone:k==='fall'?.18*tone+.28*noise:
-    (k==='jump'?.15:.32)*tone+.55*noise+.12*raw*(1-u);
-   data[i+Math.floor(j*.09*rate)]+=body*Math.min(1,t*500)*Math.exp(-5*u)*(1-u*u);
-  }
- });
- samples.set(k,buffer);return buffer;
-}
-function sfx(k,volume=1,pitch=1){
- if(!AC||!S.vol||AC.state!=='running')return;
- const source=AC.createBufferSource(),gain=AC.createGain();
- source.buffer=sample(k);source.playbackRate.value=pitch;gain.gain.value=volume*S.vol;
- source.connect(gain);gain.connect(AC.destination);source.start();
-}
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const effects=createEffects(S),sfx=effects.play;
+const music=createMusic(S,effects.prepare);
+const steps=createFootsteps(sfx,music,effects);
+addEventListener('pointerdown',music.unlock);
+addEventListener('keydown',music.unlock);
+document.addEventListener('visibilitychange',music.visibility);
+addEventListener('pointerdown',effects.unlock);
+addEventListener('keydown',effects.unlock);
+function soundVolume(){effects.volume();effects.unlock()}
+function clearSounds(){effects.clear();steps.reset()}
 const cameraMotion=javaCamera();
-let stride=0,foot=1;
+const floors=new WeakMap();
+const voices={plank:'wood',bark:'wood',metal:'metal',wool:'wool',ice:'ice',slime:'slime',
+ turf:'grass',dirt:'grass',sand:'grass',snow:'grass'};
+function floorSound(p){
+ if(!p)return 'stone';
+ p=p.sourcePlatform||p;
+ if(p.t==='ice'||p.t==='blue-ice')return 'ice';
+ if(p.t==='slime')return 'slime';
+ if(p.t==='wood'||p.t==='trapdoor')return 'wood';
+ if(p.id?.startsWith?.('wool:'))return 'wool';
+ let sound=floors.get(p);
+ if(!sound&&typeof p.name==='string'&&p.name){
+  sound=voices[skinNames[skinFor(p.name).tile]]||'stone';
+  floors.set(p,sound);
+ }
+ return sound||voices[p.t]||'stone';
+}
+function movementSound(p,ev,speed,dy){
+ if(S.vol)steps.tick(p,ev,floorSound(p.on),speed,dy);
+}
 function movementFeedback(ev){
- const surface=PS.on?.t;
- const sound=surface==='ice'||surface==='blue-ice'?'ice':surface==='slime'?'slime':
-  surface==='wood'||surface==='trapdoor'||(surface==='n'&&landscapeFor(G.course)?.[6]==='boards')?'wood':'stone';
- if(ev.jumped)sfx('jump',PS.sprint?.72:.55,PS.sprint?1.08:1);
+ movementSound(PS,ev,G.speed,PS.y-G.pp.y);
  if(ev.landed||ev.bounced){
   const force=Math.min(1,Math.max(0,(Math.abs(ev.landSpeed||0)-.2)/.72));
-  sfx(ev.bounced?'bounce':sound,.48+force*.6,ev.bounced?1:1.04-force*.3);
-  if(!ev.bounced&&force>.45)sfx('thump',(force-.45)*.85);
-  stride=0;
-  if(surface!=='cp'&&surface!=='finish'&&force>.06)burst(PS.x,PS.y,PS.z,Math.round(3+force*5),sound);
- }else if(!PS.ground||PS.ladder){stride=0}
- else if(G.speed>.1){
-  stride+=G.speed*TICK;
-  if(stride>=1.85){
-   stride-=1.85;foot=-foot;
-   sfx(sound,PS.pose==='crouch'?.12:PS.sprint?.45:.33,1+foot*.055);
-  }
+  if(PS.on?.t!=='cp'&&PS.on?.t!=='finish'&&force>.06)burst(PS.x,PS.y,PS.z,Math.round(3+force*5),floorSound(PS.on));
  }
 }
 const clouds=cloudBank(THREE,scene),cloudMat=clouds.material;
@@ -412,13 +385,19 @@ let backdrop=null,shownCourse=null;
 const courseMeshes=[];
 function tintedSkin(tile,color,vertexColors=false){
  return assets.get('skin:'+tile+':'+color+':'+vertexColors,
-  ()=>new THREE.MeshLambertMaterial({color,map:skinTexture(tile),vertexColors}));
+  ()=>{const m=new THREE.MeshLambertMaterial({color,map:skinTexture(tile),vertexColors});
+   m.userData.floorSound=voices[skinNames[tile]]||'stone';return m});
 }
 function skinMaterial(name){
  const {tile,color}=skinFor(name);
  return tintedSkin(tile,color);
 }
 function surfaceFor(p){
+ const m=terrainMaterial(p);
+ if(m.userData?.floorSound)floors.set(p.sourcePlatform||p,m.userData.floorSound);
+ return m;
+}
+function terrainMaterial(p){
  p=p.sourcePlatform||p;
  if(G.tab==='custom'){
   const skin=editorSkin(p.color??(p.t==='start'?MAT.start:undefined));
@@ -484,7 +463,7 @@ function surfaceFor(p){
  if(skin&&p.t==='n')return skinMaterial(skin);
  if(skin&&p.kind==='ceiling')return cmat(G.course.id==='route-city-vault'?0x916632:0xb84a32);
  if(G.course?.id==='route-city-corner'){
-  if(p.kind!=='platform')return p.th===.5?cmat(0xffedbf):skinMaterial('brick');
+  if(p.kind!=='platform')return p.th===.5||p.id==='first-sill'||p.id==='second-sill'?cmat(0xffedbf):skinMaterial('brick');
   if(p.t==='n')return skinMaterial(p.id==='main.p2'||p.id==='main.p6'?'wood':'stone_bricks');
  }
  if(G.course?.id==='route-quay-v2'&&p.t==='n')return skinMaterial('wood');
@@ -953,7 +932,7 @@ function disposeWorld(){
  world=[];
  disposeWool();assets.endRound();
 }
-function load(c,shared){
+function load(c,shared,raceCourse){
  // Challenges on the same continuous map share tile data. beginCourse resets
  // the runner and race separately, and near() selects the new collision tiles.
  if(!shared&&circuit&&trials.includes(c)){
@@ -973,6 +952,8 @@ function load(c,shared){
  const {terrain,mesh}=courseModels(THREE,rt.terrainSolids,rt,detailMaterial);
  if(mesh){scene.add(mesh);world.push(mesh)}
  addTerrain(c,terrain);addMechanics(comp);
+ // Online prediction owns separate collision objects for the same route.
+ if(raceCourse)raceCourse.solids.forEach((p,i)=>floors.set(p,floors.get(plats[i])||'stone'));
  R.shadowMap.needsUpdate=true;
 }
 // Only static terrain is batched. Mechanisms, beams and the collision world
@@ -1065,7 +1046,7 @@ function shouldPaint(active,now){
 function resetCameraRange(){cameraRange=4}
 function followPlayer(limit,d){cameraRange=followDistance(cameraRange,limit,d,reducedMotion.matches)}
 function invalidateScene(){lastPaint=0}
-function resetStride(){stride=0}
+function resetStride(){steps.reset()}
 function swing(removed){swingStart=performance.now();swingBreak=!!removed}
 function resetSwing(){swingStart=-Infinity}
 function enableBuilding(bounds){
@@ -1078,7 +1059,7 @@ export {
   cam, cameraMotion, cameraRange, circuit, clouds, cpPads, cpTotal, drawAtmosphere,
   deg, enableBuilding, followPlayer, geo, hand, handTemp, heldWool,
   hud, impacts, invalidateScene, landingMarker, landscapeFor, load, lowGraphics,
-  movementFeedback, ov, plats, player, poseBuildingHand, reducedMotion, resetCameraRange,
+  movementFeedback, movementSound, music, soundVolume, clearSounds, ov, plats, player, poseBuildingHand, reducedMotion, resetCameraRange,
   resetStride, resetSwing, routeA, routeDen, routeDx, routeDz, rt,
   runner, runnerMotion, scene, setThirdPerson, sfx, shouldPaint, showBuildTarget,
   sun, swing, swingBreak, swingStart, tpv, trailView, updateDetail,

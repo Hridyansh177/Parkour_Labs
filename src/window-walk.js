@@ -48,7 +48,8 @@ export function windowScene(box,detail,solids){
    for(const v of [.45,2.85])place(post,v,face*.63,.88,.12,.06,dark);
   }
   for(let i=-3;i<=3;i++)place(i*.6,4,.42,.6,.28,2,i%2?tile:cream);
-  place(0,-12-y,0,3.92,12+y,.92,stucco);
+  // The solid sill and brick jambs fill the top course of the facade.
+  place(0,-12-y,0,3.92,11+y,.92,stucco);
  }
  windowFrame(1.5,0,-9.5,false);
  windowFrame(18.5,2,-18.5,true);

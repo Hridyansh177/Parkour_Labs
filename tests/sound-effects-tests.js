@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createMusic } from '../src/music.js';
+import { cueNames, renderCue, createEffects, createFootsteps } from '../src/sound-effects.js';
+
+let bytes = 0;
+for (const key of cueNames) {
+  const pcm = renderCue(key);
+  bytes += pcm.byteLength;
+  assert.ok(pcm.some(x => Math.abs(x) > .01), key);
+  assert.ok(pcm.every(x => Math.abs(x) <= 1), key);
+}
+assert.ok(bytes < 1024 * 1024);
+
+let context, buffers = 0, stopped = 0;
+const starts = [];
+globalThis.window = {
+  AudioContext: class {
+    constructor() { context = this; this.currentTime = 0; this.state = 'running'; }
+    createGain() { return { gain: {}, connect() {}, disconnect() {} }; }
+    createBuffer(_, length) {
+      buffers++;
+      return { getChannelData: () => new Float32Array(length) };
+    }
+    createBufferSource() {
+      return { playbackRate: {}, connect() {}, disconnect() {},
+        start(at) { starts.push(at); }, stop() { stopped++; this.onended(); } };
+    }
+  }
+};
+const settings = {vol: 0};
+const fx = createEffects(settings);
+fx.unlock();
+assert.equal(context, undefined);
+settings.vol = .5;
+fx.unlock();
+for (let i = 0; i < 9; i++) {
+  fx.play('stone');
+  fx.play('stone');
+  assert.equal(starts.length, Math.min(i + 1, 7));
+  context.currentTime += .06;
+}
+assert.equal(buffers, 1);
+for (const key of ['record','gold','level','cp']) fx.play(key, 1, 1, .5);
+assert.equal(starts.length, 10);
+assert.ok(starts.at(-1) > context.currentTime);
+fx.clear();
+assert.equal(stopped, 10);
+fx.play('stone');
+settings.vol = 0;
+fx.volume();
+fx.play('ice');
+assert.equal(stopped, 11);
+assert.equal(starts.length, 11);
+
+const heard = [];
+const steps = createFootsteps(key => heard.push(key));
+const runner = Object.freeze({ground:true, sprint:true});
+for (let i = 0; i < 8; i++) steps.tick(runner, {}, 'wood', 5, 0);
+steps.tick({}, {jumped:true}, 'wood', 5, .42);
+steps.tick({}, {}, 'stone', 4, -.6);
+steps.tick(runner, {landed:true,landSpeed:-.8}, 'ice', 5, 0);
+steps.tick({}, {bounced:true}, 'slime', 0, .3);
+for (let i = 0; i < 5; i++) steps.tick({ladder:true}, {}, 'wood', 0, .2);
+assert.deepEqual(heard, ['sprint','wood','jump','wind','slide','ice','thump','bounce','ladder']);
+console.log('Sound checks passed', cueNames.length, 'cues,', bytes, 'bytes');
+
+// Verify the packed PCM and the exact slices used by the player.
+const wav = readFileSync(new URL('../audio/pixel.wav',import.meta.url));
+assert.equal(wav.readUInt32LE(24),44100);
+assert.equal(wav.readUInt32LE(40),44100*2*3);
+const offsets = [];
+globalThis.fetch = async path => {
+  assert.equal(path,'audio/pixel.wav');
+  return {ok:true,arrayBuffer:async()=>wav};
+};
+const proto = window.AudioContext.prototype;
+proto.decodeAudioData = async data => ({duration:data.readUInt32LE(40)/88200});
+const original = proto.createBufferSource;
+proto.createBufferSource = function(){
+  return {...original.call(this),start(_,offset,length){
+    offsets.push([offset,length]);
+  }};
+};
+const pack = createEffects({vol:.5});
+pack.unlock();
+await new Promise(resolve=>setImmediate(resolve));
+for(const key of ['wood','wood','wood','stone','metal','stone','ice','ice','ice','jump','thump','bounce']){
+  pack.play(key);
+  pack.clear();
+}
+assert.deepEqual(offsets,Array.from({length:12},(_,i)=>[i/4,.25]));
+
+let streams=0,player;
+globalThis.document={hidden:false};
+globalThis.Audio=class {
+  constructor(){ streams++; player=this; this.paused=true; }
+  async play(){this.paused=false}
+  pause(){this.paused=true}
+};
+const prefs={music:.2};
+const music=createMusic(prefs);
+music.select('lobby');
+assert.equal(streams,0);
+music.unlock();
+assert.equal(player.src,'audio/daybreak.mp3');
+assert.ok(player.loop);
+for(const mode of ['remix','multiplayer','trials','campaign','obstacles','tutorial','lobby']){
+  player.volume=0;
+  music.select(mode);
+  const track=mode==='lobby'?'daybreak':['remix','multiplayer'].includes(mode)?'stride':'dusk';
+  assert.equal(player.src,'audio/'+track+'.mp3');
+}
+document.hidden=true;
+music.visibility();
+assert.ok(player.paused);
+document.hidden=false;
+music.visibility();
+assert.ok(!player.paused);
+prefs.music=0;
+music.volume();
+assert.ok(player.paused);
+assert.equal(streams,1);
+console.log('Pixel Crunch slices, music routing, visibility and mute passed');
+
+// Exercise playback at the real track boundaries and after a loop wrap.
+const requests=[];
+globalThis.fetch=async path=>{
+  requests.push(path);
+  return {ok:true,arrayBuffer:async()=>path};
+};
+proto.decodeAudioData=async path=>({duration:path.includes('stride')?80:60});
+const audioSettings={music:.2,vol:.5};
+const effects=createEffects(audioSettings);
+const score=createMusic(audioSettings,effects.prepare);
+const motion=createFootsteps(effects.play,score,effects);
+score.unlock();
+effects.unlock();
+assert.equal(requests.length,0);
+offsets.length=0;
+for(const [mode,time,expected] of [['campaign',8,10],['remix',43.9,75],['multiplayer',0,0],['trials',48.2,55]]){
+  player.volume=0;
+  score.select(mode);
+  await new Promise(resolve=>setImmediate(resolve));
+  player.currentTime=time;
+  player.volume=.2;
+  motion.reset();
+  effects.clear();
+  for(let i=0;i<8;i++)motion.tick(runner,{},'metal',5,0);
+  motion.tick({}, {jumped:true},'stone',5,.4);
+  motion.tick(runner,{landed:true,landSpeed:-.62},'stone',5,-.62);
+  assert.deepEqual(offsets.splice(0),[[expected,1.25],[expected+1.25,2],[expected+3.25,1.75]]);
+}
+assert.deepEqual(requests,['audio/smooth-dusk.mp3','audio/smooth-stride.mp3']);
+audioSettings.music=0;
+score.volume();
+assert.equal(requests.at(-1),'audio/pixel.wav');
+console.log('Smooth movement, track boundaries, loop wrap and reuse passed');

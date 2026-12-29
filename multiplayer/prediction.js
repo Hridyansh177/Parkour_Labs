@@ -21,7 +21,7 @@ export function inputLead(session, pingMs) {
   return Math.max(session.lead, Math.min(5, Math.ceil((pingMs / 2 + margin) * session.tickRate / 1000)));
 }
 
-export function createPrediction({ course, session, send, now, pingMs }) {
+export function createPrediction({ course, session, send, now, pingMs, onMovement }) {
   const { roundId, startTick, tickRate } = session;
   const lead = inputLead(session, pingMs);
   const sim = createSimulation(course);
@@ -39,16 +39,18 @@ export function createPrediction({ course, session, send, now, pingMs }) {
   }
   savePosition();
 
-  function simulate(input) {
+  function simulate(input, feedback = false) {
     savePosition();
     const falls = sim.falls;
-    sim.step(input);
+    const event = sim.step(input);
     const reset = sim.falls !== falls || input.actions.includes('respawn') ||
       input.actions.includes('restart') || input.actions.includes('leaveBranch') ||
       Math.hypot(sim.state.x - previous.x, sim.state.y - previous.y, sim.state.z - previous.z) > 3;
     if (reset) savePosition();
     tick = input.tick;
     history.set(tick, { input, state: sim.snapshot() });
+    // Rollback calls simulate without feedback. Never replay sounds on correction.
+    if (feedback && !reset && event) onMovement(sim.state, event, previous);
     return reset;
   }
 
@@ -84,7 +86,7 @@ export function createPrediction({ course, session, send, now, pingMs }) {
         lastSent = input;
         send('input', input);
       }
-      if (simulate(input)) {
+      if (simulate(input, !!onMovement)) {
         teleports++;
         yaw = sim.yaw;
         pitch = sim.pitch;

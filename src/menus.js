@@ -13,9 +13,9 @@ import {
 } from './game-state.js';
 import { MODIFIERS, MODIFIER_IDS, RANKS, randomSeed } from './remix-rules.js';
 import {
-  R, UI, armJoint, builder, cameraMotion, circuit, geo,
+  R, UI, armJoint, builder, cameraMotion, circuit, geo, clearSounds,
   heldWool, hud, landingMarker, landscapeFor, load, lowGraphics, ov,
-  reducedMotion, rt, runner, runnerMotion, scene, setThirdPerson, sfx,
+  reducedMotion, rt, runner, runnerMotion, scene, setThirdPerson, sfx, soundVolume, music, movementSound, resetStride,
   tpv, trailView, updateDetail, woolMesh, woolOutline
 } from './world-renderer.js';
 import { harbourArt, glyph, logo } from './menu-scene.js';
@@ -265,7 +265,7 @@ function requestMode(tab,resume){
  });
  return true;
 }
-function menu(tab=MENU_TAB){G.proof=null;G.lesson=0;sprintControl.reset();G.friend=null;stopPlay(true);cancelGeneration();if(typeof tab!=='string')tab=MENU_TAB;G.paused=true;hud.style.display='none';if(document.pointerLockElement)document.exitPointerLock();ov.style.display='flex';
+function menu(tab=MENU_TAB){music.select('lobby');G.proof=null;G.lesson=0;sprintControl.reset();G.friend=null;stopPlay(true);cancelGeneration();if(typeof tab!=='string')tab=MENU_TAB;G.paused=true;hud.style.display='none';if(document.pointerLockElement)document.exitPointerLock();ov.style.display='flex';
  if(closeLobby){closeLobby();closeLobby=null}
  const onlineRooms=tab==='multiplayer'&&location.origin==='https://hridyansh177.github.io'&&location.pathname.startsWith('/Parkour_Labs/');
  if(tab==='multiplayer'&&!onlineRooms&&document.documentElement.hasAttribute('data-static-pages')){
@@ -289,19 +289,20 @@ function menu(tab=MENU_TAB){G.proof=null;G.lesson=0;sprintControl.reset();G.frie
     const key=mode==='trials'?'trials':mode==='campaign'?null:'remix';
     if(key&&modeImports[key]){await modeImports[key]();delete modeImports[key]}
    },
-   canvas:R.domElement,cameraMotion,runnerMotion,
+   canvas:R.domElement,cameraMotion,runnerMotion,sfx,movementSound,resetStride,
    toggleView:()=>setThirdPerson(!tpv),
    enter(course,preview,sim){
+    clearSounds();music.select('multiplayer');
     G.trial=G.obs=G.manual=G.guide=G.splits=null;
     G.course=course;G.run=G.done=G.paused=false;G.started=true;
     G.t=G.falls=G.cp=G.speed=0;resetClock();
     stopGhost();landingMarker.visible=false;
     G.trial=sim.trial||null;
-    load(course,sim.map);G.online=preview;
+    load(course,sim.map,sim.compiled);G.online=preview;
     ov.style.display='none';return rt;
    },
    exit(){
-    sprintControl.reset();G.online=null;G.trial=null;G.paused=true;G.started=false;resetClock();
+    music.select('lobby');sprintControl.reset();G.online=null;G.trial=null;G.paused=true;G.started=false;resetClock();
     if(document.pointerLockElement)document.exitPointerLock();
     ov.style.display='flex';
    }
@@ -690,7 +691,7 @@ function confirmPrestige(){
  // Commit only after durable storage succeeds, even if browser storage is full.
  try{localStorage.setItem('pl_prog',JSON.stringify({...PR,progress:next}))}
  catch{toast('Could not save prestige. Your level is unchanged.');return}
- PR.progress=next;stats();
+ PR.progress=next;stats();return true;
 }
 function rewardLines(result){
  const {unlocks,awardXP,amount,parts}=result;
@@ -879,7 +880,7 @@ function stats(section='overview',group='campaign'){
   badge.nextElementSibling.textContent=(titleOf(PR)?xpLabel()+' · ':'')+PR.rewards.earned.length+' achievements';
   toast(titleOf(PR)?'Equipped · '+titleOf(PR):'Title removed');
  };
- if(findUI('prestige'))findUI('prestige').onclick=confirmPrestige;
+ if(findUI('prestige'))findUI('prestige').onclick=()=>{if(confirmPrestige())sfx('prestige')};
  if(section!=='save')return;
  findUI('downloadSave').onclick=downloadSave;findUI('restoreSave').onclick=()=>findUI('importSave').click();findUI('importSave').onchange=e=>importSave(e.target.files[0]);
  findUI('rs').onclick=()=>{if(confirm('Reset profile, course progress and saved ghosts? The Trials best is kept.')){
@@ -1160,12 +1161,13 @@ function lessonComplete(){
  findUI('introCampaign').focus({preventScroll:true});
 }
 function settings(back){const row=(k,l,mn,mx,st)=>`<label>${l}: <b id="v_${k}">${S[k]}</b><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${S[k]}"></label>`;
- ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>Settings</h2>${sprintOptions()}${row('mousePercent','Mouse sensitivity (%)',0,200,1)}${row('fov','Field of view (°)',30,110,1)}${row('fovEffects','FOV effects (%)',0,100,1)}${row('vol','Sound volume',0,1,.1)}<label><input type="checkbox" id="tp" ${S.tp?'checked':''}> Default to third-person camera</label>${row('chase','Third-person distance (blocks)',2,4,.25)}<small>Press ${kn(B.view)} to switch views. Scroll in third person to zoom.</small><label><input type="checkbox" id="xh2" ${S.xh?'checked':''}> Show crosshair</label><label><input type="checkbox" id="raceGhost" ${S.ghost!==false?'checked':''}> Race your fastest recorded run</label><small>Ghost recording starts on your next run. Saved on this device.</small><label><input type="checkbox" id="viewBobbing" ${S.bob?'checked':''}> View bobbing</label>${videoSettings()}<label>Interact with gates and trapdoors <select id="mouseUse">${Object.entries(mouseChoices).map(([k,v])=>`<option value="${k}" ${(S.mouseUse??'both')===k?'selected':''}>${v}</option>`).join('')}</select></label><label>Timer position <select id="timerSide"><option value="left">Top left</option><option value="right">Top right</option><option value="center">Top center</option></select></label><button id="kb">Key bindings</button><button class="pri" id="bk">Back</button></div>`;
- ov.querySelectorAll('input[type=range][data-k]').forEach(e=>e.oninput=()=>{S[e.dataset.k]=+e.value;document.getElementById('v_'+e.dataset.k).textContent=e.value;save()});document.getElementById('raceGhost').onchange=e=>{
+ ov.style.display='flex';ov.innerHTML=`<div class="pn"><h2>Settings</h2>${sprintOptions()}${row('mousePercent','Mouse sensitivity (%)',0,200,1)}${row('fov','Field of view (°)',30,110,1)}${row('fovEffects','FOV effects (%)',0,100,1)}${row('vol','Sound effects',0,1,.1)}${row('music','Music volume',0,1,.05)}<label><input type="checkbox" id="tp" ${S.tp?'checked':''}> Default to third-person camera</label>${row('chase','Third-person distance (blocks)',2,4,.25)}<small>Press ${kn(B.view)} to switch views. Scroll in third person to zoom.</small><label><input type="checkbox" id="xh2" ${S.xh?'checked':''}> Show crosshair</label><label><input type="checkbox" id="raceGhost" ${S.ghost!==false?'checked':''}> Race your fastest recorded run</label><small>Ghost recording starts on your next run. Saved on this device.</small><label><input type="checkbox" id="viewBobbing" ${S.bob?'checked':''}> View bobbing</label>${videoSettings()}<label>Interact with gates and trapdoors <select id="mouseUse">${Object.entries(mouseChoices).map(([k,v])=>`<option value="${k}" ${(S.mouseUse??'both')===k?'selected':''}>${v}</option>`).join('')}</select></label><label>Timer position <select id="timerSide"><option value="left">Top left</option><option value="right">Top right</option><option value="center">Top center</option></select></label><button id="kb">Key bindings</button><button class="pri" id="bk">Back</button></div>`;
+ ov.querySelectorAll('input[type=range][data-k]').forEach(e=>e.oninput=()=>{S[e.dataset.k]=+e.value;if(e.dataset.k==='vol')soundVolume();if(e.dataset.k==='music')music.volume();document.getElementById('v_'+e.dataset.k).textContent=e.value;save()});document.getElementById('raceGhost').onchange=e=>{
   S.ghost=e.target.checked;
   if(!S.ghost){G.friend=null;stopGhost()}
   save()
  };document.getElementById('mouseUse').onchange=e=>{S.mouseUse=e.target.value;save()};
+ ov.querySelector('[data-k="vol"]').onchange=()=>sfx('cp',.7);
  bindSprintOptions();const side=findUI('timerSide');side.value=S.timerSide||'left';
  side.onchange=()=>{hud.dataset.timer=S.timerSide=side.value;save()};
  document.getElementById('viewBobbing').onchange=e=>{S.bob=e.target.checked;save()};bindVideo();kb.onclick=()=>controlsPanel(()=>settings(back));tp.onchange=()=>{S.tp=tp.checked;setThirdPerson(S.tp);save()};xh2.onchange=()=>{S.xh=xh2.checked;save()};bk.onclick=back}

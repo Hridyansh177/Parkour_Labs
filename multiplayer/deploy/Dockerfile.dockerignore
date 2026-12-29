@@ -4,6 +4,10 @@
 !mobile.html
 !dockside.jpg
 !dockside.mp4
+!audio/
+audio/**
+!audio/*.mp3
+!audio/pixel.wav
 !editor.html
 !icon.svg
 !wordmark.svg

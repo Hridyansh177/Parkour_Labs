@@ -31,7 +31,12 @@ export function startPreview(game, course, session, client, playerId, room) {
   const {G,PS,B,kn,canvas,cameraMotion,runnerMotion} = game;
   const now=client.serverNow;
   const pingMs=client.pingMs;
-  const prediction=createPrediction({course,session,now,send:client.send,pingMs});
+  const prediction=createPrediction({course,session,now,send:client.send,pingMs,
+    onMovement(p,event,previous){
+      if(!dnf&&!finished&&!watched)game.movementSound?.(p,event,
+        Math.hypot(p.x-previous.x,p.z-previous.z)*session.tickRate,p.y-previous.y);
+    }
+  });
   const {sim,previous}=prediction;
   const remotes=createRemotes({...game,now,playerId,roster:room.players,pingMs});
   const actions=[],held=[], input={held,actions};
@@ -94,7 +99,15 @@ export function startPreview(game, course, session, client, playerId, room) {
     if(!prediction.reconcile(msg))return;
     remotes.snapshot(msg);
     players=msg.players.slice().sort((a,b)=>liveCompare(a,b,sim.trial));
+    const prior=self;
     self=players.find(p=>p.id===playerId);
+    if(prior&&self&&!prior.dnf&&prior.elapsedTicks==null){
+      if(self.elapsedTicks!=null)game.sfx?.('win');
+      else if(self.falls>prior.falls){
+        game.sfx?.('fall');game.sfx?.('respawn',.65,1,.19);
+      }else if(self.resetId!==prior.resetId)game.sfx?.('respawn',.65);
+      else if(self.splits.length>prior.splits.length)game.sfx?.('cp');
+    }
     const wasRacing=!finished&&!dnf;
     dnf=!!self?.dnf;
     finished=self?.elapsedTicks!=null;
@@ -118,6 +131,7 @@ export function startPreview(game, course, session, client, playerId, room) {
     dirty=true;
   }
   function reset() {
+    game.resetStride?.();
     teleports=prediction.teleports;
     G.yaw=sim.yaw;G.pitch=sim.pitch;
     cameraMotion.reset(G.yaw,G.pitch);runnerMotion.reset();

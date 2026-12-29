@@ -737,6 +737,12 @@ for(const detail of [false,true]){
     y>=p.y+3.5||Math.abs(p.x-x)>=(w+p.w)/2||Math.abs(p.z-z)>=(d+p.d)/2)));
 }
 const windows=MAIN_ROUTES.find(c=>c.id==='route-city-corner'),walk=buildCourse(windows);
+for(const [id,x,y,z] of [['first-sill',1,0,-9.5],['first-sill',2,0,-9.5],
+                       ['second-sill',18.5,2,-18],['second-sill',18.5,2,-19]]){
+ const s=createState(x,y+.2,z);
+ for(let i=0;i<12;i++)tick(s,{yaw:0},walk.solids);
+ ok('Window Walk supports both halves of '+id+' at '+x+', '+z,s.ground&&s.on?.id===id&&s.y===y);
+}
 const headers=walk.solids.filter(p=>p.kind==='block'&&p.th===.5);
 ok('Window Walk keeps the first window and turns the second across the route',
  headers.some(p=>p.z===-9.5&&p.w===2)&&headers.some(p=>p.d===2&&p.y>4));

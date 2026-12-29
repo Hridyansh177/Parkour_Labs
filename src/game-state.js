@@ -89,6 +89,7 @@ const MAT={wall:0x4b5560,ice:0xa8e6ff,n:0x7a8794,cp:0x35e0e8,start:0x8be02a,fini
 // ---------- Storage ----------
 const L={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?{...d,...v}:d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let S=L.get('pl_set',{sens:1,fov:100,tp:false,vol:.5,xh:true,fovk:true});delete S.jbuf;delete S.slide;
+S.music??=S.vol===0?0:.2;
 S.fovEffects??=S.fovk?100:0;
 if(S.mousePercent===undefined){
  // Keep customised turn rates close to the old linear slider on migration.

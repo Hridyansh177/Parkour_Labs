@@ -19,8 +19,8 @@ function useDevice(){
  const result=rt.interact(PS,G.yaw,G.pitch);
  if(result.ok){
   if(!G.done)G.proof?.use(G.yaw,G.pitch);
-  if(G.trial||G.course.remix?.mixed)sfx('cp',.45,result.open?1.3:.8);
-  else toast(result.open?'Trapdoor opened':'Trapdoor closed');
+  sfx('latch',.48,result.open?1.16:.82);
+  if(!G.trial&&!G.course.remix?.mixed)toast(result.open?'Trapdoor opened':'Trapdoor closed');
  }else if(result.reason==='blocked')toast("You're in the way");
  else if(result.reason==='locked')toast('Locked');
  // Only an untargeted click may fall through to wool placement or removal.

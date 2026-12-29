@@ -470,7 +470,9 @@ export const MAIN_ROUTES=[
   ],[block(-.5,3,-9.5,2,1,4),block(-2,4,-9.5,1,1,5),block(3,4,-9.5,1,1,5),
     block(1.5,4,-9.5,2,1,.5),block(18.5,5,-16.5,1,2,5),block(18.5,6,-15,1,1,6),
     block(18.5,6,-20,1,1,6),block(18.5,6,-18.5,1,2,.5),block(21.5,7,-30,2,3,7),
-    block(18.5,7,-31.5,2,2,7)]),
+    block(18.5,7,-31.5,2,2,7),
+    {...block(1.5,0,-9.5,2,1,1),id:'first-sill'},
+    {...block(18.5,2,-18.5,1,2,1),id:'second-sill'}]),
 
   // Around the bend
   stage('wire','Crane Operator','Advanced','Climb the mast. Jump right around the winch and clear the broken jib. Run off the tip onto the load. Jump to the thin rail.',[40,28,20.5],5,[

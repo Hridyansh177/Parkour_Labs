@@ -3,6 +3,7 @@ FROM node:24-alpine AS game
 WORKDIR /game
 COPY package.json index.html mobile.html dockside.jpg dockside.mp4 editor.html icon.svg wordmark.svg launch.css ./
 COPY scripts/build-release.js scripts/mixed-worker.js ./scripts/
+COPY audio/*.mp3 audio/pixel.wav ./audio/
 COPY src/*.js ./src/
 COPY multiplayer/*.js multiplayer/lobby.css ./multiplayer/
 COPY multiplayer/deploy/assets.js ./multiplayer/deploy/

@@ -1,6 +1,6 @@
 // Development reads live files. Release servers prepare the public files once at startup.
 // ES modules cannot be loaded from file://, so run the game through this: `npm start`.
-import {serveClip} from './clip.js';
+import {serveClip,isClip} from './clip.js';
 import {boards} from './boards.js';
 import {createServer} from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
@@ -18,7 +18,7 @@ const board=boards(join(root,'.parkour-scores.json.verified'));
 const manifest=join(root,'scripts/assets.json');
 const cache=existsSync(manifest)?new Map():null;
 if(cache)for(const file of JSON.parse(readFileSync(manifest,'utf8'))){
-  if(file==='dockside.mp4')continue;
+  if(isClip('/'+file))continue;
   const identity=readFileSync(join(root,file));
   const tag='W/"'+createHash('sha256').update(identity).digest('hex')+'"';
   if(file==='dockside.jpg'){cache.set('/'+file,{identity,tag});continue}
@@ -40,7 +40,7 @@ export const server=createServer(async(req,res)=>{
     if(p==='/api/board')return board(req,res);
     if(p.includes('\\')||p.includes(':')||p.split('/').some(part=>part.startsWith('.')))throw 0;
     if(p.endsWith('/'))p+='index.html';
-    if(p==='/dockside.mp4')return serveClip(req,res);
+    if(isClip(p))return serveClip(req,res,p);
     if(cache){
       const asset=cache.get(p);
       if(!asset)throw 0;

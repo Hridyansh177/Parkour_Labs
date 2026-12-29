@@ -35,11 +35,11 @@ test('latency margin is bounded and protects jump inputs through a 150 ms delay'
   assert.equal(frames.size, prediction.tick - session.startTick);
 });
 
-function race() {
+function race(onMovement) {
   const sent = [];
   const server = createSimulation(course);
   let time = 0;
-  const prediction = createPrediction({ course, session, now: () => time, send(type, frame) {
+  const prediction = createPrediction({ course, session, onMovement, now: () => time, send(type, frame) {
     assert.equal(type, 'input');
     sent.push(frame);
   } });
@@ -112,7 +112,8 @@ test('30, 60 and 144 Hz rendering agree under delayed and jittered snapshots', (
 });
 
 test('a dropped tap expires at its server tick, replay only applies later inputs', () => {
-  const { prediction, frame, server, snapshot, sent } = race();
+  let sounds = 0;
+  const { prediction, frame, server, snapshot, sent } = race(() => sounds++);
   frame(99);
   frame(100);
   frame(101, { actions: ['jump'] });
@@ -122,8 +123,10 @@ test('a dropped tap expires at its server tick, replay only applies later inputs
   server.step(sent[1]);
   server.step();
   const update = snapshot(103, 2);
+  assert.equal(sounds, 5);
   assert.ok(!prediction.reconcile({ ...update, roundId: 'old' }));
   assert.ok(prediction.reconcile(update));
+  assert.equal(sounds, 5, 'correction replay must stay silent');
   assert.ok(!prediction.reconcile(update));
   assert.ok(!prediction.reconcile(snapshot(101, 1)));
   assert.ok(!prediction.reconcile(snapshot(104, 1)));

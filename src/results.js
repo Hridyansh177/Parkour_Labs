@@ -6,7 +6,7 @@ import {
 } from './game-state.js';
 import { UI, cpPads, hud, ov, sfx } from './world-renderer.js';
 import { MAIN_ROUTES as MAIN } from './courses.js';
-import { credit } from './progression.js';
+import { credit, levelInfo } from './progression.js';
 import {
   ghostCount, ghostKey, ghostLimit, ghostStride, recording, replay, saveGhost,
   watchReplay
@@ -121,7 +121,7 @@ function finish(){
  const ghostResult=saveGhost();
  G.done=true;G.run=false;const c=G.course,t=G.t,b=PR.best[bestKey(c)];
  const milestone=!PLAYTEST&&!G.friend&&G.tab==='campaign'?campaignMilestone(c,t,MAIN,PR):'';
- const {pb,html}=finishSplits();sfx(pb&&b!==undefined?'record':'win');
+ const {pb,html}=finishSplits();
  const day=c.remix?.day,boardKey=document.documentElement?.hasAttribute('data-static-pages')?null:
   MAIN.includes(c)?c.boardId||c.id:day===utcDay()?'daily-'+day:null;
  const xp=runXP(b,pb);
@@ -133,6 +133,10 @@ function finish(){
  }
  if(G.tab==='campaign'&&!G.falls){PR.clean??={};PR.clean[c.id]=true}
  if(xp.before)awardFinish(PR,xp.run,xp,MAIN,PRACTICE,utcDay());
+ const gold=t<=c.medals[2],improved=pb&&b!==undefined,firstGold=improved&&gold&&b>c.medals[2];
+ sfx(improved?'record':gold?'gold':'win');
+ if(firstGold)sfx('gold',.68,1,.42);
+ if(xp.before&&levelInfo(PR.progress).level>xp.before)sfx('level',.86,1,firstGold ? .96 : .53);
  save();
  const mult=c.mode==='obstacles'?`<div class="runBonus">Multiplier ${multiplierFor(t,c.par).toFixed(1)}×</div>`:'';
  if(document.pointerLockElement)document.exitPointerLock();G.paused=true;
@@ -200,6 +204,7 @@ function trialResult(){
  G.done=true;G.paused=true;G.run=false;hud.style.display='none';
  if(document.pointerLockElement)document.exitPointerLock();
  sfx(r.multiplier===1?'fall':record?'record':'win');
+ if(xp.before&&levelInfo(PR.progress).level>xp.before)sfx('level',.86,1,.53);
  ov.style.display='flex';
  ov.innerHTML=`<div class="pn result" data-celebrate="${record}"><small>PARKOUR TRIALS &nbsp; / &nbsp; ${r.multiplier===1?'TIME UP':G.course.name.toUpperCase()+' FINISH'}</small>
  <h2>${r.score} / 90</h2><strong class="award">${best===undefined?'First score':r.score===best?'Matched personal best':record?'New personal best · +'+(r.score-best)+' pts':(best-r.score)+' pts behind best'}</strong>

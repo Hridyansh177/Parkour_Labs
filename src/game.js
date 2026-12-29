@@ -10,7 +10,7 @@ import {
   tabOf, toast, trackPlay, trialRun, trials, utcDay
 } from './game-state.js';
 import {
-  R, UI, builder, burst, cameraMotion, circuit, cpPads,
+  R, UI, builder, burst, cameraMotion, circuit, cpPads, clearSounds, music,
   cpTotal, enableBuilding, hud, impacts, landingMarker, load, movementFeedback,
   ov, plats, reducedMotion, resetCameraRange, resetStride, resetSwing, rt,
   runnerMotion, sfx, swing, trailView, woolOutline
@@ -38,7 +38,7 @@ function coachLanding(step){
   enabled:sprintControl.button(keys[B.sprint])==='sprintKey'
  }):'';
 }
-function respawn(count,manualReset=false){if(manualReset&&!G.done)G.proof?.respawn();trailView.clear();if(G.run)markGhostJump();resetStride();G.speed=0;if(builder){builder.clear();G.useDown=G.usePressed=false;resetSwing()}const p=G.manual||G.rp;
+function respawn(count,manualReset=false){if(manualReset&&!G.done)G.proof?.respawn();trailView.clear();if(G.run)markGhostJump();resetStride();if(count||manualReset)sfx('respawn',.65,1,count?.19:0);G.speed=0;if(builder){builder.clear();G.useDown=G.usePressed=false;resetSwing()}const p=G.manual||G.rp;
  if(G.coach&&!G.manual){
   const coach=G.coach;
   if(count&&S.coaching!==false&&coach.step>=0){
@@ -79,6 +79,7 @@ function respawn(count,manualReset=false){if(manualReset&&!G.done)G.proof?.respa
  cameraMotion.reset(G.yaw,G.pitch);runnerMotion.reset();resetCameraRange();
  Object.assign(PS,{medium:'',priorForward:false,priorSneak:false,sprintWindow:0,lastHit:false,lastMinor:false,x:p.x,y:p.y+.01,z:p.z,vx:0,vy:0,vz:0,ground:false,jcd:0,sprint:false,pose:'stand',fallDistance:0,ladder:null});G.pp={x:PS.x,y:PS.y,z:PS.z};if(count){G.falls++;if(!G.lesson&&!G.trial?.practice&&!G.manual){PR.falls++;save()}}}
 function beginCourse(c,{list,idx=0,practice=null,reuse=false,lessonResume=null}={}){
+ clearSounds();
  stopPlay();
  cancelGeneration();
  G.runRef=PLAYTEST?null:list===COURSES?c.id:list===REMIX?currentSeed():null;
@@ -88,7 +89,7 @@ function beginCourse(c,{list,idx=0,practice=null,reuse=false,lessonResume=null}=
  }
  if(G.friend && ((list!==COURSES&&list!==REMIX)||G.friend.key!==courseKey(c)))G.friend=null;
  G.trial=list===trials?(practice??trialRun()):null;UI.timer.classList.remove('urgent');
- G.idx=idx;G.course=c;G.list=list;G.tab=tabOf(list);G.rules=runRules(c.remix?c.remix.mods:{},c);
+ G.idx=idx;G.course=c;G.list=list;G.tab=tabOf(list);music.select(G.tab);G.rules=runRules(c.remix?c.remix.mods:{},c);
  G.guide=MAIN.includes(c)?routeGuide(c):null;
  G.coach=G.guide&&!G.friend&&!G.online&&!PLAYTEST?createCoach(MAIN,c,PR.done):null;
  G.manual=null;G.placed=0;G.lesson=c===introCourse?1:0;if(!G.lesson)lessonHint();landingMarker.visible=false;resetFPS();
@@ -130,7 +131,7 @@ function tick(){
   if(action.placed||action.removed){
    woolOutline.userData.count=-1;
    swing(action.removed);
-   sfx('wood',.27,action.placed?1.28:.82);
+   sfx(action.placed?'place':'break',.62);
   }else if(G.usePressed&&action.reason==='out_of_bounds')toast('Outside the build area');
   else if(G.usePressed&&action.reason==='in_player')toast('Step clear of the block');
  }
@@ -214,7 +215,7 @@ function trialLanding(){
   const gain=r.points-points;
   if(!warp)burst(PS.x,PS.y,PS.z,gain?12:6);
   toast(gain?medalNames[warp?3:r.phase==='bonus'?gain:0]+' +'+gain:'Checkpoint');
-  sfx('cp');
+  sfx(gain&&(warp||r.phase==='bonus'&&gain===3)?'gold':'cp');
  }
  trialTransition(warp);
 }

@@ -3,11 +3,18 @@ import {stat} from 'node:fs/promises';
 import {pipeline} from 'node:stream/promises';
 
 // Safari probes a small byte range before playback. Stream only what it requests.
-export async function serveClip(req,res){
+const media=new Map([
+ ['/dockside.mp4','video/mp4'],['/audio/pixel.wav','audio/wav'],
+ ['/audio/smooth-dusk.mp3','audio/mpeg'],['/audio/smooth-stride.mp3','audio/mpeg'],
+ ['/audio/daybreak.mp3','audio/mpeg'],['/audio/stride.mp3','audio/mpeg'],['/audio/dusk.mp3','audio/mpeg']
+]);
+export const isClip=path=>media.has(path);
+export async function serveClip(req,res,path='/dockside.mp4'){
+ if(!isClip(path))return res.writeHead(404).end();
  try{
-  const file=new URL('../dockside.mp4',import.meta.url);
+  const file=new URL('..'+path,import.meta.url);
   const {size}=await stat(file);
-  const headers={'Content-Type':'video/mp4','Accept-Ranges':'bytes','Cache-Control':'public, max-age=3600'};
+  const headers={'Content-Type':media.get(path),'Accept-Ranges':'bytes','Cache-Control':'public, max-age=3600'};
   let start=0,end=size-1;
   const range=req.headers.range;
   if(range){
