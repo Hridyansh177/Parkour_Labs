@@ -70,7 +70,11 @@ function nameTag(THREE, name, color) {
 
 // Reuse one rig across all racers. Only matrices and colors are copied to
 // the shared draw call. Remote bodies never enter collision or targeting.
-export function createRemotes({ THREE, scene, geo, now, playerId, roster = [], lowGraphics = () => false }) {
+export function createRemotes({ THREE, scene, geo, now, playerId, roster = [], lowGraphics = () => false, pingMs = 0 }) {
+  // Tracks already cover the 100 ms snapshot interval. Also account for transit
+  // and modest jitter, sharing one playback clock across runners and spectators.
+  const transit = Math.min(150, Math.max(0, (pingMs || 0) / 2));
+  let buffer = transit;
   const runners = new Map();
   const looks = new Map(roster.map(p=>[p.id,safeIdentity(p.identity)]));
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -114,6 +118,11 @@ export function createRemotes({ THREE, scene, geo, now, playerId, roster = [], l
   }
   function snapshot({ tick, players }) {
     if (destroyed || tick <= latest) return;
+    const age = now() - tick * STEP;
+    if (age >= 0 && age < 300) {
+      const target = Math.min(150, age + Math.min(20, age * .4));
+      buffer += Math.max(-1, Math.min(3, (target - buffer) * .15));
+    }
     latest = tick;
     for (const [index, player] of players.entries()) {
       if (player.id === playerId || player.connected === false || player.dnf) continue;
@@ -165,7 +174,7 @@ export function createRemotes({ THREE, scene, geo, now, playerId, roster = [], l
     count = 0;
     changed = false;
     for (const runner of runners.values()) {
-      const s = runner.track.sample(ms);
+      const s = runner.track.sample(ms - buffer);
       const distance = Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z);
       runner.tag.visible = distance > .85 && distance < 40;
       if (distance <= .85 || distance > 90) continue;
@@ -231,7 +240,7 @@ export function createRemotes({ THREE, scene, geo, now, playerId, roster = [], l
     material.dispose();
   }
   function sample(id) {
-    return runners.get(id)?.track.sample(now()) ?? null;
+    return runners.get(id)?.track.sample(now() - buffer) ?? null;
   }
   return { snapshot, draw, toggle, destroy, sample };
 }

@@ -1,11 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAIN_ROUTES } from '../../src/courses.js';
-import { createPrediction } from '../prediction.js';
+import { createPrediction, inputLead } from '../prediction.js';
 import { createSimulation } from '../simulation.js';
 
 const course = MAIN_ROUTES[0];
 const session = { roundId: 'race', courseId: course.id, startTick: 100, tickRate: 20, lead: 2 };
+
+test('latency margin is bounded and protects jump inputs through a 150 ms delay', () => {
+  assert.deepEqual([null, 5, 60, 90, 118, 800].map(ms => inputLead(session, ms)), [2,2,3,4,4,5]);
+  const server = createSimulation(course);
+  let time = 4700;
+  const frames = new Map();
+  const prediction = createPrediction({ course, session, pingMs: 114, now: () => time,
+    send(type, frame) {
+      assert.equal(type, 'input');
+      assert.equal(frame.seq, frames.size + 1);
+      assert.ok(!frames.has(frame.tick));
+      assert.ok(time + 150 < frame.tick * 50);
+      frames.set(frame.tick, frame);
+    }
+  });
+  for (let i = 0; i < 90; i++) {
+    time = 4700 + i * 1000 / 60;
+    prediction.advance({held:['f','sprintKey'],actions:i===33?['jump']:[]});
+    const tick = Math.floor(time / 50);
+    if (i % 3 || tick <= session.startTick) continue;
+    const input = frames.get(tick);
+    server.step(input);
+    if (tick % 2 === 0) prediction.reconcile({roundId:session.roundId,tick,ack:input.seq,state:server.snapshot()});
+  }
+  assert.equal([...frames.values()].filter(f=>f.actions.includes('jump')).length, 1);
+  assert.equal(prediction.corrections, 0);
+  assert.equal(frames.size, prediction.tick - session.startTick);
+});
 
 function race() {
   const sent = [];

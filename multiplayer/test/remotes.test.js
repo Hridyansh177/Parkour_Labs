@@ -71,7 +71,8 @@ test('one batch for seven runners, hide nearby players and release owned resourc
   const ctx = { measureText: () => ({ width: 100 }), fillRect() {}, fillText() {} };
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
   t.after(() => { delete globalThis.document; });
-  const remotes = createRemotes(game);
+  let now = 860;
+  const remotes = createRemotes({ ...game, now: () => now, pingMs: 120 });
   const players = Array.from({ length: 7 }, (_, i) => ({ ...runner, id: String(i) }));
   players.push({ ...runner, id: 'self' });
   remotes.snapshot({ tick: 16, players });
@@ -90,7 +91,14 @@ test('one batch for seven runners, hide nearby players and release owned resourc
   assert.equal(mesh.visible, false);
   assert.equal(remotes.toggle(), true);
   players[0].connected = false;
+  players[1].x += 1;
+  now = 960;
   remotes.snapshot({ tick: 18, players });
+  now = 1010;
+  const mid = remotes.sample('1').x;
+  assert.ok(mid > 3.4 && mid < 3.6);
+  now = 1040;
+  assert.ok(remotes.sample('1').x > mid);
   remotes.draw(eye);
   assert.equal(mesh.count, count * 6 / 7);
   assert.ok(tag.material.released && tag.material.map.released);

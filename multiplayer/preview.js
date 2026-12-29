@@ -30,9 +30,10 @@ function write(node,text) {
 export function startPreview(game, course, session, client, playerId, room) {
   const {G,PS,B,kn,canvas,cameraMotion,runnerMotion} = game;
   const now=client.serverNow;
-  const prediction=createPrediction({course,session,now,send:client.send});
+  const pingMs=client.pingMs;
+  const prediction=createPrediction({course,session,now,send:client.send,pingMs});
   const {sim,previous}=prediction;
-  const remotes=createRemotes({...game,now,playerId,roster:room.players});
+  const remotes=createRemotes({...game,now,playerId,roster:room.players,pingMs});
   const actions=[],held=[], input={held,actions};
   const keys=G.keys, axes=['f','b','l','r','sneak','jump'];
   const hud=document.createElement('aside');

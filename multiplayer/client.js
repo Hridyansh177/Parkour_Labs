@@ -85,10 +85,11 @@ export function connect(url, { timeoutMs = 5000, onEvent, signal } = {}) {
   });
 }
 
-export async function sampleClock(client) {
+export async function sampleClock(client, onFirst) {
   let best;
   for (let i = 0; i < 5; i++) {
     const sample = await client.ping();
+    if (i === 0) onFirst?.(sample);
     if (!best || sample.rttMs < best.rttMs) best = sample;
   }
   return best;
@@ -138,14 +139,21 @@ export function createLobbyClient(url, {
   }
 
   let offset = 0, pingMs = null;
-  // Only the first sample adjusts the race clock. Later probes report latency
-  // without changing prediction time in the middle of a jump.
+  // Publish a usable estimate immediately for quick starts and resumed seats.
+  // Keep the best initial measurement, then reject spikes and track slow drift.
   async function monitor(connection, signal) {
     let first = true;
+    let baseline;
+    function initial(sample) {
+      if (signal.aborted) return;
+      offset = sample.offsetMs;
+      pingMs = Math.round(sample.rttMs);
+      onPing(pingMs);
+    }
     while (!signal.aborted) {
       let sample;
       try {
-        sample = await (first ? sampleClock(connection) : connection.ping());
+        sample = await (first ? sampleClock(connection, initial) : connection.ping());
       } catch {
         // A stalled network can keep the WebSocket close handshake pending
         // longer than the room's seat reservation. Begin recovery now.
@@ -153,7 +161,15 @@ export function createLobbyClient(url, {
         return;
       }
       if (signal.aborted) return;
-      if (first) offset = sample.offsetMs;
+      if (first) {
+        baseline = sample.rttMs;
+        offset = sample.offsetMs;
+      } else {
+        baseline = Math.min(sample.rttMs, baseline + 1);
+        if (sample.rttMs <= baseline + 12) {
+          offset += Math.max(-1, Math.min(1, (sample.offsetMs - offset) * .2));
+        }
+      }
       first = false;
       pingMs = Math.round(sample.rttMs);
       onPing(pingMs);

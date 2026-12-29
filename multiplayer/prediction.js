@@ -13,8 +13,17 @@ function matches(a, b) {
   return keys.length === Object.keys(b).length && keys.every(key => matches(a[key], b[key]));
 }
 
-export function createPrediction({ course, session, send, now }) {
-  const { roundId, startTick, tickRate, lead } = session;
+// Pick once per race. Changing the lead mid-jump would skip or duplicate ticks.
+// Budget one-way travel, one render frame and jitter within the six-tick server window.
+export function inputLead(session, pingMs) {
+  if (!Number.isFinite(pingMs) || pingMs <= 0) return session.lead;
+  const margin = Math.min(125, 25 + pingMs);
+  return Math.max(session.lead, Math.min(5, Math.ceil((pingMs / 2 + margin) * session.tickRate / 1000)));
+}
+
+export function createPrediction({ course, session, send, now, pingMs }) {
+  const { roundId, startTick, tickRate } = session;
+  const lead = inputLead(session, pingMs);
   const sim = createSimulation(course);
   const history = new Map();
   const taps = [];
