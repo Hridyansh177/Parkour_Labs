@@ -25,6 +25,7 @@ const errors = {
 };
 
 const statuses = {
+  waking: 'Waking server…',
   connecting: 'Connecting…', connected: 'Connected', reconnecting: 'Reconnecting…',
   offline: 'Offline', expired: 'Seat expired', closed: ''
 };
@@ -95,7 +96,7 @@ export function mountLobby({local=true,root,send,leave,back,inviteCode,inviteURL
       </footer>
     </section>
     <p role="status" id="mpNotice"></p>`;
-  const connectionError = local ? errors.CONNECTION_ERROR : 'Could not reach the room server. Check your connection or ask the host for a fresh link.';
+  const connectionError = local ? errors.CONNECTION_ERROR : 'Could not reach the race server. Check your connection and try Create or Join again.';
   if (!local) {
     root.querySelector('#mpRanked').hidden=true;
     root.querySelector('.mpIntro').textContent='Invite up to seven friends. Share the room link or join with a six-character code.';
@@ -137,7 +138,7 @@ export function mountLobby({local=true,root,send,leave,back,inviteCode,inviteURL
     return Object.keys(rules).some(k=>room.rules[k] !== rules[k]);
   }
   function controls() {
-    const connecting = connection === 'connecting' || connection === 'reconnecting';
+    const connecting = ['connecting','reconnecting','waking'].includes(connection);
     const busy = connecting || pending;
     get('Status').textContent = statuses[connection] || '';
     if (connection !== 'connected') get('Ping').textContent='';
@@ -349,6 +350,8 @@ export function mountLobby({local=true,root,send,leave,back,inviteCode,inviteURL
   }
   function status(value) {
     if (destroyed) return;
+    if (connection === 'waking') notice();
+    if (value === 'waking') notice('The server was idle. Starting it can take about a minute. You can leave this menu to cancel.');
     if(value==='reconnecting'){discardDraft();pending=false;resync=true;}
     connection = value;
     if (value === 'closed' || value === 'offline' || value === 'expired') {

@@ -46,6 +46,36 @@ async function fixture(t, options = {}) {
   return { client, messages, server, next, reply, join, drop: () => peer.terminate() };
 }
 
+test('Pages wakes only on request, cancels on exit and skips wake on resume', async t => {
+  const healthURL = 'https://race.example/health';
+  const { client, messages, next, join, drop } = await fixture(t, { healthURL });
+  let requests = 0, first;
+  t.mock.method(globalThis, 'fetch', async (url, { signal }) => {
+    assert.equal(url, healthURL);
+    if (++requests === 1) {
+      first = signal;
+      return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+    }
+    return requests === 2 ? new Response('starting') : Response.json({status:'ok'});
+  });
+  assert.equal(requests, 0);
+  client.send('createRoom', { name:'Alex' });
+  client.leave();
+  assert.ok(first.aborted);
+  const waking = next('waking');
+  const joined = next('joinRoom');
+  client.send('joinRoom', {name:'Alex', code:'ABCDEF'});
+  assert.equal(client.send('createRoom'), false);
+  await waking;
+  assert.equal((await joined).code, 'ABCDEF');
+  await join('seat');
+  const resumed = next('resume');
+  drop();
+  assert.equal((await resumed).token, 'seat');
+  assert.equal(requests, 3);
+  assert.deepEqual(messages.map(m=>m.type), ['joinRoom','resume']);
+});
+
 test('lazy lobby, failed join retry, command delivery and explicit leave', async t => {
   const { client, messages, server, next, reply, join } = await fixture(t);
   assert.equal(client.send('ready', { ready: true }), false);

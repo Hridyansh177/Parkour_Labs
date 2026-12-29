@@ -267,7 +267,8 @@ function requestMode(tab,resume){
 }
 function menu(tab=MENU_TAB){G.proof=null;G.lesson=0;sprintControl.reset();G.friend=null;stopPlay(true);cancelGeneration();if(typeof tab!=='string')tab=MENU_TAB;G.paused=true;hud.style.display='none';if(document.pointerLockElement)document.exitPointerLock();ov.style.display='flex';
  if(closeLobby){closeLobby();closeLobby=null}
- if(tab==='multiplayer'&&document.documentElement.hasAttribute('data-static-pages')){
+ const onlineRooms=tab==='multiplayer'&&location.origin==='https://hridyansh177.github.io'&&location.pathname.startsWith('/Parkour_Labs/');
+ if(tab==='multiplayer'&&!onlineRooms&&document.documentElement.hasAttribute('data-static-pages')){
   inviteCode='';
   ov.innerHTML=`<div class="pn"><h2>Race a friend</h2>
    <p>Live rooms are unavailable on this site. For a private race, open the invite on the host’s game site.</p>
@@ -283,7 +284,7 @@ function menu(tab=MENU_TAB){G.proof=null;G.lesson=0;sprintControl.reset();G.frie
   inviteCode='';
   closeLobby=openLobby(ov,MAIN,RANKS,code,()=>menu(MENU_TAB),{
    G,PS,B,kn,THREE,scene,geo,lowGraphics,sprintControl,playerName:PR.profile.name,
-   lobbyHeader:mast('multiplayer'),navigate:menu,bindSceneMotion,
+   lobbyHeader:mast('multiplayer'),navigate:menu,bindSceneMotion,onlineRooms,
    async prepare(mode){
     const key=mode==='trials'?'trials':mode==='campaign'?null:'remix';
     if(key&&modeImports[key]){await modeImports[key]();delete modeImports[key]}

@@ -25,7 +25,8 @@ export function openLobby(overlay, courses, ranks, inviteCode, back, game) {
   // Use the development companion only on a local origin. Invitations never
   // choose a WebSocket server or include the private reconnect credential.
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  const endpoint = local ? 'ws://127.0.0.1:8787' + PATH : 'wss://' + location.host + PATH;
+  const host = game.onlineRooms ? 'parkour-lab-races.onrender.com' : location.host;
+  const endpoint = local ? 'ws://127.0.0.1:8787' + PATH : 'wss://' + host + PATH;
   const inviteURL = code => {
     const url = new URL(location.pathname, location.origin);
     url.searchParams.set('room', code);
@@ -167,6 +168,7 @@ export function openLobby(overlay, courses, ranks, inviteCode, back, game) {
     }
   }
   const client = createLobbyClient(endpoint, {
+    healthURL: game.onlineRooms ? 'https://' + host + '/health' : null,
     syncClock: true,
     onPing: ms=>view.ping(ms),
     onEvent(msg) {
@@ -197,7 +199,7 @@ export function openLobby(overlay, courses, ranks, inviteCode, back, game) {
       view.event(msg);
     },
     onStatus(value) {
-      if (value !== 'connected' && value !== 'connecting' && !result?.ranked) end();
+      if (!['connected','connecting','waking'].includes(value) && !result?.ranked) end();
       view.status(value);
     }
   });

@@ -59,7 +59,7 @@ Rebind controls in Settings. Use **Profile → Save and restore** before clearin
 
 Pull requests into `main` run the game and multiplayer suites and check the static build. Pushes to `main` and manual runs on `main` publish only after both jobs pass. Keep **Settings → Pages → Source** set to **GitHub Actions**. To roll back, revert the offending commit and let the checks run again.
 
-The workflow stages only the built browser assets in a fresh `_site/` directory. GitHub Pages supports single-player play and self-contained ghost links. Multiplayer and verified scores require separate server hosting.
+The workflow stages only the built browser assets in a fresh `_site/` directory. [Play on GitHub Pages](https://hridyansh177.github.io/Parkour_Labs/) and choose Multiplayer → Create room to invite up to seven friends by link or code. The [Render server](multiplayer/deploy/README.md) can take about a minute to wake. Solo play and ghost links work independently. Verified scores and ranked matchmaking are unavailable on Pages.
 
 ## Development and release
 

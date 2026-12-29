@@ -97,6 +97,7 @@ export async function sampleClock(client) {
 // Only an explicit create/join can open a new seat. Never replay a command
 // after reconnecting: the authoritative room snapshot replaces pending edits.
 export function createLobbyClient(url, {
+  healthURL = null,
   onEvent = () => {}, onStatus = () => {}, onPing = () => {}, syncClock = false, timeoutMs = 5000, graceMs = 15000
 } = {}) {
   let attempt, link, token, retryTimer, responseTimer, deadlineTimer, delay;
@@ -188,6 +189,17 @@ export function createLobbyClient(url, {
     const { signal } = attempt;
     if (type !== 'resume') onStatus('connecting');
     try {
+      // A reserved seat has a short deadline. Reconnect directly to the live process.
+      if (healthURL && type !== 'resume') {
+        const slow = setTimeout(() => onStatus('waking'), 1500);
+        try {
+          await waitForServer(healthURL, signal);
+        } finally {
+          clearTimeout(slow);
+        }
+        if (signal.aborted) return;
+        onStatus('connecting');
+      }
       const connection = await connect(url, { signal, timeoutMs, onEvent: receive });
       if (signal.aborted) return;
       link = connection;
@@ -218,4 +230,39 @@ export function createLobbyClient(url, {
     },
     close() { stop('closed'); }
   };
+}
+
+// Render can return a temporary loading page before the Node process is ready.
+// Retry only the read-only health request, never a room command.
+export async function waitForServer(url, signal) {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  if (signal.aborted) throw new Error('CANCELLED');
+  signal.addEventListener('abort', cancel, { once: true });
+  const deadline = setTimeout(cancel, 90000);
+  const wake = controller.signal;
+  try {
+    for (let delay = 1500; !wake.aborted; delay = Math.min(6000, delay * 2)) {
+      try {
+        const response = await fetch(url, { signal: wake, cache: 'no-store', credentials: 'omit' });
+        if (response.ok && (await response.json()).status === 'ok') return;
+      } catch {
+        // The proxy can respond without CORS headers during startup.
+      }
+      if (wake.aborted || navigator.onLine === false) break;
+      await new Promise(resolve => {
+        const done = () => {
+          clearTimeout(timer);
+          wake.removeEventListener('abort', done);
+          resolve();
+        };
+        const timer = setTimeout(done, delay);
+        wake.addEventListener('abort', done, { once: true });
+      });
+    }
+    throw new Error('SERVER_UNAVAILABLE');
+  } finally {
+    clearTimeout(deadline);
+    signal.removeEventListener('abort', cancel);
+  }
 }

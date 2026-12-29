@@ -2,7 +2,7 @@
 
 ## GitHub Pages and Render
 
-The repository [Blueprint](../../render.yaml) prepares one free Singapore web service for private rooms. The browser game stays on GitHub Pages. The Pages client still needs the assigned endpoint before online play can open. Local development continues to use `npm run multiplayer`.
+The repository [Blueprint](../../render.yaml) prepares one free Singapore web service for private rooms. The [Pages game](https://hridyansh177.github.io/Parkour_Labs/) connects to `parkour-lab-races.onrender.com` only on Create or Join. If the assigned host changes, update `multiplayer/lobby.js` before publishing Pages. Local development continues to use `npm run multiplayer`.
 
 1. After pushing the Blueprint, create a Render Blueprint from the repository's main branch. Keep the repository root as the working directory for shared course and physics imports. Confirm one free web service before applying.
 2. Keep `GAME_HOST=hridyansh177.github.io`. Browser origins omit the project path. Use the actual game URL including `/Parkour_Labs/` for invites.
