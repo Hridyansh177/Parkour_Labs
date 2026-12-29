@@ -13,7 +13,7 @@ export function graph(entries,initial=false){
   const files=new Map();
   function visit(file){
     if(files.has(file))return;
-    if(!/^(?:src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css)|mobile\.html|dockside\.(?:jpg|mp4)|index\.html|editor\.html|icon\.svg|launch\.css)$/.test(file))throw Error('Unexpected public file '+file);
+    if(!/^(?:src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css)|mobile\.html|dockside\.(?:jpg|mp4)|index\.html|editor\.html|(?:icon|wordmark)\.svg|launch\.css)$/.test(file))throw Error('Unexpected public file '+file);
     const data=content(file);
     files.set(file,data);
     if(Buffer.isBuffer(data))return;
@@ -21,7 +21,7 @@ export function graph(entries,initial=false){
     if(file==='mobile.html'){visit('dockside.mp4');visit('dockside.jpg')}
     if(file==='multiplayer/lobby.js')visit('multiplayer/lobby.css');
     const url=new URL(file,source);
-    for(const [,kind,path] of data.matchAll(/\b(from\s+|import\s+|import\s*\(\s*|new Worker\(\s*|href=|src=)['"]((?:\.\.?\/)[\w./-]+\.js|icon\.svg|launch\.css)['"]/g)){
+    for(const [,kind,path] of data.matchAll(/\b(from\s+|import\s+|import\s*\(\s*|new Worker\(\s*|href=|src=)['"]((?:\.\.?\/)[\w./-]+\.js|(?:icon|wordmark)\.svg|launch\.css)['"]/g)){
       if(initial&&kind.includes('(')&&path!=='./src/game.js')continue;
       // Workers and markup use the page URL. Module imports use the importing file.
       const dep=new URL(path,kind.startsWith('new Worker')||kind==='src='||kind==='href='?source:url);

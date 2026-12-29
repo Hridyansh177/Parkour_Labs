@@ -75,7 +75,7 @@ const menuCredit=`<footer class="credit">Made with
   <path fill="#ffe3dc" d="M2 2h2v1H3v1H2Z"/>
  </svg> by <a href="https://github.com/Hridyansh177" target="_blank" rel="noopener noreferrer">Hridyansh Sethi</a></footer>`;
 function mast(tab){
- return `<header class="mast"><h1>${logo}PARKOUR <span>LAB</span></h1>${tabBar(tab)}</header>`
+ return `<header class="mast"><h1>${logo}<img src="wordmark.svg" width="184" height="24" alt="PARKOUR LAB"></h1>${tabBar(tab)}</header>`
 }
 // Opening stretch, projected from the same solids used in play.
 function routePreview(c){

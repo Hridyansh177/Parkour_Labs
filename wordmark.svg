@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 92 12" width="920" height="120" shape-rendering="crispEdges" role="img" aria-labelledby="name">
+  <title id="name">PARKOUR LAB</title>
+  <defs>
+    <!-- Each letter sits on an eight by ten grid. -->
+    <path id="P" fill-rule="evenodd" d="M0 0H7V1H8V6H7V7H3V10H0ZM3 2V5H5V2Z"/>
+    <path id="A" fill-rule="evenodd" d="M0 10V2H1V1H2V0H6V1H7V2H8V10H5V8H3V10ZM3 3V6H5V3Z"/>
+    <path id="R" fill-rule="evenodd" d="M0 0H7V1H8V5H7V6H6V7H7V8H8V10H5V9H4V7H3V10H0ZM3 2V5H5V2Z"/>
+    <path id="K" d="M0 0H3V4H4V2H5V0H8V2H7V4H6V6H7V8H8V10H5V8H4V6H3V10H0Z"/>
+    <path id="O" fill-rule="evenodd" d="M0 1H1V0H7V1H8V9H7V10H1V9H0ZM3 2V8H5V2Z"/>
+    <path id="U" d="M0 0H3V8H5V0H8V9H7V10H1V9H0Z"/>
+    <path id="L" d="M0 0H3V7H7V10H0Z"/>
+    <path id="B" fill-rule="evenodd" d="M0 0H7V1H8V4H7V5H8V9H7V10H0ZM3 2V4H5V2ZM3 6V8H5V6Z"/>
+    <g id="parkour">
+      <use xlink:href="#P"/><use xlink:href="#A" x="9"/><use xlink:href="#R" x="18"/>
+      <use xlink:href="#K" x="27"/><use xlink:href="#O" x="36"/><use xlink:href="#U" x="45"/>
+      <use xlink:href="#R" x="54"/>
+    </g>
+    <g id="lab"><use xlink:href="#L" x="66"/><use xlink:href="#A" x="74"/><use xlink:href="#B" x="83"/></g>
+  </defs>
+  <g fill="#0a1e19" transform="translate(1 2)"><use xlink:href="#parkour"/><use xlink:href="#lab"/></g>
+  <use xlink:href="#parkour" y="1" fill="#55a88a"/>
+  <use xlink:href="#lab" y="1" fill="#b46125"/>
+  <use xlink:href="#parkour" fill="#fff7de"/>
+  <use xlink:href="#lab" fill="#ffcf5a"/>
+</svg>
