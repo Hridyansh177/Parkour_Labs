@@ -16,7 +16,7 @@ import { drawAura, equipped, makeTrail, trailLimit } from './cosmetics.js';
 import { createBlockAtlas, createSkinTextures } from './block-textures.js';
 import { createRoundPool, createTileWindow, groupTerrain, packTerrain } from './round-resources.js';
 import { createMusic } from './music.js';
-import { createEffects, createFootsteps } from './sound-effects.js';
+import { bindMenuSounds, createEffects, createFootsteps } from './sound-effects.js';
 import { skinFor, skinNames } from './block-skins.js';
 import { editorSkin } from './editor-skins.js';
 import { MAIN_ROUTES as MAIN, buildCourse } from './courses.js';
@@ -95,6 +95,7 @@ function burst(x,y,z,count=12,kind='checkpoint'){
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const effects=createEffects(S),sfx=effects.play;
 const music=createMusic(S,effects.prepare);
+bindMenuSounds(ov,effects.menu);
 const steps=createFootsteps(sfx,music,effects);
 addEventListener('pointerdown',music.unlock);
 addEventListener('keydown',music.unlock);

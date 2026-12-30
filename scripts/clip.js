@@ -4,7 +4,7 @@ import {pipeline} from 'node:stream/promises';
 
 // Safari probes a small byte range before playback. Stream only what it requests.
 const media=new Map([
- ['/dockside.mp4','video/mp4'],['/audio/pixel.wav','audio/wav'],
+ ['/dockside.mp4','video/mp4'],['/audio/pixel.wav','audio/wav'],['/audio/cues.wav','audio/wav'],
  ['/audio/smooth-dusk.mp3','audio/mpeg'],['/audio/smooth-stride.mp3','audio/mpeg'],
  ['/audio/daybreak.mp3','audio/mpeg'],['/audio/stride.mp3','audio/mpeg'],['/audio/dusk.mp3','audio/mpeg']
 ]);

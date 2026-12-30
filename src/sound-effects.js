@@ -57,19 +57,31 @@ export function renderCue(key){
 // Each mono slice fades to zero before the next quarter-second boundary.
 const family={grass:'wood',wool:'wood',slime:'wood',metal:'stone'};
 const slots={wood:0,stone:3,ice:6,jump:9,thump:10,bounce:11};
+// Start and length in 24 kHz frames. Each approved clip has a 10 ms guard.
+const clips={
+ hover:[0,1512],select:[1752,3336],back:[5328,4032],toggleOn:[9600,3720],toggleOff:[13560,3720],
+ place:[17520,4959],break:[22719,9063],open:[32022,5694],close:[37956,7971],
+ fall:[46167,7200],respawn:[53607,10008],cp:[63855,17124],win:[81219,30360],
+ record:[111819,35856],gold:[147915,43247],level:[191402,23844],prestige:[215486,63960],
+ // For sustained sounds, the last two offsets bound a matched zero-crossing loop.
+ sprint:[279686,6440],wind:[286366,31680,19807,27603],slide:[318286,46800,11848,25929]
+};
 export function createEffects(settings){
- let ctx,master,pixel,requested=null;
+ let ctx,master,pixel,cues,requested=null,pendingMenu,ambient;
  const banks=new Map();
  const ripples=new Set();
  // Each harmony has two five-second sets of step, lift and landing tails.
  // Decode at the asset rate once, off the game loop (8.96 MB for both tracks).
  function prepare(track){
   if(track!==requested||globalThis.document?.hidden){
+   ambience(null);
    for(const source of ripples)source.stop();
    ripples.clear();
   }
   requested=track;
-  if(!ctx?.decodeAudioData||!settings.vol||track==='daybreak')return;
+  if(!ctx?.decodeAudioData||!settings.vol)return;
+  loadBank('cues');
+  if(track==='daybreak')return;
   // The short contact layer plays independently of music volume and fades.
   loadBank(null);
   if(track)loadBank(track);
@@ -78,13 +90,20 @@ export function createEffects(settings){
   if(banks.has(track))return;
   banks.set(track,null);
   try{
-   const response=await fetch(track?'audio/smooth-'+track+'.mp3':'audio/pixel.wav');
+   const sheet=track==='cues';
+   const response=await fetch(sheet?'audio/cues.wav?v=2':track?'audio/smooth-'+track+'.mp3':'audio/pixel.wav');
    if(!response.ok)throw Error('Audio unavailable');
-   const decoder=track&&window.OfflineAudioContext?new window.OfflineAudioContext(2,1,16000):ctx;
+   const decoder=track&&window.OfflineAudioContext?new window.OfflineAudioContext(sheet?1:2,1,sheet?rate:16000):ctx;
    const buffer=await decoder.decodeAudioData(await response.arrayBuffer());
-   if(buffer.duration<(track==='stride'?80:track?60:3)-.01)throw Error('Incomplete audio');
+   if(buffer.duration<(sheet?365326/rate:track==='stride'?80:track?60:3)-.01)throw Error('Incomplete audio');
    if(!track)pixel=buffer;
    banks.set(track,buffer);
+   if(sheet){
+    cues=buffer;
+    const queued=pendingMenu;
+    pendingMenu=null;
+    if(queued&&performance.now()-queued.time<300&&!globalThis.document?.hidden)play(queued.key);
+   }
   }catch{
    banks.delete(track);
   }
@@ -104,6 +123,8 @@ export function createEffects(settings){
   if(!settings.vol)clear();
  }
  function clear(){
+  ambient=null;
+  pendingMenu=null;
   for(const source of voices){
    try{source.stop()}catch{}
   }
@@ -118,7 +139,7 @@ export function createEffects(settings){
     ctx=new (window.AudioContext||window.webkitAudioContext)();
     master=ctx.createGain();master.connect(ctx.destination);volume();
     // One sample per idle slice. No per-frame synthesis or audio downloads.
-    const pending=cueNames.slice();
+    const pending=cueNames.filter(key=>!clips[key]&&!Object.hasOwn(slots,family[key]||key));
     function warm(){
      if(!pending.length||!settings.vol)return;
      try{cache(pending.shift())}catch{return}
@@ -129,15 +150,51 @@ export function createEffects(settings){
    if(ctx.state==='suspended')ctx.resume().catch(()=>{});
   }catch{}
  }
- function start(buffer,gain,pitch,when,offset,length){
+ function start(buffer,gain,pitch,when,offset,length,loop){
   const source=ctx.createBufferSource(),level=ctx.createGain();
   source.buffer=buffer;source.playbackRate.value=pitch;level.gain.value=gain;
   source.connect(level);level.connect(master);
-  source.onended=()=>{voices.delete(source);ripples.delete(source);source.disconnect();level.disconnect()};
+  source.onended=()=>{
+   if(ambient?.source===source)ambient=null;
+   voices.delete(source);ripples.delete(source);source.disconnect();level.disconnect();
+  };
+  if(loop){
+   source.loop=true;
+   source.loopStart=(loop[0]+loop[2])/rate;
+   source.loopEnd=(loop[0]+loop[3])/rate;
+  }
   if(length)source.start(when,offset,length);
-  else source.start(when);
+  else source.start(when,offset||0);
   voices.add(source);
+  if(loop)ambient={source,gain:level.gain,clip:loop};
   return source;
+ }
+ // One shared voice for air or ice. Renew its stop time only while moving,
+ // so a pause, finish or lost connection cannot leave a loop running.
+ function ambience(key,gain){
+  if(!ambient&&!key)return;
+  if(!cues||!settings.vol||ctx.state!=='running')return;
+  const clip=clips[key],now=ctx.currentTime;
+  try{
+   if(ambient&&ambient.clip!==clip){
+    const old=ambient;
+    ambient=null;
+    old.gain.setTargetAtTime(0,now,.012);
+    old.source.stop(now+.06);
+   }
+   if(!clip)return;
+   if(!ambient){
+    if(voices.size>=7)return;
+    start(cues,0,1,now,clip[0]/rate,0,clip);
+   }
+   ambient.gain.cancelScheduledValues(now);
+   ambient.gain.setTargetAtTime(gain,now,.035);
+   ambient.gain.setTargetAtTime(0,now+.14,.025);
+   ambient.source.stop(now+.28);
+  }catch{
+   try{ambient?.source.stop()}catch{}
+   ambient=null;
+  }
  }
  function ripple(music,kind,strength){
   const track=music.track,bank=banks.get(track);
@@ -161,8 +218,16 @@ export function createEffects(settings){
   if(!settings.vol||ctx?.state!=='running'||!master||gain<=0)return;
   const now=ctx.currentTime;
   // Reserve the final slots for progression and finish feedback.
-  if(voices.size>=(chimes[key]?10:7)||now-(last.get(key)??-1)<.045)return;
+  const cooldown=key==='sprint'?.27:key==='hover'?.1:.045;
+  if(voices.size>=(chimes[key]?10:7)||now-(last.get(key)??-1)<cooldown)return;
   try{
+   const clip=clips[key];
+   if(clip&&cues){
+    start(cues,gain,pitch,now+delay,clip[0]/rate,clip[1]/rate);
+    last.set(key,now);
+    return;
+   }
+   if(key==='open'||key==='close')key='latch';
    const sample=family[key]||key;
    const slot=pixel?slots[sample]:undefined;
    if(pixel&&sample!==key){
@@ -178,12 +243,41 @@ export function createEffects(settings){
    last.set(key,now);
   }catch{} // An unavailable audio device must never interrupt a run.
  }
- return {unlock,play,volume,clear,prepare,ripple,hasTrack:track=>requested===track};
+ function menu(key){
+  if(!settings.vol||!ctx)return;
+  if(!cues){
+   if(key!=='hover')pendingMenu={key,time:performance.now()};
+   return;
+  }
+  play(key);
+ }
+ return {unlock,play,menu,volume,clear,prepare,ripple,ambience,hasTrack:track=>requested===track};
+}
+
+// Delegate to the persistent overlay so replacing a panel never adds listeners.
+export function bindMenuSounds(root,menu){
+ const control='button:enabled,a[href],[role="button"]:not([aria-disabled="true"])';
+ root.addEventListener('pointerover',e=>{
+  if(e.pointerType==='touch')return;
+  const button=e.target.closest(control);
+  if(button&&!button.contains(e.relatedTarget))menu('hover');
+ });
+ root.addEventListener('click',e=>{
+  const button=e.target.closest(control);
+  if(!button||button.id==='prestige'||button.getAttribute('aria-disabled')==='true')return;
+  const back=/^(back|cancel|close|leave|exit|return)\b/i.test((button.getAttribute('aria-label')||button.textContent).trim());
+  // A course launch clears old sounds synchronously.
+  setTimeout(()=>menu(back?'back':'select'),0);
+ },true);
+ root.addEventListener('change',e=>{
+  if(e.target.type==='checkbox')menu(e.target.checked?'toggleOn':'toggleOff');
+  else if(e.target.matches('select,input[type="radio"]'))menu('select');
+ },true);
 }
 
 export function createFootsteps(play,music,effects){
- let stride,foot,sprinting,air,glide;
- function reset(){stride=air=glide=0;foot=1;sprinting=false}
+ let stride,foot,sprinting,medium;
+ function reset(){stride=0;foot=1;sprinting=false;medium=null;effects?.ambience?.(null)}
  reset();
  function tick(p,event,surface,speed,dy){
   const smooth=music&&music.track!=='daybreak'&&music.enabled&&effects.hasTrack(music.track);
@@ -193,14 +287,16 @@ export function createFootsteps(play,music,effects){
    if(smooth)ripple(music,'lift',1);
   }
   const fast=p.sprint&&p.ground&&speed>4;
-  if(!smooth&&fast&&!sprinting&&!event.landed)play('sprint',.36);
+  if(fast&&!sprinting&&!event.landed)play('sprint',.55);
   sprinting=fast;
-  if(!smooth&&!p.ground&&!p.ladder&&dy<-.48&&!event.fell){
-   if(air++%7===0)play('wind',Math.min(.62,-dy*.42));
-  }else air=0;
-  if(!smooth&&p.ground&&surface==='ice'&&speed>1){
-   if(glide++%5===0)play('slide',Math.min(.42,speed*.055),.9+Math.min(speed,10)*.025);
-  }else glide=0;
+  const wind=!p.ground&&!p.ladder&&dy<-.48&&!event.fell&&!event.bounced;
+  const next=wind?'wind':p.ground&&surface==='ice'&&speed>1?'slide':null;
+  if(next||medium){
+   const gain=wind?Math.min(.66,-dy*.55):Math.min(.39,speed*.065);
+   if(effects?.ambience)effects.ambience(next,gain);
+   else if(next&&next!==medium)play(next,gain);
+   medium=next;
+  }
   if(event.landed||event.bounced){
    const force=Math.min(1,Math.max(0,(Math.abs(event.landSpeed||0)-.2)/.72));
    if(event.bounced){

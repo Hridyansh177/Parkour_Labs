@@ -13,13 +13,13 @@ export function graph(entries,initial=false){
   const files=new Map();
   function visit(file){
     if(files.has(file))return;
-    if(!/^(?:src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css)|audio\/(?:(?:daybreak|(?:smooth-)?(?:stride|dusk))\.mp3|pixel\.wav)|mobile\.html|dockside\.(?:jpg|mp4)|index\.html|editor\.html|(?:icon|wordmark)\.svg|launch\.css)$/.test(file))throw Error('Unexpected public file '+file);
+    if(!/^(?:src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css)|audio\/(?:(?:daybreak|(?:smooth-)?(?:stride|dusk))\.mp3|(?:pixel|cues)\.wav)|mobile\.html|dockside\.(?:jpg|mp4)|index\.html|editor\.html|(?:icon|wordmark)\.svg|launch\.css)$/.test(file))throw Error('Unexpected public file '+file);
     const data=content(file);
     files.set(file,data);
     if(Buffer.isBuffer(data))return;
     if(file==='index.html'&&!initial){
       visit('mobile.html');
-      for(const name of ['daybreak.mp3','stride.mp3','dusk.mp3','smooth-dusk.mp3','smooth-stride.mp3','pixel.wav'])visit('audio/'+name);
+      for(const name of ['daybreak.mp3','stride.mp3','dusk.mp3','smooth-dusk.mp3','smooth-stride.mp3','pixel.wav','cues.wav'])visit('audio/'+name);
     }
     if(file==='mobile.html'){visit('dockside.mp4');visit('dockside.jpg')}
     if(file==='multiplayer/lobby.js')visit('multiplayer/lobby.css');

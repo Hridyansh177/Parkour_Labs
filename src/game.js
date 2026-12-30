@@ -38,7 +38,7 @@ function coachLanding(step){
   enabled:sprintControl.button(keys[B.sprint])==='sprintKey'
  }):'';
 }
-function respawn(count,manualReset=false){if(manualReset&&!G.done)G.proof?.respawn();trailView.clear();if(G.run)markGhostJump();resetStride();if(count||manualReset)sfx('respawn',.65,1,count?.19:0);G.speed=0;if(builder){builder.clear();G.useDown=G.usePressed=false;resetSwing()}const p=G.manual||G.rp;
+function respawn(count,manualReset=false){if(manualReset&&!G.done)G.proof?.respawn();trailView.clear();if(G.run)markGhostJump();resetStride();if(count||manualReset)sfx('respawn',1,1,count?.19:0);G.speed=0;if(builder){builder.clear();G.useDown=G.usePressed=false;resetSwing()}const p=G.manual||G.rp;
  if(G.coach&&!G.manual){
   const coach=G.coach;
   if(count&&S.coaching!==false&&coach.step>=0){
@@ -134,7 +134,7 @@ function tick(){
   if(action.placed||action.removed){
    woolOutline.userData.count=-1;
    swing(action.removed);
-   sfx(action.placed?'place':'break',.62);
+   sfx(action.placed?'place':'break');
   }else if(G.usePressed&&action.reason==='out_of_bounds')toast('Outside the build area');
   else if(G.usePressed&&action.reason==='in_player')toast('Step clear of the block');
  }

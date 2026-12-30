@@ -20,7 +20,7 @@ function useDevice(){
  if(result.ok){
   if(!G.done)G.proof?.use(G.yaw,G.pitch);
   if(!G.done)trailer?.use(G.yaw,G.pitch);
-  sfx('latch',.48,result.open?1.16:.82);
+  sfx(result.open?'open':'close');
   if(!G.trial&&!G.course.remix?.mixed)toast(result.open?'Trapdoor opened':'Trapdoor closed');
  }else if(result.reason==='blocked')toast("You're in the way");
  else if(result.reason==='locked')toast('Locked');

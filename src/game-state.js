@@ -35,7 +35,8 @@ import { createState } from './physics.js';
 import { createTimingTracker } from './practice-hud.js';
 
 const runRecorder=createRecorder();
-let createBuilder,BUILD,trailer;
+let createBuilder,BUILD;
+let trailer;
 // dev-only:start
 const DEV=new URLSearchParams(location.search).has('dev');
 const DEV_COURSES=DEV?(await import('./dev-courses.js')).DEV_COURSES:[];
