@@ -16,6 +16,8 @@ npm start
 
 Open [the game](http://localhost:8080/) and start with **Campaign → How to play**. Use the local server so the browser can load the game modules.
 
+Use [the landing page](http://localhost:8080/landing.html) for a shareable introduction. The root URL still opens the game directly.
+
 ## First visit
 
 First Pier teaches jumping, checkpoint recovery and sprint jumps. Try to reach the gold landing in 60 seconds, or take as long as you need. Skip the introduction from the welcome screen or pause menu. Select **How to play** to revisit it. Direct room invites and shared Remix links bypass the welcome screen.

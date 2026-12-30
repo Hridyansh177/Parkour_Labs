@@ -123,6 +123,9 @@ ${planks(217,142,24,66)}
 
 // 16-unit silhouettes stay legible on low-resolution laptop displays.
 const glyphs={
+ remix:'M1 3h4v1h2v2H5V5H1zM1 11h4V9h2V7h2V4h2V2h2v1h1v1h1v2h-1v1h-1v1h-2V6h-1v3H8v2H6v2H1zM9 10h2V9h2v1h1v1h1v2h-1v1h-1v1h-2v-2H9z',
+ obstacles:'M1 4h14v6h-2v4h-2v-4H5v4H3v-4H1zM4 5v2H3v2h2V7h1V5zm6 0v2H9v2h2V7h1V5z',
+ multiplayer:'M2 2h5v6H2zM9 3h5v5H9zM1 10h1V9h5v1h1v4H0v-3h1zM9 10h1V9h4v1h1v1h1v3h-6v-3H9z',
  play:'M4 2h2v1h2v2h3v2h2v2h-2v2H8v2H6v1H4z',
  clock:'M5 1h6v1h2v2h2v8h-2v2h-2v1H5v-1H3v-2H1V4h2V2h2zM5 4H3v8h2v1h6v-1h2V4h-2V3H5zM7 4h2v4h3v2H7z',
  trophy:'M3 1h10v2h3v5h-2v2h-3v1H9v2h3v2H4v-2h3v-2H5v-1H2V8H0V3h3zM2 5v3h2V5zm10 0v3h2V5z',
@@ -137,10 +140,4 @@ const glyphs={
 export function glyph(name){
  return '<svg class="pixel" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path fill="currentColor" fill-rule="evenodd" d="'+glyphs[name]+'"/></svg>';
 }
-export const logo=`<svg width="42" height="40" viewBox="0 0 42 40" aria-hidden="true">
- <path fill="#2c8269" d="M0 26l11-5 10 5v8l-10 5-11-5zM11 16l11-5 10 5v8l-10 5-11-5zM22 6l10-5 10 5v8l-10 5-10-5z"/>
- <path fill="#91e7a0" d="M0 26l11-5 10 5-10 5zM11 16l11-5 10 5-10 5z"/>
- <path fill="#ffcf5a" d="M22 6l10-5 10 5-10 5z"/>
- <path fill="#55bb82" d="M0 26l11 5v8L0 34zm11-10 11 5v8l-11-5z"/>
- <path fill="#e98d3d" d="M22 6l10 5v8l-10-5z"/><path fill="#ab6329" d="M32 11l10-5v8l-10 5z"/>
-</svg>`;
+export const logo='<img class="menuMark" src="icon.svg" width="40" height="40" alt="">';

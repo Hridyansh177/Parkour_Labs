@@ -21,7 +21,7 @@ if(cache)for(const file of JSON.parse(readFileSync(manifest,'utf8'))){
   if(isClip('/'+file))continue;
   const identity=readFileSync(join(root,file));
   const tag='W/"'+createHash('sha256').update(identity).digest('hex')+'"';
-  if(file==='dockside.jpg'){cache.set('/'+file,{identity,tag});continue}
+  if(file.endsWith('.jpg')){cache.set('/'+file,{identity,tag});continue}
   const br=brotliCompressSync(identity,{params:{[constants.BROTLI_PARAM_QUALITY]:4}});
   cache.set('/'+file,{identity,tag,br,gzip:gzipSync(identity)});
 }
@@ -52,7 +52,7 @@ export const server=createServer(async(req,res)=>{
       headers['Content-Length']=asset[type].length;
       return res.writeHead(200,headers).end(asset[type]);
     }
-    if(!/^\/(?:mobile\.html|dockside\.jpg|index\.html|editor\.html|launch\.css|(?:icon|wordmark)\.svg|src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css))$/.test(p))throw 0;
+    if(!/^\/(?:landing\.html|landing\/(?:campaign|remix|trials|share)\.jpg|mobile\.html|dockside\.jpg|index\.html|editor\.html|launch\.css|(?:icon|wordmark)\.svg|src\/[\w-]+\.js|scripts\/mixed-worker\.js|multiplayer\/(?:(?:lobby|view|client|protocol|prediction|simulation|preview|course|remotes)\.js|lobby\.css))$/.test(p))throw 0;
     const file=normalize(join(root,p));
     if(file!==root&&!file.startsWith(root+sep)){res.writeHead(403).end('Forbidden');return}
     if(!(await stat(file)).isFile())throw 0;

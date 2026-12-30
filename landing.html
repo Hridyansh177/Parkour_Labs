@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parkour Lab — Free first-person parkour in your browser</title>
+<meta name="description" content="Jump across 20 courses, race your ghost and challenge friends in private rooms. Play Parkour Lab free in your desktop browser.">
+<meta name="theme-color" content="#091f20">
+<meta property="og:title" content="Parkour Lab">
+<meta property="og:description" content="Race your ghost or bring up to seven friends. Free first-person parkour on desktop.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hridyansh177.github.io/Parkour_Labs/landing.html">
+<meta property="og:image" content="https://hridyansh177.github.io/Parkour_Labs/landing/share.jpg">
+<meta property="og:image:alt" content="Parkour Lab pixel lettering beside a runner leaping across a sunlit harbour">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffcf5a;--mint:#9ceac5;--cream:#fff7de;--muted:#bdd3cc;--line:#30504a}
+body{margin:0;background:#091e20;color:var(--cream);font:16px/1.55 system-ui,sans-serif}
+.wrap{width:min(88%,1220px);margin:auto}
+a,button{color:inherit;text-decoration:none;font:inherit;font-weight:700;cursor:pointer}
+a:hover,summary:hover{color:var(--gold)}
+:focus-visible{outline:3px solid white;outline-offset:5px}
+header{background:#0a2021;border-bottom:1px solid #ffffff24}
+header .wrap,nav,.brand,.actions,.btn,footer .wrap,.eyebrow{display:flex;align-items:center}
+header .wrap,footer .wrap{justify-content:space-between;gap:24px}
+header .wrap{height:76px}
+.brand{gap:10px;font-size:20px;letter-spacing:-.8px;font-weight:900}
+nav{gap:clamp(20px,3vw,52px);font-size:15px;color:#d4e6dc}
+.btn{display:inline-flex;gap:12px;justify-content:center;background:#0b2428dc;border:1px solid #accac6;border-radius:4px;min-height:52px;padding:0 24px;color:var(--cream);font-weight:800}
+.btn:hover{background:#234640;color:white}
+.btn:active{transform:translateY(2px)}
+.play{background:var(--gold);color:#122b23;border:0;box-shadow:inset 0 3px #ffe59e,0 5px #ad6422}
+.play:hover{background:#ffdf84;color:#122b23}
+header .btn{min-height:38px;padding:0 19px;font-size:14px;box-shadow:0 3px #ad6422}
+.hero{position:relative;isolation:isolate;background:#11383b;border-bottom:5px solid #276453}
+#art,.hero:after{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#art svg{display:block;width:100%;height:100%}
+.hero:after{content:"";background:linear-gradient(90deg,#071e23fc 0%,#08232bf5 23%,#0b242ad6 37%,transparent 62%),linear-gradient(0deg,#071c2066,transparent 22%)}
+.hero .wrap{padding-block:clamp(70px,7.8vw,138px)}
+.eyebrow{gap:10px;color:var(--mint);text-transform:uppercase;font:700 14px/1.4 Consolas,monospace;letter-spacing:.09em}
+.eyebrow svg{color:var(--gold)}
+h1,h2,h3,p{margin:0}
+h1{margin:24px 0 16px}
+h1 img{display:block;width:min(43vw,600px);height:auto}
+.hero p{font-size:clamp(17px,1.45vw,22px);max-width:min(39vw,492px);text-wrap:balance;text-shadow:0 2px 4px #06171c}
+.actions{gap:16px;flex-wrap:wrap;margin:32px 0 22px}
+.actions .play{min-width:164px}
+.note{font-size:14px;color:#d4e9dd}
+section.wrap{padding-block:clamp(46px,5vw,80px)}
+h2{font-size:clamp(32px,3.2vw,48px);line-height:1.14;letter-spacing:-.045em;font-weight:900}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin:32px 0}
+article img{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:5px;box-shadow:0 4px #041413}
+h3{font-size:23px;letter-spacing:-.035em;display:flex;align-items:center;gap:12px;margin:18px 0 4px}
+h3 svg{color:var(--gold)}
+article p,details p,.guide p{color:var(--muted);line-height:1.65}
+.friends{display:flex;align-items:center;gap:20px;background:#14352f;padding:21px 26px;border-left:4px solid var(--mint)}
+.friends>span{color:var(--mint);flex:none}
+.friends h3{margin:0}
+.friends button{margin-left:auto;min-height:42px;font-size:14px;padding:0 16px;white-space:nowrap}
+#status{color:var(--mint);overflow-wrap:anywhere}
+.guide{border-block:1px solid var(--line);background:#0e2928}
+.guide section{display:grid;grid-template-columns:1fr 1.25fr;gap:7%}
+.guide p{margin:18px 0 24px;max-width:42ch}
+.keys{display:grid;grid-template-columns:1fr auto;align-items:center;gap:14px;margin:0}
+.keys dt,.keys dd{padding-bottom:12px;border-bottom:1px solid var(--line);margin:0;line-height:32px}
+.keys dd{text-align:right}
+kbd{display:inline-block;font:700 15px/28px Consolas,monospace;border:1px solid #72968a;border-bottom-width:3px;min-width:32px;padding:0 7px;text-align:center;background:#193e36;border-radius:4px}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700;padding:20px 0;font-size:18px}
+summary::marker{color:var(--gold)}
+details p{max-width:70ch;margin-bottom:22px}
+#faq h2{margin-bottom:16px}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer .wrap{padding:26px 0;flex-wrap:wrap}
+footer a{color:var(--gold)}
+dialog{padding:0;background:#092021;border:1px solid var(--line);width:min(90vw,820px);border-radius:6px;color:var(--cream)}
+dialog::backdrop{background:#031011de}
+dialog div{display:flex;align-items:center;justify-content:space-between;padding:8px 18px}
+dialog button{background:none;border:0;font-size:26px}
+video{display:block;width:100%;max-height:75vh;background:#071719}
+@media(min-width:1800px){.hero{max-width:1920px;margin:auto}}
+@media(max-width:990px){
+ .wrap{width:92%}.hero .wrap{padding-block:60px}.hero p{max-width:46vw}
+ .actions{gap:12px}.btn{padding:0 16px}.actions .play{min-width:0}
+ .hero:after{background:linear-gradient(90deg,#071e23fc 0%,#08232be8 30%,transparent 70%)}
+ .cards{gap:16px}nav{gap:17px}
+}
+@media(max-width:760px){
+ nav{display:none}header .wrap{height:64px}.brand{font-size:18px}.brand img{width:32px;height:32px}
+ .wrap{width:89%}header .btn{padding:0 13px}
+ #art{height:clamp(230px,62vw,340px)}
+ .hero:after{background:linear-gradient(transparent calc(clamp(230px,62vw,340px) - 68px),#091e20 clamp(230px,62vw,340px))}
+ .hero .wrap{padding:calc(clamp(230px,62vw,340px) + 6px) 0 38px}
+ .hero p,h1 img{max-width:100%;width:100%}h1{margin:15px 0 12px}.actions{margin:22px 0 18px}
+ .actions .btn{flex:auto;font-size:14px;padding:0 10px;gap:7px}.note{font-size:13px}
+ .cards,.guide section{grid-template-columns:1fr;gap:30px}.friends{flex-wrap:wrap;padding:18px;gap:12px}.friends button{margin:0}.friends>span{display:none}
+ h3{margin-top:12px}footer .wrap{gap:10px}
+}
+@media(max-width:360px){
+ header .wrap{gap:6px}.brand{font-size:16px;gap:5px}header .btn{font-size:12px;padding:0 8px}
+}
+</style>
+</head>
+<body id="top">
+<header><div class="wrap">
+<a class="brand" href="#top"><img src="icon.svg" width="40" height="40" alt="">Parkour Lab</a>
+<nav aria-label="Explore"><a href="#modes">Game modes</a><a href="#controls">How to play</a><a href="#faq">FAQ</a></nav>
+<a class="btn play" href="index.html">Play free</a>
+</div></header>
+<main>
+<section class="hero">
+<div id="art" aria-hidden="true"></div>
+<div class="wrap">
+<div class="eyebrow" data-icon="flag">First-person parkour</div>
+<h1><img src="wordmark.svg" alt="Parkour Lab" width="920" height="120"></h1>
+<p>Jump across rooftops, race your ghost and challenge friends in your browser.</p>
+<div class="actions"><a class="btn play" data-icon="play" href="index.html">Play free</a>
+<button id="watch" class="btn" aria-haspopup="dialog"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="9"/><path fill="currentColor" stroke="none" d="M8 5.5v9l7-4.5z"/></svg>Watch gameplay</button></div>
+<div class="note">Desktop · Keyboard and mouse · No download</div>
+</div></section>
+<section class="wrap" id="modes">
+<h2>Pick your challenge</h2>
+<div class="cards">
+<article><img width="768" height="432" src="landing/campaign.jpg" alt="A first-person jump across the harbour at Dockside Dash"><h3 data-icon="flag">Campaign</h3><p>Learn the ropes on the docks, then work your way up to the rooftops across 20 courses.</p></article>
+<article><img width="768" height="432" src="landing/remix.jpg" alt="A runner clearing an icy gap in Remix"><h3 data-icon="remix">Remix</h3><p>Generate a course, share its seed and see who can find the fastest line.</p></article>
+<article><img width="768" height="432" src="landing/trials.jpg" alt="Hanging stone pillars on the Magic Crystals route"><h3 data-icon="trophy">Parkour Trials</h3><p>You have 15 minutes. Chase bonus medals or save time for the hardest ending.</p></article>
+</div>
+<div class="friends"><span data-icon="multiplayer"></span><div><h3>Race with friends</h3><p>Open Multiplayer to create a private room for up to eight players.</p></div><button id="copy" class="btn">Copy game link</button></div>
+<p id="status" role="status"></p>
+</section>
+<div class="guide"><section id="controls" class="wrap">
+<div><h2>How to play</h2><p>Use your mouse to line up the jump. Tap sprint, run to the edge and jump. Land on a cyan checkpoint to save your place if you fall.</p><a class="btn play" href="index.html">Play free</a></div>
+<dl class="keys"><dt>Move</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dd><dt>Jump</dt><dd><kbd>Space</kbd></dd><dt>Toggle sprint</dt><dd><kbd>F</kbd></dd><dt>Sneak</dt><dd><kbd>Shift</kbd></dd></dl>
+</section></div>
+<section class="wrap" id="faq"><h2>FAQ</h2>
+<details><summary>Can I play on my phone?</summary><p>Parkour Lab uses a desktop keyboard and mouse. On your phone, choose Send to computer to share the game link with yourself.</p></details>
+<details><summary>Can I build my own course?</summary><p>Yes. Choose Course Builder in the game menu to place blocks, test your jumps and share a course.</p></details>
+<details><summary>Where is my progress saved?</summary><p>Your progress is saved in this browser. Use Help &amp; backups in the Campaign menu to export your save before changing browsers or clearing site data.</p></details>
+</section>
+</main>
+<footer><div class="wrap"><span>Made with ♥ by <a href="https://github.com/Hridyansh177">Hridyansh Sethi</a></span><a href="#top">Back to top ↑</a></div></footer>
+<dialog aria-labelledby="clipTitle"><div><strong id="clipTitle">Dockside Dash · Gameplay</strong><button aria-label="Close gameplay preview">×</button></div><video playsinline controls preload="none" aria-label="First-person run across the harbour"></video></dialog>
+<script type="module">
+import {harbourArt,glyph} from './src/menu-scene.js';
+const art=document.querySelector('#art');
+art.innerHTML=harbourArt;
+const narrow=matchMedia('(max-width:760px)');
+function frame(){
+ art.firstElementChild.setAttribute('viewBox',narrow.matches?'270 0 285 180':'107 0 450 180');
+}
+frame();
+narrow.addEventListener('change',frame);
+for(const el of document.querySelectorAll('[data-icon]'))el.insertAdjacentHTML('afterbegin',glyph(el.dataset.icon));
+const mobile=matchMedia('(pointer:coarse) and (hover:none)').matches&&!matchMedia('(any-pointer:fine)').matches;
+const game=new URL('index.html',location.href);
+game.search=location.search;
+game.hash=location.hash;
+if(['#modes','#controls','#faq','#top'].includes(game.hash))game.hash='';
+for(const link of document.querySelectorAll('.play')){
+ link.href=game.href;
+ if(mobile){
+  link.textContent='Send to computer';
+  const handoff=new URL('mobile.html',game);
+  handoff.search=game.search;
+  handoff.hash=game.hash;
+  link.href=handoff.href;
+  if(navigator.share)link.onclick=async event=>{
+   event.preventDefault();
+   try{await navigator.share({title:'Parkour Lab',url:game.href})}
+   catch(error){if(error.name!=='AbortError')location.href=handoff.href}
+  };
+ }
+}
+const dialog=document.querySelector('dialog'),video=dialog.querySelector('video');
+document.querySelector('#watch').onclick=()=>{
+ dialog.showModal();
+ if(!video.src)video.src='dockside.mp4';
+ video.muted=true;
+ video.play().catch(()=>{if(video.error)document.querySelector('#clipTitle').textContent='Gameplay preview unavailable'});
+};
+dialog.querySelector('button').onclick=()=>dialog.close();
+dialog.onclose=()=>video.pause();
+document.querySelector('#copy').onclick=async()=>{
+ const status=document.querySelector('#status');
+ try{await navigator.clipboard.writeText(new URL('index.html',location.href).href);status.textContent='Game link copied.'}
+ catch{status.textContent='Copy this link — '+new URL('index.html',location.href).href}
+};
+</script>
+</body>
+</html>

@@ -66,7 +66,11 @@ function start(i){
  beginCourse(ACTIVE[i],{list:ACTIVE,idx:i})}
 let MENU_TAB='campaign';
 const TABS=[['campaign','Campaign'],['trials','Parkour Trials'],['remix','Remix'],['obstacles','Obstacles'],['custom','My courses']];
-const tabBar=tab=>`<div class="tabs">${TABS.map(([k,n])=>`<button class="${tab===k?'on':''}" data-tab="${k}">${n}</button>`).join('')}<button class="${tab==='multiplayer'?'on':''}" data-tab="multiplayer">Multiplayer</button><a href="editor.html">Course Builder ↗</a></div>`;
+const modeLinks=[...TABS,['multiplayer','Multiplayer']];
+const modeIcons={campaign:'flag',trials:'trophy',remix:'remix',obstacles:'obstacles',custom:'map',multiplayer:'multiplayer'};
+const tabBar=tab=>`<nav class="tabs" aria-label="Game modes">${modeLinks.map(([k,n])=>
+ `<button ${tab===k?'class="on" aria-current="page"':''} data-tab="${k}">${glyph(modeIcons[k])}${n}</button>`
+).join('')}<a href="editor.html">Course Builder ↗</a></nav>`;
 const menuCredit=`<footer class="credit">Made with
  <svg role="img" aria-label="love" width="22" height="20" viewBox="0 0 11 10" shape-rendering="crispEdges">
   <path fill="#270f19" d="M1 0h4v1h1V0h4v1h1v4h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V1h1Z"/>
@@ -168,7 +172,7 @@ function campaignGrid(){
  </section>
  <div class="courseDesk">
   <nav class="chapters" aria-label="Chapters"><h3>Chapters <span>${cleared} / ${MAIN.length}</span></h3>
-   ${CHAPTERS.map(([name,main],i)=>`<button data-ch="${i}" aria-pressed="${i===current}"><span>0${i+1}</span>${name}<small>${main.filter(done).length}/${main.length}</small></button>`).join('')}
+   ${CHAPTERS.map(([name,main],i)=>`<button data-ch="${i}" aria-pressed="${i===current}"><span>0${i+1}</span>${name}<small><span class="chapterSteps" aria-hidden="true">${main.map(id=>`<i class="${done(id)?'cleared':''}"></i>`).join('')}</span>${main.filter(done).length}/${main.length}</small></button>`).join('')}
   </nav>
   <div class="courses"><h3>${title}<span>Chapter 0${current+1}</span></h3>
    ${rows(ids)}<details><summary>Extra practice <small>${extra.filter(done).length}/${extra.length}</small></summary>${rows(extra)}</details>
@@ -475,7 +479,8 @@ function remixMenu(){
  ov.innerHTML=`<div class="pn wide home remixHome">
  <div class="homeBar">${mast(MENU_TAB)}</div>
  ${remixHome({RX,mixed,RANKS,MODIFIER_IDS,MODIFIERS,id,best:fmt(pb),preview:remixPreview(RX.seed,RX.difficulty,mixed)})}
- ${menuCredit}</div>`;
+ <div class="shortcuts"><button id="rxRuns">My runs</button><button id="rxChallenge">Weekly modifier</button><button id="se">Settings</button><button id="co">Controls</button>
+ ${menuCredit}</div></div>`;
  bindSceneMotion();
  ov.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>menu(e.dataset.tab));
  const sync=()=>{

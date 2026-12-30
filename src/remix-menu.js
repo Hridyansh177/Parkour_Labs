@@ -121,5 +121,5 @@ export function remixHome({RX,mixed,RANKS,MODIFIER_IDS,MODIFIERS,id,best,preview
  ${option('o:slabs','Slabs','Include half-block landings.',RX.slabs)}
  ${option('o:jitter','Per-step variation','Vary gaps, widths and sideways offsets.',RX.jitter)}
  </fieldset></div>
- <div class="shortcuts"><button id="rxRuns">My runs</button><button id="rxChallenge">Weekly modifier</button><button id="se">Settings</button><button id="co">Controls</button></div>`;
+ `;
 }

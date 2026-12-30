@@ -174,7 +174,36 @@ button:active:enabled{transform:translateY(2px)}
 <div id="toast"></div><div id="prompt"></div>
 <div id="xh"></div>
 <div id="hotbar"><div class="slot"><span class="wool"></span><span class="cnt" aria-label="Unlimited wool">∞</span></div></div>
-<div id="ov"><div class="pn loading"><img src="icon.svg" width="56" alt=""><h1>PARKOUR LAB</h1><p>Loading courses…</p><small>Play on a computer with a keyboard and mouse.</small></div></div>
+<div id="ov"><div class="loading">
+ <svg class="bootHills" aria-hidden="true" viewBox="0 0 400 90" preserveAspectRatio="none" shape-rendering="crispEdges">
+  <defs>
+   <path id="bootPine" d="M-1 0v-4h-5v-3h2v-3h-1v-2h2v-4h2v-4h2v4h2v4h2v2H4v3h2v3H1v4z"/>
+   <g id="bootGrove"><use href="#bootPine"/><use href="#bootPine" transform="translate(8) scale(.65)"/><use href="#bootPine" transform="translate(17) scale(1.25)"/></g>
+  </defs>
+  <g fill="#24594e">
+   <path d="M0 15h18v6h22v9h30v9h18v-6h16v8h12v6h23v8h29v5h53v-5h24v-9h15v-6h21v-8h27v7h25v-8h20V19h25V9h22v81H0z"/>
+   <use href="#bootGrove" transform="translate(43 31) scale(.8)"/><use href="#bootGrove" transform="translate(121 48) scale(.6)"/><use href="#bootGrove" transform="translate(290 33) scale(.7)"/>
+  </g>
+  <g fill="#153f37">
+   <path d="M0 29h35v12h13v7h40v10h21v5h26v8h112v-6h17v-6h38V48h32v-7h28V29h38v61H0z"/>
+   <use href="#bootGrove" x="13" y="30"/><use href="#bootGrove" x="63" y="49"/><use href="#bootGrove" x="304" y="49"/><use href="#bootGrove" x="368" y="30"/>
+  </g>
+  <g fill="#0b2723">
+   <path d="M0 46h26v12h35v8h24v10h33v6h164v-9h42v-6h16V54h36v-9h24v45H0z"/>
+   <use href="#bootGrove" transform="translate(19 59) scale(1.7)"/><use href="#bootGrove" transform="translate(351 55) scale(1.5)"/>
+  </g>
+ </svg>
+ <!-- Same 32-unit artwork as icon.svg, split so only the runner moves. -->
+ <svg class="bootMark" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+  <rect width="32" height="32" rx="5" fill="#122b23"/>
+  <path fill="#4c9776" d="M3 22h8v6H3zm9-7h8v13h-8zm9-7h8v20h-8z"/>
+  <path fill="#acf774" d="M3 21h8v3H3zm9-7h8v3h-8zm9-7h8v3h-8z"/>
+  <g class="bootTravel"><path class="bootRunner" fill="#ffd779" d="M5 5h6v6H5z"/></g>
+ </svg>
+ <h1><img src="wordmark.svg" width="920" height="120" alt="Parkour Lab"></h1>
+ <div role="status">Loading courses…</div>
+ <small>Play on a computer with a keyboard and mouse.</small>
+</div></div>
 
 <script type="module">
 if(!touchLanding)await import('./src/game.js');

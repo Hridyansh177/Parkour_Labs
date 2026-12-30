@@ -42,7 +42,7 @@ for(const suffix of ['?room=ABCDEF','?seed=pier&rank=Advanced','#ghost=1.example
 console.log('Release contents and mobile handoff passed');
 const cold=graph(['index.html'],true);
 assert.ok(!cold.has('src/ghost-link.js'));
-for(const name of ['mobile.html','dockside.jpg','dockside.mp4']){
+for(const name of ['mobile.html','dockside.jpg','dockside.mp4','landing.html','landing/share.jpg','landing/trials.jpg','landing/remix.jpg','landing/campaign.jpg']){
   assert.ok(!cold.has(name));
   assert.ok(assets.includes(name));
 }
