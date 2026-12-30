@@ -35,10 +35,13 @@ import { createState } from './physics.js';
 import { createTimingTracker } from './practice-hud.js';
 
 const runRecorder=createRecorder();
-let createBuilder,BUILD;
+let createBuilder,BUILD,trailer;
 // dev-only:start
 const DEV=new URLSearchParams(location.search).has('dev');
 const DEV_COURSES=DEV?(await import('./dev-courses.js')).DEV_COURSES:[];
+if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('record')==='1'){
+ trailer=await import('./trailer-recorder.js');
+}
 // dev-only:end
 let generateRemix,remixId,mixedId,obstacleLayout,compileMixed,classicThemes,themeForSeed,mixedScenery;
 let trials=[],trialRun,createCourse,checkpoint,courseData,practiceRows,createPractice;
@@ -87,7 +90,7 @@ const tabOf=l=>l===trials?'trials':l===CUSTOM?'custom':l===REMIX?'remix':l===OBS
 const TICK=.05;
 const MAT={wall:0x4b5560,ice:0xa8e6ff,n:0x7a8794,cp:0x35e0e8,start:0x8be02a,finish:0xffd23f,slime:0x59d86b,wood:0xa9783f,ladder:0xc89a5c,trapdoor:0x8a5d2e};
 // ---------- Storage ----------
-const L={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?{...d,...v}:d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const L={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?{...d,...v}:d}catch(e){return d}},set(k,v){if(trailer)return;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let S=L.get('pl_set',{sens:1,fov:100,tp:false,vol:.5,xh:true,fovk:true});delete S.jbuf;delete S.slide;
 S.music??=S.vol===0?0:.2;
 S.fovEffects??=S.fovk?100:0;
@@ -114,12 +117,13 @@ if(!S.sprintBindingUpdated){
  if(migrateSprintKey(B,S))L.set('pl_keys',B);
  L.set('pl_set',S);
 }
+if(trailer)Object.assign(S,{bob:true,tp:false,ghost:false});
 const sprintControl=createSprintControl(S);
 const kn=c=>String(c).replace(/^(Key|Digit)/,'').replace(/(Left|Right)$/,' $1');
 // Take one recoverable snapshot at startup, never inside movement or render ticks.
 let recoveredProgress=false;
 try{
- const current=localStorage.getItem('pl_prog');
+ const current=!trailer&&localStorage.getItem('pl_prog');
  if(current&&localStorage.getItem('pl_migrate')==='1.18.1'){
   let value;
   try{value=JSON.parse(current)}catch{}
@@ -137,7 +141,7 @@ let PR=L.get('pl_prog',{best:{},done:{},falls:0,attempts:0});
 // 1.18.1 migration (one-time): 1.8.9 times/medals are not comparable to 1.18.1 movement, so progress and
 // custom courses are reset. Key bindings and display settings are kept.
 try{
-  if(localStorage.getItem('pl_migrate')!=='1.18.1'){
+  if(!trailer&&localStorage.getItem('pl_migrate')!=='1.18.1'){
     PR={best:{},done:{},falls:0,attempts:0};
     L.set('pl_prog',PR);L.set('pl_set',S);
     localStorage.removeItem('pl_published');localStorage.removeItem('pl_playtest');
@@ -247,5 +251,5 @@ export {
   mixedScenery, modeImports, mouseChoices, obstacleLayout, obstacleScenery, obstacleThemes, openLobby,
   practiceRows, remixId, resetBindings, resetProgress, resetTiming, runRecorder, save,
   sprintControl, stopPlay, tabOf, themeForSeed, toast, trackPlay, trialRun,
-  trials, utcDay
+  trials, utcDay, trailer
 };

@@ -2,7 +2,7 @@
 import { R, builder, rt, setThirdPerson, sfx, tpv } from './world-renderer.js';
 import {
   B, G, L, PS, S, findUI, keys,
-  save, sprintControl, toast
+  save, sprintControl, toast, trailer
 } from './game-state.js';
 import { zoom } from './third-person.js';
 import { practicePoint, viewer } from './ghost-race.js';
@@ -19,6 +19,7 @@ function useDevice(){
  const result=rt.interact(PS,G.yaw,G.pitch);
  if(result.ok){
   if(!G.done)G.proof?.use(G.yaw,G.pitch);
+  if(!G.done)trailer?.use(G.yaw,G.pitch);
   sfx('latch',.48,result.open?1.16:.82);
   if(!G.trial&&!G.course.remix?.mixed)toast(result.open?'Trapdoor opened':'Trapdoor closed');
  }else if(result.reason==='blocked')toast("You're in the way");

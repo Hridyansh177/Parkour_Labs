@@ -7,7 +7,7 @@ import {
   B, COURSES, G, PLAYTEST, PR, PS, REMIX,
   S, TICK, TM, bestKey, checkpoint, findUI, keys,
   kn, medalNames, resetTiming, runRecorder, save, sprintControl, stopPlay,
-  tabOf, toast, trackPlay, trialRun, trials, utcDay
+  tabOf, toast, trackPlay, trialRun, trials, utcDay, trailer
 } from './game-state.js';
 import {
   R, UI, builder, burst, cameraMotion, circuit, cpPads, clearSounds, music,
@@ -76,6 +76,7 @@ function respawn(count,manualReset=false){if(manualReset&&!G.done)G.proof?.respa
   G.yaw=0;G.pitch=-.22;G.lesson=G.cp+1;
  }
  if(G.manual){G.yaw=p.yaw;G.pitch=p.pitch;rt.reset()}
+ trailer?.resetPoint(G,p,count,manualReset);
  cameraMotion.reset(G.yaw,G.pitch);runnerMotion.reset();resetCameraRange();
  Object.assign(PS,{medium:'',priorForward:false,priorSneak:false,sprintWindow:0,lastHit:false,lastMinor:false,x:p.x,y:p.y+.01,z:p.z,vx:0,vy:0,vz:0,ground:false,jcd:0,sprint:false,pose:'stand',fallDistance:0,ladder:null});G.pp={x:PS.x,y:PS.y,z:PS.z};if(count){G.falls++;if(!G.lesson&&!G.trial?.practice&&!G.manual){PR.falls++;save()}}}
 function beginCourse(c,{list,idx=0,practice=null,reuse=false,lessonResume=null}={}){
@@ -115,8 +116,10 @@ function beginCourse(c,{list,idx=0,practice=null,reuse=false,lessonResume=null}=
    G.t=lessonResume.elapsed;G.falls=lessonResume.falls;
   }else saveLesson();
  }
- G.proof=!practice&&!PLAYTEST&&!G.online&&(MAIN.includes(c)||c.remix?.day&&c.remix.day===utcDay())?runRecorder.reset():null;
+ G.proof=!trailer&&!practice&&!PLAYTEST&&!G.online&&(MAIN.includes(c)||c.remix?.day&&c.remix.day===utcDay())?runRecorder.reset():null;
+ trailer?.begin(c,G);
  G.yaw=0;G.pitch=0;respawn(false);G.s0={x:PS.x,y:PS.y,z:PS.z};beginGhost(c);setupHud(c,key);
+ trailer?.spawn(PS,G);
  if(G.lesson)lessonHint();
  syncRetryKey();
  if(!practice&&!G.lesson){PR.attempts++;save()}
@@ -143,6 +146,7 @@ function tick(){
  if(!G.done)G.proof?.tick(input);
  if(G.trial&&G.run)circuit.beat++;
  const ev=G.trial?circuit.motion.step(PS,input,circuit.beat):phTick(PS,input,rt.world,PROFILE,rt.env);rt.tick();
+ if(trailer&&!G.done)trailer.sample(input,PS,ev,G,circuit?.beat);
  // actual horizontal speed: the engine stores post-drag velocity, so measure the tick's displacement
  G.speed=Math.hypot(PS.x-G.pp.x,PS.z-G.pp.z)*20;
  cameraMotion.tick(PS,G.speed*TICK,G.yaw,G.pitch);
@@ -268,5 +272,6 @@ const { frame } = createRenderLoop({ trialResult, tick });
 
 applyOutfit();
 hud.dataset.timer=S.timerSide||'left';
-openInitialScreen();
+if(trailer)await trailer.open(ov,beginCourse);
+else openInitialScreen();
 requestAnimationFrame(frame);

@@ -62,13 +62,25 @@ steps.tick({}, {}, 'stone', 4, -.6);
 steps.tick(runner, {landed:true,landSpeed:-.8}, 'ice', 5, 0);
 steps.tick({}, {bounced:true}, 'slime', 0, .3);
 for (let i = 0; i < 5; i++) steps.tick({ladder:true}, {}, 'wood', 0, .2);
-assert.deepEqual(heard, ['sprint','wood','jump','wind','slide','ice','thump','bounce','ladder']);
+assert.deepEqual(heard, ['sprint','wood','jump','wind','slide','thump','bounce','wood']);
+// A landing gets one impact, scaled by velocity. Tiny corrections stay silent.
+const impacts=[];
+const drop=createFootsteps((...args)=>impacts.push(args));
+for(const landSpeed of [-.1,-.35,-.92])drop.tick(runner,{landed:true,landSpeed},'stone',0,0);
+assert.deepEqual(impacts.map(hit=>hit[0]),['thump','thump']);
+assert.ok(impacts[0][1]<impacts[1][1]&&impacts[0][2]>impacts[1][2]);
 console.log('Sound checks passed', cueNames.length, 'cues,', bytes, 'bytes');
 
 // Verify the packed PCM and the exact slices used by the player.
 const wav = readFileSync(new URL('../audio/pixel.wav',import.meta.url));
 assert.equal(wav.readUInt32LE(24),44100);
 assert.equal(wav.readUInt32LE(40),44100*2*3);
+for(let i=0;i<12;i++){
+  const slice=wav.subarray(44+i*22050,44+(i+1)*22050);
+  assert.equal(slice.readInt16LE(0),0);
+  assert.equal(slice.readInt16LE(slice.length-2),0);
+  assert.ok(slice.some(byte=>byte!==0));
+}
 const offsets = [];
 globalThis.fetch = async path => {
   assert.equal(path,'audio/pixel.wav');
@@ -121,7 +133,7 @@ prefs.music=0;
 music.volume();
 assert.ok(player.paused);
 assert.equal(streams,1);
-console.log('Pixel Crunch slices, music routing, visibility and mute passed');
+console.log('Punchy slices, music routing, visibility and mute passed');
 
 // Exercise playback at the real track boundaries and after a loop wrap.
 const requests=[];
@@ -138,6 +150,7 @@ score.unlock();
 effects.unlock();
 assert.equal(requests.length,0);
 offsets.length=0;
+let variant=0;
 for(const [mode,time,expected] of [['campaign',8,10],['remix',43.9,75],['multiplayer',0,0],['trials',48.2,55]]){
   player.volume=0;
   score.select(mode);
@@ -149,10 +162,28 @@ for(const [mode,time,expected] of [['campaign',8,10],['remix',43.9,75],['multipl
   for(let i=0;i<8;i++)motion.tick(runner,{},'metal',5,0);
   motion.tick({}, {jumped:true},'stone',5,.4);
   motion.tick(runner,{landed:true,landSpeed:-.62},'stone',5,-.62);
-  assert.deepEqual(offsets.splice(0),[[expected,1.25],[expected+1.25,2],[expected+3.25,1.75]]);
+  assert.deepEqual(offsets.splice(0),[
+    [.75+variant*.25,.25],[expected,1.25],
+    [2.25,.25],[expected+1.25,2],[2.5,.25],[expected+3.25,1.75]
+  ]);
+  variant=(variant+1)%3;
 }
-assert.deepEqual(requests,['audio/smooth-dusk.mp3','audio/smooth-stride.mp3']);
+assert.deepEqual(requests,['audio/pixel.wav','audio/smooth-dusk.mp3','audio/smooth-stride.mp3']);
+// Even with long overlapping tails, both contacts of a chained jump fit.
+effects.clear();
+for(let i=0;i<8;i++){
+  context.currentTime+=.12;
+  effects.ripple(score,'step',1);
+}
+motion.tick(runner,{landed:true,landSpeed:-.62},'stone',5,-.62);
+motion.tick({}, {jumped:true},'stone',5,.4);
+assert.equal(offsets.length,7);
+assert.deepEqual(offsets.splice(5),[[2.5,.25],[2.25,.25]]);
+offsets.length=0;
 audioSettings.music=0;
 score.volume();
-assert.equal(requests.at(-1),'audio/pixel.wav');
+effects.clear();
+motion.tick({}, {jumped:true},'stone',5,.4);
+assert.deepEqual(offsets,[[2.25,.25]]);
+assert.equal(requests.length,3);
 console.log('Smooth movement, track boundaries, loop wrap and reuse passed');

@@ -53,8 +53,8 @@ export function renderCue(key){
  return data;
 }
 
-// Pixel Crunch is a single sheet of twelve quarter-second mono samples.
-// Reuse softer wood hits for padded floors and harder stone hits for metal.
+// Punchy B: three steps per surface, then takeoff, landing and rebound.
+// Each mono slice fades to zero before the next quarter-second boundary.
 const family={grass:'wood',wool:'wood',slime:'wood',metal:'stone'};
 const slots={wood:0,stone:3,ice:6,jump:9,thump:10,bounce:11};
 export function createEffects(settings){
@@ -63,13 +63,19 @@ export function createEffects(settings){
  const ripples=new Set();
  // Each harmony has two five-second sets of step, lift and landing tails.
  // Decode at the asset rate once, off the game loop (8.96 MB for both tracks).
- async function prepare(track){
+ function prepare(track){
   if(track!==requested||globalThis.document?.hidden){
    for(const source of ripples)source.stop();
    ripples.clear();
   }
   requested=track;
-  if(!ctx?.decodeAudioData||!settings.vol||track==='daybreak'||banks.has(track))return;
+  if(!ctx?.decodeAudioData||!settings.vol||track==='daybreak')return;
+  // The short contact layer plays independently of music volume and fades.
+  loadBank(null);
+  if(track)loadBank(track);
+ }
+ async function loadBank(track){
+  if(banks.has(track))return;
   banks.set(track,null);
   try{
    const response=await fetch(track?'audio/smooth-'+track+'.mp3':'audio/pixel.wav');
@@ -81,7 +87,6 @@ export function createEffects(settings){
    banks.set(track,buffer);
   }catch{
    banks.delete(track);
-   if(track&&requested===track)prepare(null);
   }
  }
  const variants={wood:0,stone:0,ice:0};
@@ -136,7 +141,8 @@ export function createEffects(settings){
  }
  function ripple(music,kind,strength){
   const track=music.track,bank=banks.get(track);
-  if(!bank||!settings.vol||ctx.state!=='running'||voices.size>=7)return;
+  // Leave two movement voices for a landing followed by an immediate jump.
+  if(!bank||!settings.vol||ctx.state!=='running'||ripples.size>=5||voices.size>=7)return;
   const level=music.volumeNow;
   if(!level)return;
   const now=ctx.currentTime;
@@ -182,8 +188,10 @@ export function createFootsteps(play,music,effects){
  function tick(p,event,surface,speed,dy){
   const smooth=music&&music.track!=='daybreak'&&music.enabled&&effects.hasTrack(music.track);
   const ripple=effects?.ripple;
-  if(event.jumped&&smooth)ripple(music,'lift',1);
-  else if(event.jumped)play('jump',p.sprint ? .66 :.48,p.sprint?1.08:1);
+  if(event.jumped){
+   play('jump',p.sprint ? 1 : .8,p.sprint?1:.97);
+   if(smooth)ripple(music,'lift',1);
+  }
   const fast=p.sprint&&p.ground&&speed>4;
   if(!smooth&&fast&&!sprinting&&!event.landed)play('sprint',.36);
   sprinting=fast;
@@ -195,26 +203,30 @@ export function createFootsteps(play,music,effects){
   }else glide=0;
   if(event.landed||event.bounced){
    const force=Math.min(1,Math.max(0,(Math.abs(event.landSpeed||0)-.2)/.72));
-   if(smooth){
-    if(event.bounced)ripple(music,'lift',1.08);
-    else if(force>.01)ripple(music,'land',Math.min(1.1,.78+force*.48));
-   }else if(event.bounced||force>.01)play(event.bounced?'bounce':surface,.38+force*.55,event.bounced?1:1.04-force*.26);
-   if(!smooth&&!event.bounced&&force>.36)play('thump',(force-.36)*.95);
+   if(event.bounced){
+    play('bounce',.66+.32*force);
+    if(smooth)ripple(music,'lift',1.08);
+   }else if(force>.01){
+    const tone=surface==='wood'?.94:surface==='ice'?1.08:1;
+    play('thump',.53+.68*force,tone*(1.06-force*.14));
+    if(smooth)ripple(music,'land',Math.min(1.1,.78+force*.48));
+   }
    stride=0;
   }else if(p.ladder){
    stride+=Math.abs(dy);
    if(stride>=.94){
     stride=0;foot=-foot;
+    play('wood',.54,1.14+foot*.035);
     if(smooth)ripple(music,'step',.72);
-    else play('ladder',.46,1+foot*.085);
    }
   }else if(!p.ground)stride=0;
   else if(speed>.1){
    stride+=speed/20;
    if(stride>=1.85){
     stride-=1.85;foot=-foot;
-    if(smooth)ripple(music,'step',p.pose==='crouch' ? .34 :(p.sprint?1:.76)*(1+foot*.07));
-    else play(surface,p.pose==='crouch' ? .105 :p.sprint ? .44 :.31,1+foot*.055);
+    const strength=p.pose==='crouch' ? .29 :(p.sprint?1:.76)*(1+foot*.055);
+    play(surface,strength,1+foot*.016);
+    if(smooth)ripple(music,'step',strength);
    }
   }
  }
