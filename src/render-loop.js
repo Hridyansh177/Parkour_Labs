@@ -3,7 +3,7 @@ import {
   R, SHADOW_INTERVAL, UI, backdrop, builder, cam, cameraMotion,
   cameraRange, circuit, drawAtmosphere, deg, followPlayer, hand, handTemp,
   impacts, invalidateScene, player, poseBuildingHand, reducedMotion, rt,
-  runner, runnerMotion, scene, shouldPaint, showBuildTarget, sun, swingBreak,
+  runner, runnerMotion, scene, shouldPaint, showBuildTarget, sun, sunOffset, swingBreak,
   swingStart, tpv, trailView, woolOutline
 } from './world-renderer.js';
 import { ghostFrame, replayFrame, viewer } from './ghost-race.js';
@@ -104,7 +104,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d
   hand.matrixWorldNeedsUpdate=true;
   poseBuildingHand(view,now);
  }
- sun.position.set(p.x+20,p.y+40,p.z+10);sun.target.position.set(p.x,p.y,p.z);
+ sun.target.position.copy(p);sun.position.copy(p).add(sunOffset);
  if(active&&!G.online){
   if(S.fps)measureFrames(now);
   // Timer and HUD are display-only; 20 Hz / 10 Hz is far cheaper than rewriting

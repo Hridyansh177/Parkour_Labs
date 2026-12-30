@@ -26,13 +26,22 @@ export function createRoundPool(limit,release){
 
 // Keep distant stretches independently cullable. A color override must stay
 // separate from a coincidentally identical theme color when detail changes.
-export function groupTerrain(solids,surfaceFor){
+// Quantize only the visual lookup, never the block or collision coordinates.
+const cornerKey=(x,y,z)=>Math.round(x*1024)+','+Math.round(y*1024)+','+Math.round(z*1024);
+export function groupTerrain(solids,surfaceFor,shade=false){
  const groups=new Map();
+ // Bound the temporary lookup even for very large custom builds.
+ const contacts=shade&&solids.length<=4096?new Set():null;
  for(const p of solids){
   if(p.faces===0)continue;
+  if(contacts&&!p.timed&&(p.faces===undefined||p.faces&8)){
+   const bottom=p.y-(p.th??1);
+   for(let x=-1;x<=1;x+=2)for(let z=-1;z<=1;z+=2)
+    contacts.add(cornerKey(p.x+x*p.w/2,bottom,p.z+z*p.d/2));
+  }
   const origin=p.sourcePlatform||p,material=surfaceFor(origin);
   const key=[material.uuid??material,p.t,p.kind,p.color,Math.floor(origin.z/64),Math.floor((origin.x+32)/64)].join('|');
-  if(!groups.has(key))groups.set(key,{material,blocks:[]});
+  if(!groups.has(key))groups.set(key,{material,blocks:[],contacts});
   groups.get(key).blocks.push(p);
  }
  return [...groups.values()];
@@ -40,7 +49,7 @@ export function groupTerrain(solids,surfaceFor){
 
 // Expand a single immutable unit cube directly into the final GPU buffers.
 // Box faces are laid out in axis pairs. Mixed widths can end between tiles.
-export function packTerrain(cube,blocks,outline,cull=false){
+export function packTerrain(cube,blocks,outline,cull=false,contacts=null){
  // Tiles stay consecutive within their parent's batch. Keep one outer
  // silhouette per platform and let the tile textures supply internal seams.
  let faces=0,lines=0,last=null;
@@ -52,6 +61,7 @@ export function packTerrain(cube,blocks,outline,cull=false){
   else for(let bits=b.faces;bits;bits&=bits-1)faces++;
  }
  const position=new Float32Array(faces*12),normal=new Float32Array(faces*12);
+ const shade=contacts?new Uint8Array(position.length):null;
  const uv=new Float32Array(faces*8),index=new (faces*4>65535?Uint32Array:Uint16Array)(faces*6);
  const edges=outline?new Float32Array(lines*cube.edges.length):null;
  let f=0,e=0;
@@ -78,6 +88,17 @@ export function packTerrain(cube,blocks,outline,cull=false){
     position[v*3+1]=y-th/2+cube.position[i*3+1]*th;
     position[v*3+2]=z+cube.position[i*3+2]*d;
     normal[v*3+(face>>1)]=face%2?-1:1;
+    if(shade){
+     // Shade the whole support, not each layer of a tiled wall.
+     const py=position[v*3+1];
+     let value=255;
+     if(face===2){
+      if(contacts.has(cornerKey(position[v*3],py,position[v*3+2])))value=187;
+     }else if(face===3)value=207;
+     else value=Math.round(255-51*(source.y-py)/(source.th||1));
+     shade[v*3]=shade[v*3+1]=value;
+     shade[v*3+2]=value+Math.round((255-value)*.15);
+    }
     uv[v*2]=cube.uv[i*2]*(face<2?deep:across);
     uv[v*2+1]=cube.uv[i*2+1]*(face===2||face===3?deep:th);
    }
@@ -85,7 +106,7 @@ export function packTerrain(cube,blocks,outline,cull=false){
    f++;
   }
  }
- return {position,normal,uv,index,edges};
+ return {position,normal,uv,index,edges,shade};
 }
 
 // Keep nearby Trials meshes attached, a short return path warm, and defer

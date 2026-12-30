@@ -5,7 +5,7 @@ import {
   save, trials
 } from './game-state.js';
 import { createRunnerMotion, followDistance, zoom } from './third-person.js';
-import { cloudBank, impactPool, skyTexture, cascade, contactShadow, basinSurface } from './world-effects.js';
+import { cloudBank, impactPool, skyTexture, cascade, contactShadow, basinSurface, bakeLampLight } from './world-effects.js';
 import { PROFILE } from './physics.js';
 import { atmosphereSky } from './sky-atmosphere.js';
 import { ambientParticles } from './ambient-particles.js';
@@ -68,7 +68,9 @@ const scene=new THREE.Scene();{const k=document.createElement('canvas');k.width=
 const cam=new THREE.PerspectiveCamera(S.fov,1,.1,300);
 const hemisphere=new THREE.HemisphereLight(0xdfefff,0x586474,.76);
 scene.add(hemisphere);
-const sun=new THREE.DirectionalLight(0xffffff,.66);sun.position.set(20,40,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+// A lower sun separates the two vertical faces while keeping the route tops bright.
+const sunOffset=new THREE.Vector3(31,36,16);
+const sun=new THREE.DirectionalLight(0xffffff,.66);sun.position.copy(sunOffset);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
 sun.shadow.normalBias=.025;sun.shadow.bias=-.0001;
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,far:150});scene.add(sun,sun.target);
 // Keep our own sleeve and hand. Bake the Java empty-hand resting transform once.
@@ -141,21 +143,47 @@ function drawAtmosphere(dt,active,p){
  vista.follow(cam,quality);
  particles.update(cam,dt,shownCourse,moving,quality);
  falls.update(dt,moving);
- footprint(p,!low&&active&&p&&player.visible&&PS.ground?PS.on:null);
+ const visible=!low&&active&&p&&player.visible;
+ footprint(visible?p:null,visible&&PS.ground?PS.on:null,visible?rt?.world:null);
 }
 function daylight(sky=0xdfefff,haze=0xffffff,ground=0x586474){
  const contrast=!lowGraphics()&&sky!==0xdfefff;
- hemisphere.intensity=contrast?.70:.76;
- sun.intensity=contrast?.76:.66;
+ hemisphere.intensity=contrast?.72:.77;
+ sun.intensity=contrast?.86:.76;
  const tint=new THREE.Color();
- hemisphere.color.setHex(0xdfefff).lerp(tint.setHex(sky),.21);
- hemisphere.groundColor.setHex(0x586474).lerp(tint.setHex(ground),.26);
- sun.color.setHex(0xffffff).lerp(tint.setHex(haze),.18);
+ hemisphere.color.setHex(0xd6e9ff).lerp(tint.setHex(sky),.25);
+ hemisphere.groundColor.setHex(0x727f99).lerp(tint.setHex(ground),.32);
+ sun.color.setHex(0xfff5e6).lerp(tint.setHex(haze),.27);
  cloudMat.color.setHex(0xffffff).lerp(tint,.4);
  cloudMat.opacity=.42;
+ if(contrast){
+  // Balance the existing key and fill once per palette. Keep route tops
+  // bright even when the surrounding scenery is lit by moonlight.
+  const dusk=(sky>>16)*3+((sky>>8)&255)*6+(sky&255)<850;
+  const warm=(haze>>16)-(haze&255)>24;
+  const fill=dusk?(warm?0x9aafff:0x80caff):warm?0xb0d6ff:0xc2edff;
+  const key=warm?(dusk?0xffbf80:0xffdeaa):dusk?0xc1faff:0xedfaff;
+  hemisphere.color.lerp(tint.setHex(fill),dusk?.32:.22);
+  hemisphere.groundColor.lerp(tint,dusk?.13:.08);
+  sun.color.lerp(tint.setHex(key),warm?.38:.6);
+  sun.intensity=dusk?.96:.90;
+  cloudMat.color.lerp(tint,.38);
+  cloudMat.opacity=dusk?.32:.46;
+ }
 }
 daylight();
 const geo=new THREE.BoxGeometry(1,1,1),edge=new THREE.LineBasicMaterial({color:0x10141a});
+// One shared height gradient for solid scenery. Keep lamps, gameplay blocks
+// and the runner on their original geometry.
+const sceneryCube=geo.clone();
+{
+ const position=sceneryCube.attributes.position,colors=[];
+ for(let i=0;i<position.count;i++){
+  if(position.getY(i)>0)colors.push(1.03,1.02,1);
+  else colors.push(.70,.76,.85);
+ }
+ sceneryCube.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+}
 const falls=cascade(THREE,scene,geo),footprint=contactShadow(THREE,scene);
 const paintBasin=basinSurface(THREE,scene,document);
 // The translucent runner and its optional wool share one instanced draw.
@@ -393,6 +421,11 @@ function skinMaterial(name){
  const {tile,color}=skinFor(name);
  return tintedSkin(tile,color);
 }
+function shadedSurface(material){
+ return assets.get('shade:'+material.uuid,()=>{
+  const m=material.clone();m.vertexColors=true;return m;
+ });
+}
 function surfaceFor(p){
  const m=terrainMaterial(p);
  if(m.userData?.floorSound)floors.set(p.sourcePlatform||p,m.userData.floorSound);
@@ -503,7 +536,10 @@ function updateDetail(enabled){
  if(backdrop)backdrop.dispose();
  if(circuit){backdrop=null;const c=shownCourse;shownCourse=null;trialSky(c);return}
  backdrop=shownCourse?campaignScene(shownCourse,plats):null;
- courseMeshes.forEach((mesh,i)=>mesh.material=surfaceFor(mesh.userData.sample||plats[i]));
+ courseMeshes.forEach((mesh,i)=>{
+  const m=surfaceFor(mesh.userData.sample||plats[i]);
+  mesh.material=mesh.userData.shaded?shadedSurface(m):m;
+ });
 }
 function landscapeFor(c){
  if(c===introCourse)return ['5db9da','ffe8b0','247b91','e2b271','674738','f27846','boards'];
@@ -538,7 +574,8 @@ function campaignScene(c,solids,detailed=S.scenery===true){
  if(S.quality==='high')vista.set(id,theme);
  daylight(hex(sky),hex(haze),hex(ground));
  scene.fog=new THREE.Fog(hex(haze),24,107);
- cloudMat.opacity=['duct','vault','spring','spire','drift','relay','keep','city','ruins','spore','orbit','watcher','obs-4'].includes(id)?0:.48;
+ if(['duct','vault','spring','spire','drift','relay','keep','city','ruins','spore','orbit','watcher','obs-4'].includes(id))cloudMat.opacity=0;
+ else if(low)cloudMat.opacity=.48;
  // Keep the sky and palette without building scenery, pixel textures or extra draw calls.
  if(!solids.length||!drill&&!detailed&&!mixed&&!obstacles&&!routeSkins[c.id]&&!['quay','beacon','duct','delta','spillway','spring','tunnel','skate','bell','corner'].includes(id))return {top:cmat(hex(deck)),side:cmat(hex(frame)),batches:[],dispose(){
   vista.clear();scene.background=baseSky;scene.fog=baseFog;daylight();
@@ -800,12 +837,13 @@ function campaignScene(c,solids,detailed=S.scenery===true){
  function finishScene(){
  const batches=[boxes,lights].map((items,k)=>{
   if(!items.length)return null;
-  const mesh=new THREE.InstancedMesh(geo,assets.get("scenery:"+k,()=>k?new THREE.MeshBasicMaterial():new THREE.MeshLambertMaterial()),items.length);
+  const mesh=new THREE.InstancedMesh(k?geo:sceneryCube,assets.get("scenery:"+k,()=>k?new THREE.MeshBasicMaterial():new THREE.MeshLambertMaterial({vertexColors:true})),items.length);
   const matrix=new THREE.Matrix4(),tint=new THREE.Color();
   items.forEach(([x,y,z,w,h,d,color],i)=>{
    mesh.setMatrixAt(i,matrix.makeScale(w,h,d).setPosition(x,y,z));
    mesh.setColorAt(i,tint.setHex(color));
   });
+  if(!k&&!low)bakeLampLight(THREE,mesh,boxes,lights);
   mesh.receiveShadow=!k;mesh.frustumCulled=false;scene.add(mesh);return mesh;
  }).filter(Boolean);
  const lowest=Math.min(lowestSolid,c.buildBounds?.y0??Infinity);
@@ -966,12 +1004,13 @@ function addTerrain(c,terrain){
   beam.position.set(p.x,p.y+3,p.z);scene.add(beam);world.push(beam);
  }
  const attr=(array,size)=>new THREE.BufferAttribute(array,size);
- for(const {material,blocks} of groupTerrain(terrain,surfaceFor)){
-  const data=packTerrain(unitCube,blocks,!pads,true);
+ for(const {material,blocks,contacts} of groupTerrain(terrain,surfaceFor,!pads&&!lowGraphics())){
+  const data=packTerrain(unitCube,blocks,!pads,true,contacts);
   const batch=new THREE.BufferGeometry();
   batch.setAttribute('position',attr(data.position,3));
   batch.setAttribute('normal',attr(data.normal,3));
   batch.setAttribute('uv',attr(data.uv,2));
+  if(data.shade)batch.setAttribute('color',new THREE.BufferAttribute(data.shade,3,true));
   batch.setIndex(attr(data.index,1));
   if(pads&&material===backdrop.top){
    const [,,,deck,rock]=obstacleThemes[c.id].palette;
@@ -982,7 +1021,8 @@ function addTerrain(c,terrain){
    }
    batch.setAttribute('color',attr(colors,3));
   }
-  const mesh=new THREE.Mesh(batch,material);mesh.userData.sample=blocks[0];
+  const mesh=new THREE.Mesh(batch,data.shade?shadedSurface(material):material);
+  mesh.userData.sample=blocks[0];mesh.userData.shaded=!!data.shade;
   mesh.receiveShadow=mesh.castShadow=true;
   if(data.edges){
    const lines=new THREE.BufferGeometry();
@@ -1063,6 +1103,6 @@ export {
   movementFeedback, movementSound, music, soundVolume, clearSounds, ov, plats, player, poseBuildingHand, reducedMotion, resetCameraRange,
   resetStride, resetSwing, routeA, routeDen, routeDx, routeDz, rt,
   runner, runnerMotion, scene, setThirdPerson, sfx, shouldPaint, showBuildTarget,
-  sun, swing, swingBreak, swingStart, tpv, trailView, updateDetail,
+  sun, sunOffset, swing, swingBreak, swingStart, tpv, trailView, updateDetail,
   woolMesh, woolOutline
 };

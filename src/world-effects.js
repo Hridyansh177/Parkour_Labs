@@ -1,4 +1,43 @@
 // Render-only effects. No moving camera, additional lights or collision boxes.
+// Bake reflected lamp colour into existing scenery instances at load time.
+// The unlit batch also includes paint, water glints and large neon facades.
+export function bakeLampLight(THREE,mesh,boxes,lights){
+ if(!boxes.length||!lights.length)return;
+ const emitters=lights.filter(([, , ,w,h,d])=>Math.min(w,h,d)>=.055&&Math.max(w,h,d)<=7);
+ if(!emitters.length)return;
+ const tint=new THREE.Color(),light=new THREE.Color();
+ // Sample evenly on dense skylines. Bound the work independently of map size.
+ const stride=Math.max(1,Math.ceil(boxes.length*emitters.length/32768));
+ for(let i=0;i<boxes.length;i++){
+  const [x,y,z,w,h,d,color]=boxes[i];
+  const span=Math.max(w,h,d);
+  if(span>10)continue;
+  let best=0,source=0;
+  for(let j=0;j<emitters.length;j+=stride){
+   const [lx,ly,lz,lw,lh,ld,rgb]=emitters[j];
+   const dx=Math.max(0,Math.abs(x-lx)-(w+lw)*.5);
+   if(dx>=2.5)continue;
+   const dz=Math.max(0,Math.abs(z-lz)-(d+ld)*.5);
+   if(dz>=2.5)continue;
+   const dy=Math.max(0,Math.abs(y-ly)-(h+lh)*.5);
+   const falloff=1-(dx*dx+dy*dy+dz*dz)/6.25;
+   if(falloff<=0)continue;
+   // Use the strongest source so rows of windows never stack to white.
+   const strength=falloff*falloff*Math.min(1,.45+lw*lh+lh*ld+ld*lw);
+   if(strength>best){best=strength;source=rgb}
+  }
+  if(!best)continue;
+  tint.setHex(color);
+  light.setHex(source);
+  // A large wall shares one colour. Limit its response to a small lamp.
+  const gain=.19*best/(1+.065*span*span);
+  tint.r+=gain*light.r*(1-tint.r);
+  tint.g+=gain*light.g*(1-tint.g);
+  tint.b+=gain*light.b*(1-tint.b);
+  mesh.setColorAt(i,tint);
+ }
+}
+
 // Fade by depth on the way down and by time on return. Never delay input.
 export function fallTransition(layer){
  let opacity=0,tint;
@@ -180,21 +219,57 @@ export function cloudBank(THREE,scene){
  }};
 }
 
-// Clip the footprint to the supporting block. No raycasts or shadow textures.
+// One reusable soft footprint. Probe only the short column below airborne feet.
 export function contactShadow(THREE,scene){
- let mesh;
- return (p,support)=>{
+ let mesh,map,lastWorld,below,nextProbe=0;
+ const bounds={},pieces=[],reach=2.1;
+ return (p,support,world)=>{
   if(mesh)mesh.visible=false;
-  if(!support||Math.abs(p.y-support.y)>.07)return;
-  const left=Math.max(p.x-.32,support.x-support.w/2),right=Math.min(p.x+.32,support.x+support.w/2);
-  const back=Math.max(p.z-.26,support.z-support.d/2),front=Math.min(p.z+.26,support.z+support.d/2);
+  if(!p||support||!world?.query){
+   below=lastWorld=null;nextProbe=0;
+   if(!p||!support)return;
+  }else{
+   const now=performance.now();
+   if(world!==lastWorld||now>=nextProbe){
+    lastWorld=world;nextProbe=now+50;below=null;
+    bounds.minX=p.x-.001;bounds.maxX=p.x+.001;
+    bounds.minZ=p.z-.001;bounds.maxZ=p.z+.001;
+    bounds.minY=p.y-reach;bounds.maxY=p.y+.05;
+    pieces.length=0;
+    for(const piece of world.query(bounds,pieces)){
+     const s=piece.src;
+     if(s&&s.y<=bounds.maxY&&s.y>bounds.minY&&(!below||s.y>below.y)
+        &&Math.abs(s.x-p.x)<=s.w/2&&Math.abs(s.z-p.z)<=s.d/2)below=s;
+    }
+    pieces.length=0;
+   }
+   support=below;
+  }
+  if(!support)return;
+  support=support.landing||support.sourcePlatform||support;
+  const height=p.y-support.y;
+  if(height<-.07||height>=reach)return;
+  const fade=Math.max(0,height)/reach,rx=.48+.16*fade,rz=.39+.16*fade;
+  const left=Math.max(p.x-rx,support.x-support.w/2),right=Math.min(p.x+rx,support.x+support.w/2);
+  const back=Math.max(p.z-rz,support.z-support.d/2),front=Math.min(p.z+rz,support.z+support.d/2);
   if(!(right>left&&front>back))return;
   if(!mesh){
+   const pixels=new Uint8Array(32*32*4).fill(255);
+   for(let i=0;i<1024;i++){
+    const x=(i%32-15.5)/16,z=((i>>5)-15.5)/16;
+    pixels[i*4+3]=Math.round(255*Math.max(0,1-x*x-z*z)**2);
+   }
+   map=new THREE.DataTexture(pixels,32,32);
+   map.magFilter=map.minFilter=THREE.LinearFilter;map.needsUpdate=true;
    mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({
-    color:0x142032,transparent:true,opacity:.23,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
+    map,color:0x10192a,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
    }));
    mesh.rotation.x=-Math.PI/2;scene.add(mesh);
   }
+  // Crop the texture with the plane so the shadow stays centered on the feet.
+  map.repeat.set((right-left)/(2*rx),(front-back)/(2*rz));
+  map.offset.set((left-p.x+rx)/(2*rx),(p.z+rz-front)/(2*rz));
+  mesh.material.opacity=.5*(1-fade);
   mesh.scale.set(right-left,front-back,1);
   mesh.position.set((left+right)/2,support.y+.003,(back+front)/2);
   mesh.visible=true;

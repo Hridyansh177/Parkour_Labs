@@ -13,8 +13,15 @@ export function atmosphereSky(THREE,document,sky,haze,ground){
  const gradient=ctx.createLinearGradient(0,0,0,height);
  gradient.addColorStop(0,night?'#090e22':'#294d8a');
  gradient.addColorStop(.22,'#'+sky);
- gradient.addColorStop(.32,'#'+sky);
- gradient.addColorStop(.48,'#'+haze);
+ gradient.addColorStop(night?.355:.33,'#'+sky);
+ // A blue-violet transition keeps the twilight sky from turning grey
+ // halfway between a deep blue zenith and an orange horizon.
+ if(warm){
+  const bridge=night?0x795072:0xfba793;
+  const channel=shift=>Math.round(((top>>shift)&255)*.32+((rim>>shift)&255)*.28+((bridge>>shift)&255)*.40);
+  gradient.addColorStop(.41,`rgb(${channel(16)},${channel(8)},${channel(0)})`);
+ }
+ gradient.addColorStop(.485,'#'+haze);
  gradient.addColorStop(.52,'#'+haze);
  gradient.addColorStop(.74,'#'+ground);
  gradient.addColorStop(1,'#'+ground);
@@ -23,16 +30,22 @@ export function atmosphereSky(THREE,document,sky,haze,ground){
 
  // Keep the glow away from the seam and the horizon itself fog-coloured.
  const x=Math.round(width/2+(rand()>.5?1:-1)*(32+rand()*28));
- ctx.save();
- ctx.translate(x,104);
- ctx.scale(1,1/6);
- const glow=ctx.createRadialGradient(0,0,0,0,0,108);
- glow.addColorStop(0,warm?'#ffdb91a8':night?'#83fce240':'#fffde275');
- glow.addColorStop(.5,warm?'#ff876449':'#88d5ff21');
- glow.addColorStop(1,'#ffbe8700');
- ctx.fillStyle=glow;
- ctx.fillRect(-108,-108,216,216);
- ctx.restore();
+ // Bake both the broad sky light and its brighter centre into the cached
+ // panorama. Both lobes end before the repeating texture boundary.
+ function halo(y,rx,ry,color,alpha){
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(rx,ry);
+  const glow=ctx.createRadialGradient(0,0,0,0,0,1);
+  glow.addColorStop(0,color+alpha);
+  glow.addColorStop(1,color+'00');
+  ctx.fillStyle=glow;
+  ctx.fillRect(-1,-1,2,2);
+  ctx.restore();
+ }
+ halo(99,158,26,warm?'#ffab63':night?'#74b6ff':'#b0efff',warm?'84':'54');
+ halo(110,68,15,warm?'#ffe296':night?'#8fffea':'#fffde2',night?'81':'bc');
+ halo(110,17,8,warm?'#fffbd9':'#efffff',night?'80':'dc');
  if(warm){
   // Thin steps of light in the sunset, above the fog and distant terrain.
   for(let i=0;i<11;i++){
