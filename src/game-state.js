@@ -45,7 +45,7 @@ if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(lo
 }
 // dev-only:end
 let generateRemix,remixId,mixedId,obstacleLayout,compileMixed,classicThemes,themeForSeed,mixedScenery;
-let trials=[],trialRun,createCourse,checkpoint,courseData,practiceRows,createPractice;
+let trials=[],trialRun,createCourse,checkpoint,courseData,practiceRows,createPractice,createMillrace,millraceRows;
 let obstacleThemes,obstacleScenery,OBSTACLE_COURSES=[];
 let openLobby,trialsHome,remixHome,remixScenery,courseHome;
 const modeImports={
@@ -55,7 +55,7 @@ const modeImports={
   openLobby=lobby.openLobby;
  },
  trials:async()=>{
-  [{courses:trials,createRace:trialRun,createCourse,checkpoint,courseData,practiceRows,createPractice},{trialsHome}]=await Promise.all([import('./mcc28.js'),import('./trials-menu.js')]);
+  [{courses:trials,createRace:trialRun,createCourse,checkpoint,courseData,practiceRows,createPractice},{trialsHome},{createMillrace,millraceRows}]=await Promise.all([import('./mcc28.js'),import('./trials-menu.js'),import('./millrace.js')]);
  },
  remix:async()=>{
   [{generateClassic:generateRemix,classicId:remixId},{mixedId,obstacleLayout,compileMixed},{classicThemes,themeForSeed,mixedScenery},{remixHome,remixScenery}]=await Promise.all([
@@ -242,7 +242,7 @@ function resetProgress(){
 }
 
 export {
-  trialsHome, remixHome, remixScenery, courseHome,
+  trialsHome, createMillrace, millraceRows, remixHome, remixScenery, courseHome,
   B, BUILD, CHAPTERS, COURSES, CUSTOM, DEV, DEV_COURSES,
   G, L, MAT, OBSTACLE_COURSES, PLAYTEST, PR, PRACTICE,
   PS, QS, REMIX, S, TICK, TM, bestKey,

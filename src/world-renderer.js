@@ -864,8 +864,8 @@ function detailMaterial(){
  return assets.get('blocks:atlas',()=>createBlockAtlas(THREE,document));
 }
 function loadCircuit(shared){
- const map=circuit=shared||createCourse();
- rt=map.rt;plats=[checkpoint(G.trial.cp)];
+ const map=circuit=shared||(G.trial.createCourse||createCourse)();
+ rt=map.rt;plats=[(G.trial.checkpoint||checkpoint)(G.trial.cp)];
  trialSky(trials[0]);
  // Tile geometry has individual bounds, but all tiles use these same materials.
  const solid=detailMaterial();
@@ -974,8 +974,8 @@ function disposeWorld(){
 function load(c,shared,raceCourse){
  // Challenges on the same continuous map share tile data. beginCourse resets
  // the runner and race separately, and near() selects the new collision tiles.
- if(!shared&&circuit&&trials.includes(c)){
-  circuit.beat=0;plats=[checkpoint(G.trial.cp)];
+ if(!shared&&circuit&&trials.includes(c)&&!!circuit.millrace===!!G.trial.millrace){
+  circuit.beat=0;plats=[(G.trial.checkpoint||checkpoint)(G.trial.cp)];
   circuit.near(plats[0]);circuit.showRhythm(G.trial.cp,plats[0]);
   return;
  }

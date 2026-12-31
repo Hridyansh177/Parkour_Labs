@@ -84,7 +84,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d
   }
  }
  if(trailView.enabled)trailView.draw(now,p,active&&player.visible&&(G.run||G.online),PS.pose==='swim'?.6:PS.pose==='crouch'?1.5:1.8);
- const immersed=active&&circuit&&(tpv||PS.medium==='pool')&&circuit.rt.world.tiles.some(t=>t.effects.some(b=>b.type==='pool'&&
+ const immersed=active&&circuit&&(tpv||PS.medium==='pool')&&circuit.rt.world.tiles?.some(t=>t.effects.some(b=>b.type==='pool'&&
   Math.abs(cam.position.x-b.x)<b.w/2&&Math.abs(cam.position.z-b.z)<b.d/2&&cam.position.y<b.y&&cam.position.y>=b.y-b.th));
  const waterScale=immersed?view.waterScale:1;
  const tf=view.fov*waterScale;

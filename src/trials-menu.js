@@ -118,7 +118,7 @@ export function trialsHome({best,courseData,leave,preview,still}){
  <div id="feature"><div class="brief">
   <div class="courseMeta">${glyph('clock')} 15:00 <i></i> Best ${best??'—'} / 90</div>
   <h2>Parkour Trials</h2>
-  <p>Race through five stages of MCC 28. Take the bonus paths for medals and finish before time runs out.</p>
+  <p>Race through five stages in 15 minutes. Take the bonus paths for medals and finish before time runs out.</p>
   <div class="launchCourse"><button class="pri" id="runTrials">${glyph('play')} Start trials</button>
    <button id="practiceTrials">${glyph('flag')} Practice</button></div>
  </div></div><button id="seaMotion" title="Pause scenery" aria-label="Pause scenery"></button></section>
@@ -133,5 +133,5 @@ export function trialsHome({best,courseData,leave,preview,still}){
    <p>Press <kbd>${leave}</kbd> to leave a bonus path or switch endings. At zero, you keep your points and lose the multiplier.</p>
   </article>
  </section>
- <small class="trialCredit">MCC 28 · Parkour Warrior by Lighted Technology · v2.0.0</small>`;
+ <small class="trialCredit">Map by <a style="color:inherit" href="https://github.com/LightedTechnology/Parkour-Warrior-28" target="_blank" rel="noopener noreferrer">Lighted Technology</a> &middot; v2.0.0</small>`;
 }

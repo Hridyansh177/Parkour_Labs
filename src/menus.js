@@ -6,7 +6,7 @@ import {
   REMIX, S, TICK, bestKey, byId, classicThemes, consumeRecovery,
   courseData, courseGoal, createPractice, findUI, fmt, generateRemix, kn,
   listFor, medalNames, medalOf, mixedId, modeImports, mouseChoices,
-  trialsHome, remixScenery, remixHome, courseHome,
+  trialsHome, createMillrace, millraceRows, remixScenery, remixHome, courseHome,
   obstacleLayout, obstacleThemes, openLobby, practiceRows, remixId, resetBindings, resetProgress,
   resetTiming, save, sprintControl, stopPlay, themeForSeed, toast, trials,
   utcDay
@@ -361,7 +361,7 @@ function circuitPreview(){
   branches.push(line([i,i+1,i+2,i+3],'#d97633'));
  }
  main.push(100,101);
- return `<svg viewBox="0 0 560 250" aria-label="MCC 28 route and five bonus branches">${branches.join('')}${line(main,'#235447')}${['e','m','h'].map(k=>line([101,'e1'+k,'e'+k+'f'],'#235447')).join('')}${Object.values(courseData.markers).map(p=>{const [x,y]=xy(p);return `<circle cx="${x}" cy="${y}" r="4" stroke="#204239" stroke-width="2" fill="#fff2b7"/>`}).join('')}</svg>`;
+ return `<svg viewBox="0 0 560 250" aria-label="Parkour Trials route and five bonus branches">${branches.join('')}${line(main,'#235447')}${['e','m','h'].map(k=>line([101,'e1'+k,'e'+k+'f'],'#235447')).join('')}${Object.values(courseData.markers).map(p=>{const [x,y]=xy(p);return `<circle cx="${x}" cy="${y}" r="4" stroke="#204239" stroke-width="2" fill="#fff2b7"/>`}).join('')}</svg>`;
 }
 function trialMenu(){
  const best=L.get('pl_mcc28',{}).score;
@@ -372,30 +372,50 @@ function trialMenu(){
  bindSceneMotion();
  ov.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>menu(e.dataset.tab));
  ov.querySelector('#runTrials').onclick=()=>start(0);
- ov.querySelector('#practiceTrials').onclick=practiceMenu;
+ ov.querySelector('#practiceTrials').onclick=()=>practiceMenu('mcc');
  ov.querySelector('#trialControls').onclick=()=>controlsPanel(menu);
  ov.querySelector('#trialSettings').onclick=()=>settings(menu);
 }
-function practiceMenu(){
+function practiceMenu(source){
+ const active=G.trial?.practice?G.trial:null;
+ const cloud=source==='cloud'||(source!=='mcc'&&active?.millrace);
+ const rows=cloud?millraceRows:practiceRows;
+ const filters=['All',...rows.filter((_,i)=>i<10&&i%2===0).map(row=>row.label.split(' · ')[0]),'Endings'];
+ const group=leg=>Math.min(6,1+Math.floor(leg/2));
+ const selected=active&&!!active.millrace===!!cloud?group(active.leg):0;
  stopPlay(true);
  G.paused=true;hud.style.display='none';
  if(document.pointerLockElement)document.exitPointerLock();
  ov.style.display='flex';
- ov.innerHTML=`<div class="pn wide"><header class="mast"><h2>Trials practice</h2><button id="backTrials">Back to Trials</button></header>
+ ov.innerHTML=`<div class="pn wide"><header class="mast"><h2>${cloud?'Cloudcatcher':'Parkour Trials'} practice</h2><button id="backTrials">Back to Trials</button></header>
  <p>Choose a challenge. Unlimited retries, no timer or medals. Your records stay unchanged.</p>
- <div>${practiceRows.map((row,leg)=>`<div class="drills"><b>${row.label}</b>${row.ids.map((id,i)=>
-  `<button data-drill="${id}"><small>${leg<10&&leg%2?medalNames[i+1]:'0'+(i+1)}</small>${courseData.names[id]}</button>`).join('')}</div>`).join('')}</div></div>`;
+ <div class="tabs" role="group" aria-label="Stage">${filters.map((label,i)=>`<button data-stage="${i}">${label}</button>`).join('')}</div>
+ <div>${rows.map((row,leg)=>{
+  const drills=cloud?row.drills:row.ids.map(id=>({id,name:courseData.names[id]}));
+  return `<div class="drills" data-group="${group(leg)}"><b>${cloud&&leg===12?'Storm Crown · Hard':row.label}</b>${drills.map(({id,name},i)=>
+   `<button data-drill="${id}"><small>${leg<10&&leg%2?medalNames[i+1]:'0'+(i+1)}</small>${name}</button>`).join('')}</div>`;
+ }).join('')}</div></div>`;
+ const buttons=ov.querySelectorAll('[data-stage]'),groups=ov.querySelectorAll('[data-group]');
+ function filter(stage){
+  for(const b of buttons){
+   const on=+b.dataset.stage===stage;
+   b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+  }
+  for(const row of groups)row.style.display=stage&&+row.dataset.group!==stage?'none':'';
+ }
+ buttons.forEach(b=>b.onclick=()=>filter(+b.dataset.stage));
+ filter(selected);
  ov.querySelector('#backTrials').onclick=()=>menu('trials');
  ov.querySelectorAll('[data-drill]').forEach(b=>b.onclick=()=>startPractice(b.dataset.drill));
- const current=G.trial?.practice&&ov.querySelector('[data-drill="'+G.trial.cp+'"]');
+ const current=active&&ov.querySelector('[data-drill="'+(active.drill||active.cp)+'"]');
  if(current)current.scrollIntoView({block:'center'});else ov.scrollTop=0;
 }
 function startPractice(id){
- const practice=createPractice(id),idx=practice.leg;
+ const practice=String(id).startsWith('mill-')?createMillrace(id):createPractice(id),idx=practice.leg;
  beginCourse(trials[idx],{list:trials,idx,practice});
 }
 function retryPractice(){
- G.trial=createPractice(G.trial.cp);G.falls=0;G.done=G.run=false;
+ G.trial=G.trial.drill?createMillrace(G.trial.drill):createPractice(G.trial.cp);G.falls=0;G.done=G.run=false;
  circuit.beat=0;resetTiming();respawn(false);
  hud.style.display='flex';resume();
 }

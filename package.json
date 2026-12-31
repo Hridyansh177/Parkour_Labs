@@ -16,7 +16,7 @@
     "test:blocks": "node tests/block-skins-tests.js && node tests/block-library-tests.js && node tests/block-models-tests.js && node tests/block-props-tests.js && node tests/editor-skins-tests.js && node tests/block-render-tests.js",
     "test:resources": "node tests/third-person-tests.js && node tests/round-resources-tests.js && npm run test:blocks && node tests/campaign-scenery-tests.js",
     "test:launch": "node tests/sound-effects-tests.js && node tests/intro-course-tests.js && node tests/sprint-control-tests.js && node tests/run-book-tests.js && node tests/launch-tests.js && node tests/board-tests.js && node tests/launch-ui-tests.js && node tests/menu-credit-tests.js",
-    "test:trials": "node tests/trials-tests.js && node tests/mcc28-tests.js && node tests/trials-route-tests.js",
+    "test:trials": "node tests/millrace-tests.js && node tests/trials-tests.js && node tests/mcc28-tests.js && node tests/trials-route-tests.js",
     "probes": "node tests/technique-probes.js",
     "trace": "node tools/client-trace.js",
     "hardness": "node tools/hardness-report.js",

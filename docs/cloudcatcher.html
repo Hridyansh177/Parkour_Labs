@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cloudcatcher • Parkour Trials course plan</title>
+<style>
+*{box-sizing:border-box}body{background:#091d20;color:#fff6dd;font:16px/1.5 system-ui;margin:0 auto;max-width:1300px;padding:24px 4% 70px}header,nav,.top,.row,.summary{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid #34514e;padding-bottom:18px}header small{margin-left:auto}
+small,label,em,.num,.summary{font:700 13px/1.5 Consolas,monospace;color:#9de5c3}h1,h2,h3,p{margin:0}h1{font-size:clamp(38px,5vw,66px);letter-spacing:-.05em;line-height:1.1;margin:24px 0 10px}
+p{color:#bad4ce}button,select{color:inherit;font:inherit;background:#173735;border:1px solid #365653;border-radius:4px;padding:9px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#ffcf5a}button[aria-pressed=true]{background:#ffcf5a;color:#102322;font-weight:750}
+nav{margin:24px 0 15px;gap:6px}nav button{flex:1;white-space:nowrap;font-size:14px}
+main{display:grid;grid-template-columns:39% 1fr;gap:26px;align-items:start}
+svg{width:100%;display:block;border-radius:6px}svg text{font:bold 12px Consolas,monospace;fill:#fff8df;paint-order:stroke;stroke:#092022;stroke-width:4px}
+svg g[data-i]{cursor:pointer}svg .spot{fill:#0b272c;stroke:#a3eddb;stroke-width:2}svg .selected .spot,svg g[data-i]:hover .spot{fill:#ffcf5a;stroke:white}svg .selected .number,svg g[data-i]:hover .number{fill:#0d2427;stroke:none}
+h2{font-size:29px;letter-spacing:-.04em}h3{font-size:16px;color:#90e9e4;margin:16px 0 4px}.bonus{color:#ffcf76}
+.top{justify-content:space-between}.row{align-items:baseline;border-top:1px solid #28443f;padding:8px 0;display:grid;grid-template-columns:40px 1fr 36px;gap:9px}.row p{font-size:14px}.row b{font-size:16px}.row em{text-align:right;color:#d0e3dc}
+.rhythm{font-size:11px;color:#ffb58c;letter-spacing:.05em;margin-left:8px;white-space:nowrap}
+aside p{font-size:13px;margin:10px 0}.summary{margin-top:20px;background:#1b3935;padding:15px;border-left:4px solid #ffcf5a;justify-content:space-between}.summary strong{font-size:18px;color:#ffcf5a}
+section{margin-top:28px;border-top:1px solid #3a5953;padding-top:20px}form{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:18px}select{display:block;margin-top:4px;width:100%;color:#fff7de}
+details{border-top:1px solid #38554f;margin-top:18px;padding-top:12px}summary{font-weight:700;cursor:pointer}li{margin:9px 0;color:#c7ded5}a{color:#ffcf5a}
+@media(max-width:930px){main{grid-template-columns:1fr}aside{max-width:390px;margin:auto}form{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:550px){form{grid-template-columns:1fr 1fr}header small{margin-left:0}nav button{flex-basis:30%}}
+</style>
+<header><img src="../icon.svg" alt="" width="38"><img src="../wordmark.svg" alt="Parkour Lab" width="184"><small>PARKOUR TRIALS / DESIGN REVIEW</small></header>
+<h1>Cloudcatcher</h1>
+<p>Follow the water uphill, from the mill that uses it to the crown that catches it. Five forks, 37 challenges and 15 minutes to choose your line.</p>
+<nav aria-label="Inspect a stage"></nav>
+<main><aside>
+<svg viewBox="0 0 400 555" role="img" aria-label="Concept map from the mill at the bottom to three summit endings. Gold spurs are optional return loops.">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#32679b"/><stop offset=".25" stop-color="#ffdaa0"/><stop offset=".6" stop-color="#568d89"/><stop offset="1" stop-color="#1a5156"/></linearGradient>
+<g id="tree" fill="#123e39"><path d="M-2 0v-6h-6v-5h3v-6h3v-6h4v6h3v6h3v5H2v6z"/></g>
+<g id="grove"><use href="#tree"/><use href="#tree" x="13" y="5"/><use href="#tree" x="24" y="-7"/></g>
+</defs>
+<rect width="400" height="555" fill="url(#sky)"/>
+<path fill="#ffe7a4" d="M168 12h64v65h-64z"/><path fill="#fff5cd" d="M175 19h50v51h-50zM0 44h34V34h34v13h27v8H0zM290 34h31V21h49v11h30v12H290z"/>
+<path fill="#657387" d="M0 133h35v-25h35V77h38v35h40v60h120v-61h41V72h34v25h24v45h33v240H0z"/>
+<path fill="#21444d" d="M0 325h41v-94h52v-69h44V90h35V53h57v37h34v55h34v60h42v54h61v296H0z"/>
+<path fill="#467373" d="M58 304V200h62v-63h33V89h94v63h50v92h66v92z"/>
+<path fill="#b4e0da" d="M36 230h46v-23h38v-45h38v-23h64v17h65v41h46v33h-43v-12h-45v13h-76v-18h-40v29H36z"/>
+<path fill="#579aba" d="M52 230h90v-13h43v13h93v18H97v13H52z"/>
+<path fill="#335763" d="M0 258h92v29h75v12h83v-41h92v31h58v153H0z"/>
+<path fill="#377056" d="M0 362h71v-17h66v27h70v-6h85v-20h108v209H0z"/>
+<path fill="#1c5141" d="M0 402h90v9h67v28h73v-23h94v-34h76v173H0z"/>
+<path d="M202 77v105h-44v42h69v38h-47v89h51v55h-63v65h35v84" fill="none" stroke="#52bed0" stroke-width="20"/>
+<path d="M204 82v98m-21 89v78m-11 68v54m36 12v70" stroke="#bcf6e4" stroke-width="5"/>
+<g fill="#d99c5d"><path d="M152 80h96v14h-96zM182 68h36v18h-36zM183 48h7v14h7V42h7v20h7V48h7v23h-35z"/>
+<path d="M62 312h269v10H62zM143 322h10v43h-10zM242 322h10v43h-10z"/>
+<path d="M234 458h51v47h-51z"/><path fill="#bb5941" d="M224 458v-9h10v-8h13v-8h24v8h12v8h12v9z"/>
+<path fill="#ffe9a8" d="M245 469h9v15h-9zM265 469h9v15h-9z"/></g>
+<g stroke="#a5663d" stroke-width="6" fill="none"><circle cx="224" cy="491" r="20"/><path d="M224 471v40m-20-20h40m-35-15 30 30m-30 0 30-30"/></g>
+<use href="#grove" x="58" y="398"/><use href="#grove" x="286" y="413"/><use href="#grove" x="25" y="493"/><use href="#grove" x="329" y="470"/>
+<path fill="#123d36" d="M0 494h44v22h46v13h77v26H0zM400 485h-53v22h-39v30h-77v18h169z"/>
+<g fill="none" stroke-linejoin="round">
+<path id="route" d="M140 490L98 447 245 400 286 363 128 307 108 268 262 230 285 191 134 152 153 112 200 92" stroke="#102a31" stroke-width="9"/>
+<path d="M140 490L98 447 245 400 286 363 128 307 108 268 262 230 285 191 134 152 153 112 200 92" stroke="#88ffff" stroke-width="4"/>
+<path d="M140 490H74v-45h-40v-34h45M245 400h80v-60h41v-30h-28M128 307H43v-33h26v-32H31M262 230h91v-36h22v-48h-36M134 152H48v-44h26V79H30" stroke="#ffce57" stroke-dasharray="7 4" stroke-width="4"/>
+<path d="M200 92L119 47M200 92V45M200 92L281 47" stroke="#fff5d4" stroke-width="4"/></g>
+<g fill="#ffce57"><path d="M73 405h12v12H73zM332 304h12v12h-12zM25 236h12v12H25zM333 140h12v12h-12zM24 73h12v12H24z"/></g>
+<text x="101" y="39">×1.25</text><text x="188" y="35">×1.5</text><text x="276" y="39">×2</text>
+<g id="nodes"></g>
+<text x="14" y="541" style="fill:#88ffff">━━ Main climb</text><text x="239" y="541" style="fill:#ffce57">┄┄ Bonus path</text>
+</svg>
+<p>Schematic route. Distances vary. Each numbered junction offers a side trip before the main climb. The gold square returns you to that junction.</p>
+</aside>
+<div id="stage" aria-live="polite"></div></main>
+<section><h2>Plan a run</h2>
+<p>Pick the last medal to pursue at each fork. Clean estimates include 12 seconds for transitions. The spare time covers falls, decisions and detours.</p>
+<form id="choices"></form><div class="summary" id="score" role="status"></div>
+</section>
+<details open><summary>Rules that stay the same</summary>
+<ul><li>Jump onto either route. Stone gives one point per main challenge. Bronze, Silver and Gold add 1, 2 and 3. Each pays once. Earning Gold returns you to the fork. Leave early with Q by default to keep banked medals.</li>
+<li>Falls return you to the current checkpoint facing your next move. On a bonus route that means the last earned medal, or the branch start before Bronze. Re-entering after leaving starts at the branch entrance. Repeated medals do not pay again.</li>
+<li>Switch endings freely with the leave control. Each ending remembers its own checkpoint. Only a completed ending multiplies your score. At 15:00 the run closes with the base score. Practice can start at any of the 37 challenges.</li>
+<li>Plan ahead at the forks. With 15 Stone and 15 bonus points, Easy gives 37.5 and Hard gives 60. Timing out with those medals gives 30. Collecting 12 more bonus points along the way brings Easy to 52.5.</li></ul></details>
+<details><summary>Build notes and acceptance checks</summary>
+<ul>
+<li><b>Original layout.</b> Start beside a broken waterwheel. Climb a folded hillside with a visible water channel. End above the clouds. Author new geometry, block recipes, diagrams, names, timing patterns and landmark art from scratch. No imported layout, map extract, transformation, or copied template. Water outside marked play surfaces is decoration. The wheel and sails are stationary.</li>
+<li><b>One continuous route.</b> Sketch fork centres in (x, y, z) blocks at (0, 0, 0), (45, 6, 88), (−20, 14, 178), (54, 19, 270), (−25, 24, 365). Place the summit selector near (8, 34, 470). These are planning anchors. Bend the paths around retaining walls to make room for each challenge. Reserve the outside left, right, left, right, left for the bonus spurs. Use a short approach between the last Stone and the selector. Let the summit crown appear in the distance as a simple silhouette.</li>
+<li><b>Navigation.</b> From each fork show the first two landings in both lanes. Cyan chevrons mean forward. Gold diamonds mean bonus. Put one, two or three white bars over ending entrances. Put a dry reset pad before each timing sequence. Every checkpoint must work from rest. Derive facing from the next takeoff, including retries before the first branch checkpoint. Keep the same six-block spherical triggers, including airborne detection. Space centres at least 14 blocks apart and isolate them from unrelated arcs. Place each award centre beyond the last real obstacle, with a continuous runout so the radius cannot pay before the move.</li>
+<li><b>Movement.</b> Keep the current physics, hitboxes and 20 Hz clock. Start with broad two-block catches on main paths, mostly 1–2 block clear gaps and at most one block of rise per ordinary jump. Reserve thin catches, tight wraps and chained turns for bonus and harder endings. Budget sprint setup space. Slime launches must work from a marked drop. Keep all intentional descents comfortably above the 16-block fall cutoff. No required manual gate interaction. Do not add launch boosts, invisible barriers or special grip.</li>
+<li><b>Rhythm.</b> Keep 17 prebuilt animated groups plus one advancing wave. Mill Silver uses one two-state group at 41 ticks per state. Canal Bronze uses three two-state groups at 21 ticks. Canal Main 2 uses three four-state groups at 34 ticks. Reservoir Silver uses four four-state groups at 34 ticks. Skyworks Bronze uses one two-state group at 21 ticks. Hard 2 uses five two-state groups at 21 ticks. Stagger groups by seven ticks. Skyworks Main 1 advances a wave every three ticks, each row present for 39 ticks and gone for 15. Keep countdowns, current and next outlines and continuous phase through falls. Derive all warnings from the new local axes.</li>
+<li><b>Fairness.</b> Test the outer edge of every ladder, slime launch, wall and roof for skips. At the summit use separated basins, solid fins and a turn after the final climb. No direct line from one ending to another finish. Keep a visible landing around every corner. Do not allow respawns to start inside a closing element.</li>
+<li><b>Performance.</b> Reuse 16-block tiles and the current collision neighbourhood, instancing, pooled materials and quality limits. Share immutable data only. Keep race state per player. Use baked silhouettes for distant stages. Compare load time, peak memory, frame-time percentiles and draw counts against the current game on the same hardware at forks, timed sections and eight-player races before acceptance.</li>
+<li><b>Migration.</b> Preserve medal and leave logic, practice, multiplayer, progression and cosmetics. Use a fresh map version for saved scores, replays, race rules and server validation. Archive legacy achievements without treating old scores as new clears. Replace coordinate-specific animation logic and old diagrams, HUD strings and media. Audit the shipped manifest, server and public copies. Keep historical rights issues separate.</li>
+<li><b>Approval sequence.</b> First review the concept. Then prototype one full Millrace fork, one timed transfer and the ending selector. Confirm readability and difficulty before authoring the remaining routes individually. Validate each from spawn, checkpoint, practice and multiplayer, including timeout and rejoin. All distances and times are provisional.</li>
+</ul></details>
+<script>
+const stages=[
+['Millrace','Millrace','Take a left for the beams or follow the current upstream. The opening teaches a turn, a climb and when to stop sprinting.',[
+['Loose Cargo',10,'Cross two broad log rafts, cut left around a mooring post and sprint from a striped plank to a barge.'],
+['Missing Paddle',12,'Enter a gap in the still waterwheel. Climb alternating spokes, walk across the axle and exit through the rim.'],
+['Raceway',13,'Jump between paddle tips over the open flume and climb the ladder to the roof.'],
+['Ropewalk',10,'Cross three narrow beams, changing lanes twice around bundled flour sacks.'],
+['Balance Arm',14,'Climb onto a counterweight. Swap beams during the long pulse, then use two descending precision steps.',1],
+['Outboard Bearing',18,'Wrap around a single post onto an exposed bearing and redirect diagonally into the return arch.']]],
+['Orchards','Hanging Orchards','A roof opens onto terraces of fruit trees. Take the right trellis for bonus medals. The central route rewards controlling height.',[
+['Orchard Rows',11,'Weave through trellises, step down through a gap in the first row and jump uphill through the next opening.'],
+['Irrigation Locks',13,'Thread a fixed open sluice sideways, then jump between hatches on opposite banks.'],
+['Spill Basket',16,'Look down through a cutout, drop onto slime and steer the rebound onto a wide balcony. Exit over staggered stone lips.'],
+['Fruit Crates',12,'Link diagonal crate tops around a trunk. The shortest line changes direction halfway through.'],
+['Glasshouse Eaves',17,'Alternate exposed ledges and recessed sills. Step out around the glass and jump back to the narrow sill.'],
+['Graft Line',23,'Curve around a greenhouse corner to catch a side ladder. Step off onto one trellis cap facing the arch.']]],
+['Canal','Hanging Canal','Cross a copper aqueduct high above a gorge. The left maintenance span challenges players who can turn in the air.',[
+['Split Current',13,'Swap canal rims at the overflow, bank around the outer lip and jump back across the water from the far rim.'],
+['Outside Bend',15,'Follow three shifting plates around a pier. Turn a quarter circle from a stable ledge to catch the ladder.',1],
+['Suspended Trough',16,'Descend into the empty trough, bank along stair lips, then use short head-hit jumps under two braces to escape.'],
+['Rivet Row',12,'Follow three alternating strips across the spill channel. Use the steady rivet cap to change direction.',1],
+['Sight Glass',18,'Read the catch through a slit. Jump around a one-block buttress without touching it, then transfer sideways between ladders.'],
+['Bellmouth',25,'Drop onto slime, turn across the gorge during the rebound and land on a narrow shelf. Round the last pier to return.']]],
+['Reservoir','Glass Reservoir','White stone brakes your slide. Blue ice carries it. The right branch asks you to judge how much speed to keep.',[
+['First Frost',14,'Cross three separate ice cubes with short gaps and use a wide stone island to brake before the turn.'],
+['Windbreak',17,'Zigzag behind staggered snow fins. Swap ice and stone, then exit sideways through a final cutout.'],
+['Thaw Line',20,'Drop onto a lower stone sill, sprint across a diagonal of isolated ice blocks and cut back onto the dam.'],
+['Skipping Stones',15,'Hold a shallow curve across four separate ice cubes without a stone reset between them.'],
+['Icebreaker',21,'Brake on stone after two ice pairs. Transfer across rotating glass fins, watching the next outline.',1],
+['Spill Lip',30,'Aim across two offset ice steps, catch a side ladder above the spillway and dismount onto the thin portal balcony.']]],
+['Skyworks','Skyworks','Climb through the last pumping station. The left drain is your final chance to bank points before the summit.',[
+['Pipe Organ',14,'Climb staggered pipe mouths. From a dry shelf read the approaching gaps and sprint-jump across the pressure wave.',1],
+['Filter Press',16,'Chain two head-hit jumps beneath low beams. Brake on a broad pad and turn into a ladder transfer.'],
+['Twin Intake',18,'Choose a left or right flume. Both cross onto a central spine before a slime rebound to the summit approach.'],
+['Drain Teeth',13,'Descend alternating copper and slate shelves. Time the swap before a controlled drop onto the rim.',1],
+['Gauge Glass',18,'Climb offset ladder faces around a gauge, stepping sideways onto fixed trapdoor shelves.'],
+['Pressure Lock',24,'Wrap around two corners in opposite directions. Reset on a ledge before the low jump through the arch.']]],
+['Endings','Cloud Crown','Walk into any of three collectors. Switch freely. Each finish looks back down the same watercourse from a different height.',[
+['Rainwalk',18,'Descend a crescent of broad gutters. Take two separated jumps, then step through the curtain of rain.'],
+['Canvas Sails',15,'Climb diagonally across fixed sloping roofs, changing sides at the ridge.'],
+['Brass Ring',17,'Follow the outer rim, catch a ladder below the gap and turn inward.'],
+['Sun Funnel',18,'Drop onto slime and steer up through the sunlit aperture into the catch basin.'],
+['Lightning Rods',20,'Link staggered pole tops and catch a ladder on its side. Turn away from the finish to reach the next perch.'],
+['Storm Shutters',22,'Round a fin, thread two staggered openings, reset on stone, then clear three more timed shutters.',1],
+['Eye of the Storm',24,'Accelerate under a beam, carry speed around a corner and redirect a final slime rebound through the crown.']]]];
+const el=id=>document.getElementById(id), nav=document.querySelector('nav');
+const sum=rows=>rows.reduce((a,r)=>a+r[1],0);
+const ends=['Easy ×1.25','Medium ×1.5','Hard ×2'];
+const paths=[stages[5][3].slice(0,1),stages[5][3].slice(1,4),stages[5][3].slice(4)];
+const points=[[140,490],[245,400],[128,307],[262,230],[134,152],[200,92]];
+nav.innerHTML=stages.map(([name],i)=>'<button data-i="'+i+'">'+(i+1)+' · '+name+'</button>').join('');
+el('nodes').innerHTML=points.map(([x,y],i)=>'<g data-i="'+i+'"><circle class="spot" cx="'+x+'" cy="'+y+'" r="14"/><text class="number" x="'+x+'" y="'+(y+4)+'" text-anchor="middle">'+(i+1)+'</text></g>').join('');
+function show(i){
+ document.querySelectorAll('[data-i]').forEach(n=>{
+ const active=Number(n.dataset.i)===i;
+ n.classList.toggle('selected',active);
+ if(n.tagName==='BUTTON')n.setAttribute('aria-pressed',String(active));
+ });
+ const [,title,desc,rows]=stages[i];
+ let html='<div class="top"><h2>'+title+'</h2><small>'+(i===5?'CHOOSE ONE':'FORK '+(i+1)+' / 5')+'</small></div><p>'+desc+'</p>';
+ const groups=i===5?paths:[rows.slice(0,3),rows.slice(3)];
+ groups.forEach((group,k)=>{
+ html+='<h3 class="'+(i!==5&&k?'bonus':'')+'">'+(i===5?ends[k]:k?'Optional · Bronze → Silver → Gold':'Main · 3 Stone')+' · ~'+sum(group)+'s</h3>';
+ group.forEach(([name,t,info,timed],j)=>{
+ html+='<div class="row"><span class="num">'+(i!==5&&k?'+'+(j+1):String(j+1).padStart(2,'0'))+'</span><div><b>'+name+'</b>'+(timed?'<span class="rhythm">TIMED</span>':'')+'<p>'+info+'</p></div><em>'+t+'s</em></div>';
+ });
+ });
+ el('stage').innerHTML=html;
+}
+document.querySelectorAll('[data-i]').forEach(n=>n.onclick=()=>show(Number(n.dataset.i)));
+show(0);
+el('choices').innerHTML=stages.map(([name],i)=>'<label>'+name+'<select>'+(i===5?ends:['Skip','Bronze','Silver','Gold']).map((v,j)=>'<option '+(j===[2,1,3,0,1,1][i]?'selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('');
+const clock=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+function update(){
+ const picks=Array.from(el('choices').elements,s=>s.selectedIndex);
+ const end=picks.pop();
+ let seconds=12+sum(paths[end]),base=15;
+ picks.forEach((p,i)=>{seconds+=sum(stages[i][3].slice(0,3+p));base+=[0,1,3,6][p]});
+ el('score').innerHTML='<span>Clean run <strong>~'+clock(seconds)+'</strong></span><span>Time spare <strong>~'+clock(900-seconds)+'</strong></span><span>Before ending <strong>'+base+'</strong></span><span>Finish <strong>'+base*[1.25,1.5,2][end]+' pts</strong></span>';
+}
+el('choices').onchange=update;
+update();
+</script></html>

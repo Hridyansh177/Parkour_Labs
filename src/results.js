@@ -183,8 +183,8 @@ function practiceResult(r){
  G.done=G.paused=true;G.run=false;hud.style.display='none';
  if(document.pointerLockElement)document.exitPointerLock();
  sfx('win');ov.style.display='flex';
- ov.innerHTML=`<div class="pn result"><small>PRACTICE COMPLETE · ${practiceRows[r.leg].label}</small>
- <h2>${courseData.names[r.cp]}</h2><p>${G.falls===0?'Clean run':G.falls+' fall'+(G.falls===1?'':'s')}</p>
+ ov.innerHTML=`<div class="pn result"><small>PRACTICE COMPLETE · ${r.label||practiceRows[r.leg].label}</small>
+ <h2>${r.name||courseData.names[r.cp]}</h2><p>${G.falls===0?'Clean run':G.falls+' fall'+(G.falls===1?'':'s')}</p>
  <button class="pri" data-retry id="retryDrill">Try again</button>${r.next?'<button id="nextDrill">Next challenge</button>':''}<button id="pickDrill">Choose challenge</button></div>`;
  ov.querySelector('#retryDrill').onclick=retryPractice;
  if(r.next)ov.querySelector('#nextDrill').onclick=()=>startPractice(r.next);
@@ -192,6 +192,23 @@ function practiceResult(r){
 }
 function trialResult(){
  if(G.done)return;
+ if(G.trial.millrace){
+  const r=G.trial;
+  stopPlay(true);G.done=G.paused=true;G.run=false;hud.style.display='none';
+  if(document.pointerLockElement)document.exitPointerLock();
+  if(r.remaining)sfx('win');
+  ov.style.display='flex';
+  ov.innerHTML=`<div class="pn result"><small>CLOUDCATCHER · PROTOTYPE</small>
+   <h2>${r.remaining?r.ending.name+' ending complete':'Time up'}</h2>
+   <p>${r.points} × ${r.multiplier} = <strong>${r.score} points</strong></p>
+   <p>${G.t.toFixed(2)}s · ${G.falls} ${G.falls===1?'fall':'falls'}</p>
+   <p>${medalLine(r)}</p>
+   <p>${r.medals[3]===r.mainCount/3?'':"Look for the gold route at each junction before taking the main path. "}Prototype runs grant no XP or Trials records.</p>
+   <button class="pri" data-retry>Retry Cloudcatcher</button><button id="backTrials">Trials menu</button></div>`;
+  ov.querySelector('[data-retry]').onclick=quickRetry;
+  ov.querySelector('#backTrials').onclick=()=>menu('trials');
+  return;
+ }
  if(G.trial.practice)return practiceResult(G.trial);
  G.stopPlay?.();
  const r=G.trial,best=L.get('pl_mcc28',{}).score,record=best===undefined||r.score>best;

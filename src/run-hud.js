@@ -1,7 +1,7 @@
 // Cached HUD elements and progress calculations for the active run.
 import {
   B, G, PR, PS, S, TICK, courseData,
-  courseGoal, findUI, fmt, keys, kn, medalLine, practiceRows
+  courseGoal, findUI, fmt, keys, kn, medalLine, medalNames, practiceRows
 } from './game-state.js';
 import {
   UI, circuit, cpTotal, hud, landingMarker, routeA, routeDen,
@@ -35,7 +35,7 @@ function rhythmHud(id){
   wave?'Orange rows drop first':'Gold leaves · Cyan dashes show the next landing';
  const label=G.run?action+' in '+(ticks*TICK).toFixed(2)+'s':'Move to start';
  return `<div class="rhythm" style="--beat:${tone}"><b>${label}</b><span><i style="width:${Math.round(ticks/period*100)}%"></i></span>
- <small>${G.run?legend:rhythmHints[id]}</small></div>`;
+ <small>${G.run?legend:G.trial?.millrace&&id==='81'?'Jump from the fixed caps when the teeth swap.':rhythmHints[id]}</small></div>`;
 }
 // Cache HUD nodes once. Only update a value when its displayed precision changes.
 const runUI={};
@@ -128,12 +128,19 @@ function updateRunHud(c,p){
 }
 
 function trialHud(r){
- if(r.practice)return [`<b>Practice · ${practiceRows[r.leg].label}</b><br>${courseData.names[r.cp]}`,
+ if(r.practice)return [`<b>Practice · ${r.label||practiceRows[r.leg].label}</b><br>${r.title||courseData.names[r.cp]}`,
   `Falls · ${G.falls}<br><kbd>${kn(B.resp)}</kbd> Retry · <kbd>${kn(B.leave)}</kbd> Choose challenge`];
+ if(r.millrace){
+  const action=r.phase==='bonus'?'Bank medals and return':r.phase==='ending'?'Switch ending':'';
+  const exit=action?'<br><kbd>'+kn(B.leave)+'</kbd> '+action:'';
+  const score=r.ending?r.points+' × '+r.ending.factor+' = '+r.points*r.ending.factor+' pts':r.points+' / '+r.maxPoints+' pts';
+  return ['<b>'+r.zone+' · '+(r.phase==='bonus'?medalNames[r.cp%20]:'Cloudcatcher')+'</b><br>'+r.title+exit,
+   '<b>'+score+'</b> · '+r.medals[0]+' / '+r.mainCount+' main<br>'+medalLine(r)];
+ }
  const bonus=r.phase==='bonus',ending=r.phase==='ending';
  const title=courseData.names[r.cp]||({start:'Reach the first junction',fork:'Main ahead · Bonus right',approach:'Approach the final junction',pick:'Easy left · Medium ahead · Hard right'})[r.phase];
  const exit=bonus||ending?`<br><kbd>${kn(B.leave)}</kbd> ${bonus?'Return to junction':'Switch ending'}`:'';
- return [`<b>MCC 28 · ${G.course.name}${bonus?' / Bonus':''}</b><br>${title||'Finish'}${exit}`,
+ return [`<b>Parkour Trials · ${G.course.name}${bonus?' / Bonus':''}</b><br>${title||'Finish'}${exit}`,
   `<b style="color:var(--ac)">${r.points} pts</b> · ${r.medals[0]} / 15 main<br>${medalLine(r)}`];
 }
 
