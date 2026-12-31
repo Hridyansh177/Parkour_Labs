@@ -153,6 +153,29 @@ test('late burst holds at the confirmed position, ignores stale ticks and recove
   assert.ok(clock.sample(5050) >= 4800, 'discard stale playback after tab suspension');
 });
 
+test('seven opponents recover together after a half-second delivery burst', () => {
+  const clock = createPlaybackClock(100);
+  const tracks = Array.from({length: 7}, () => createTrack(0));
+  let tick = 0, previous;
+  for (let ms = 50; ms <= 3500; ms += 10) {
+    while (tick * 50 + 50 <= ms && (ms < 1150 || ms >= 1550)) {
+      clock.observe(tick, ms);
+      tracks.forEach((track, i) => track.push(tick, {...runner, x: i + tick / 4}));
+      tick += 2;
+    }
+    const cursor = clock.sample(ms);
+    if (ms >= 1550) {
+      assert.ok(cursor > previous && cursor - previous <= 16.001);
+      assert.ok(cursor <= (tick - 2) * 50);
+      tracks.forEach((track, i) => {
+        assert.ok(Math.abs(track.sample(cursor).x - i - cursor / 200) < 1e-6);
+      });
+    }
+    if (ms === 3000) assert.ok(ms - cursor < 250);
+    previous = cursor;
+  }
+});
+
 test('a future countdown tick does not inflate the delay or move a respawn backwards', () => {
   const clock = createPlaybackClock(100);
   const track = createTrack(0);

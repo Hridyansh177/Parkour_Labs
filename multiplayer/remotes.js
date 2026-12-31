@@ -43,8 +43,14 @@ export function createPlaybackClock(pingMs = 0) {
       const dt = Math.max(0, ms - lastFrame);
       // Slow playback slightly while filling the buffer. After starvation,
       // catch up gradually, skipping only history too old to replay smoothly.
-      const next = Math.max(cursor + dt * .85, Math.min(target, cursor + dt * 1.2));
-      cursor = Math.min(newest, Math.max(next, newest - 300));
+      // Six 10 Hz samples retain half a second of real motion. Use that
+      // history when packets arrive together while frames are still running.
+      // After a render stall discard more backlog to get back in sync.
+      const retained = dt > 80 ? 300 : 500;
+      const backlog = target - cursor - dt;
+      const rate = 1.2 + Math.min(.4, Math.max(0, backlog - 150) / 400);
+      const next = Math.max(cursor + dt * .85, Math.min(target, cursor + dt * rate));
+      cursor = Math.min(newest, Math.max(next, newest - retained));
     }
     lastFrame = Math.max(lastFrame ?? ms, ms);
     return cursor;

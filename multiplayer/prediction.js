@@ -3,7 +3,7 @@ import { createSimulation } from './simulation.js';
 // At 20 Hz this covers 800 ms of delayed acknowledgements. Never chase a
 // suspended tab's backlog. Wait for a current server snapshot instead.
 const HISTORY = 16;
-const MAX_CATCHUP = 4;
+const MAX_EXPIRED = 4;
 const MAX_TAPS = 8;
 
 function matches(a, b) {
@@ -62,10 +62,15 @@ export function createPrediction({ course, session, send, now, pingMs, onMovemen
     if (target <= startTick || sim.finished) return 0;
     // Lead time allows sending held movement early, never countdown taps.
     if (serverTick < startTick) actions = [];
-    if (target - tick > MAX_CATCHUP || history.size + target - tick > HISTORY) {
+    // Cap expired simulation work separately from the future input window.
+    // A five-tick lead otherwise exceeds the old four-step limit even on a
+    // perfectly current snapshot, leaving prediction permanently stopped.
+    if (serverTick - tick > MAX_EXPIRED || history.size + target - tick > HISTORY) {
       taps.length = 0;
       return 0;
     }
+    // A queued tap for a tick already consumed during the stall has expired.
+    if (serverTick > tick) taps.length = 0;
     for (const action of actions) {
       if (taps.length === MAX_TAPS) break;
       taps.push(action);
@@ -105,6 +110,7 @@ export function createPrediction({ course, session, send, now, pingMs, onMovemen
     const resuming = confirmed < startTick && snapshot.tick > startTick;
     confirmed = snapshot.tick;
     ack = snapshot.ack;
+    if (confirmed > tick) taps.length = 0;
     // Finished racers are stationary. Advance the clock
     // without sending idle inputs or replaying no-op steps.
     if (sim.finished && confirmed > tick) tick = confirmed;

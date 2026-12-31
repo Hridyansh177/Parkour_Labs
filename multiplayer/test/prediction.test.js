@@ -35,11 +35,11 @@ test('latency margin is bounded and protects jump inputs through a 150 ms delay'
   assert.equal(frames.size, prediction.tick - session.startTick);
 });
 
-function race(onMovement) {
+function race(onMovement, pingMs) {
   const sent = [];
   const server = createSimulation(course);
   let time = 0;
-  const prediction = createPrediction({ course, session, onMovement, now: () => time, send(type, frame) {
+  const prediction = createPrediction({ course, session, onMovement, pingMs, now: () => time, send(type, frame) {
     assert.equal(type, 'input');
     sent.push(frame);
   } });
@@ -161,6 +161,22 @@ test('short pauses repeat axes only, long stalls wait for current state without 
   assert.equal(sent.length, count + 2);
   assert.deepEqual(sent.at(-2).actions, []);
   assert.equal(sent.at(-1).tick, 10002);
+});
+
+test('a stalled high-ping client rebuilds its lead from a delayed snapshot', () => {
+  const { prediction, frame, sent, snapshot, server } = race(undefined, 240);
+  frame(96);
+  frame(96.5, { actions: ['jump'] });
+  assert.ok(prediction.reconcile(snapshot(117, 1)));
+  assert.equal(frame(120, { held: ['f'] }), 8);
+  assert.deepEqual(sent.map(f => f.tick), [101,121,122,123,124,125]);
+  assert.ok(sent.every(f => !f.actions.length));
+  for (let i = 118; i <= 120; i++) server.step();
+  for (const input of sent.slice(1)) server.step(input);
+  assert.deepEqual(prediction.sim.snapshot(), server.snapshot());
+  assert.equal(frame(121), 1);
+  assert.ok(prediction.reconcile(snapshot(125, 6)));
+  assert.equal(prediction.pending, 1);
 });
 
 test('finished players stay frozen while waiting for results', () => {
