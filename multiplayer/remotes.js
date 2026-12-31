@@ -8,8 +8,52 @@ const STEP = 1000 / TICK_RATE;
 const DELAY = 100;
 const COLORS = [0x64e7cf, 0xffa766, 0xbfa3ff, 0x67bfff, 0xff7896, 0xe6cf66, 0x8dd873, 0xeb96ff];
 
+// One presentation clock per race. Never feed this time into local prediction.
+// At 10 snapshots/sec reserve one interval plus transit and a decaying jitter
+// margin. A burst of queued messages should not consume the margin instantly.
+export function createPlaybackClock(pingMs = 0) {
+  const maxExtra = 150;
+  let transit = Math.min(maxExtra, Math.max(0, (pingMs || 0) / 2));
+  let margin = 0, newest = -Infinity, arrival = null;
+  let cursor = null, lastFrame = null;
+  function observe(tick, ms) {
+    const stamp = tick * STEP;
+    if (stamp <= newest) return false;
+    const age = ms - stamp;
+    // The countdown snapshot is stamped with a future start tick.
+    if (age >= 0) {
+      const elapsed = arrival === null ? 0 : Math.max(0, ms - arrival);
+      const missed = newest === -Infinity ? 0 : Math.max(0, stamp - newest - DELAY);
+      const excess = age - transit + missed;
+      // Outliers grow headroom, not the underlying one-way latency estimate.
+      transit += Math.max(-2, Math.min(2, (Math.min(age, maxExtra) - transit) * .1));
+      margin = Math.max(0, margin - .025 * elapsed, Math.min(80, excess + 5));
+      arrival = ms;
+    }
+    newest = stamp;
+    return true;
+  }
+  function sample(ms) {
+    if (newest === -Infinity) return null;
+    const extra = Math.min(maxExtra, transit + Math.max(margin, Math.min(8, transit * .2)));
+    const target = ms - DELAY - extra;
+    if (cursor === null || ms - lastFrame > 500) {
+      cursor = Math.min(newest, target);
+    } else {
+      const dt = Math.max(0, ms - lastFrame);
+      // Slow playback slightly while filling the buffer. After starvation,
+      // catch up gradually, skipping only history too old to replay smoothly.
+      const next = Math.max(cursor + dt * .85, Math.min(target, cursor + dt * 1.2));
+      cursor = Math.min(newest, Math.max(next, newest - 300));
+    }
+    lastFrame = Math.max(lastFrame ?? ms, ms);
+    return cursor;
+  }
+  return { observe, sample };
+}
+
 // No extrapolation. Delayed snapshots stop at the last observed position.
-export function createTrack() {
+export function createTrack(delay = DELAY) {
   const queue = [];
   const out = {};
   function push(tick, player) {
@@ -24,7 +68,7 @@ export function createTrack() {
     if (queue.length > 6) queue.shift();
   }
   function sample(ms) {
-    const t = (ms - DELAY) / STEP;
+    const t = (ms - delay) / STEP;
     while (queue.length > 1 && queue[1].tick <= t) queue.shift();
     const a = queue[0], b = queue[1] || a;
     if (!a) return null;
@@ -71,10 +115,7 @@ function nameTag(THREE, name, color) {
 // Reuse one rig across all racers. Only matrices and colors are copied to
 // the shared draw call. Remote bodies never enter collision or targeting.
 export function createRemotes({ THREE, scene, geo, now, playerId, roster = [], lowGraphics = () => false, pingMs = 0 }) {
-  // Tracks already cover the 100 ms snapshot interval. Also account for transit
-  // and modest jitter, sharing one playback clock across runners and spectators.
-  const transit = Math.min(150, Math.max(0, (pingMs || 0) / 2));
-  let buffer = transit;
+  const playback = createPlaybackClock(pingMs);
   const runners = new Map();
   const looks = new Map(roster.map(p=>[p.id,safeIdentity(p.identity)]));
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -109,7 +150,7 @@ export function createRemotes({ THREE, scene, geo, now, playerId, roster = [], l
   mesh.frustumCulled = false;
   mesh.visible = false;
   scene.add(mesh);
-  let visible = true, latest = -Infinity, lastDraw = 0, destroyed = false;
+  let visible = true, lastDraw = 0, destroyed = false;
 
   function remove(runner) {
     scene.remove(runner.tag);
@@ -117,13 +158,7 @@ export function createRemotes({ THREE, scene, geo, now, playerId, roster = [], l
     runner.tag.material.dispose();
   }
   function snapshot({ tick, players }) {
-    if (destroyed || tick <= latest) return;
-    const age = now() - tick * STEP;
-    if (age >= 0 && age < 300) {
-      const target = Math.min(150, age + Math.min(20, age * .4));
-      buffer += Math.max(-1, Math.min(3, (target - buffer) * .15));
-    }
-    latest = tick;
+    if (destroyed || !playback.observe(tick, now())) return;
     for (const [index, player] of players.entries()) {
       if (player.id === playerId || player.connected === false || player.dnf) continue;
       let runner = runners.get(player.id);
@@ -139,7 +174,7 @@ export function createRemotes({ THREE, scene, geo, now, playerId, roster = [], l
         const trail = !simple && items.find(i=>i.id===look.trail);
         const aura = !simple && items.find(i=>i.id===look.aura);
         runner = { tag, parts, colors, trail, aura, victory:look.pose, path:trail?makeTrail():null,
-          track: createTrack(), motion: createRunnerMotion() };
+          track: createTrack(0), motion: createRunnerMotion() };
         runners.set(player.id, runner);
       }
       if (runner.resetId !== player.resetId) {
@@ -173,8 +208,9 @@ export function createRemotes({ THREE, scene, geo, now, playerId, roster = [], l
     lastDraw = ms;
     count = 0;
     changed = false;
+    const playTime = playback.sample(ms);
     for (const runner of runners.values()) {
-      const s = runner.track.sample(ms - buffer);
+      const s = runner.track.sample(playTime);
       const distance = Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z);
       runner.tag.visible = distance > .85 && distance < 40;
       if (distance <= .85 || distance > 90) continue;
@@ -240,7 +276,7 @@ export function createRemotes({ THREE, scene, geo, now, playerId, roster = [], l
     material.dispose();
   }
   function sample(id) {
-    return runners.get(id)?.track.sample(now() - buffer) ?? null;
+    return runners.get(id)?.track.sample(playback.sample(now())) ?? null;
   }
   return { snapshot, draw, toggle, destroy, sample };
 }

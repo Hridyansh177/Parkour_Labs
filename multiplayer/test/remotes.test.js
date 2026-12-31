@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTrack, createRemotes } from '../remotes.js';
+import { createTrack, createRemotes, createPlaybackClock } from '../remotes.js';
 
 const runner = { id: 'r', name: 'Runner', x: 3, y: 2, z: 4, yaw: 0, pitch: 0,
   ground: true, pose: 'stand', resetId: 0, falls: 0 };
@@ -108,4 +108,61 @@ test('one batch for seven runners, hide nearby players and release owned resourc
   assert.equal(game.objects.size, 0);
   assert.ok(mesh.released && mesh.material.released);
   assert.ok(!game.geo.released);
+});
+
+test('shared playback absorbs repeating jitter and sheds the extra delay on a stable link', () => {
+  const clock = createPlaybackClock(110);
+  assert.equal(clock.sample(0), null);
+  // Alternate normal 55 ms transit with an extra 55 ms every sixth update.
+  let tick = 0, previous;
+  for (let ms = 0; ms <= 12000; ms += 10) {
+    const stamp = tick * 50;
+    const age = stamp < 6000 && tick % 12 === 10 ? 110 : 55;
+    if (stamp + age <= ms) {
+      assert.ok(clock.observe(tick, stamp + age));
+      tick += 2;
+    }
+    const cursor = clock.sample(ms);
+    if (cursor === null) continue;
+    assert.ok(cursor <= (tick - 2) * 50, 'no extrapolation');
+    assert.equal(clock.sample(ms), cursor, 'same time for spectator and renderer');
+    if (ms >= 1000) {
+      assert.ok(cursor > previous, 'no jitter freeze or rewind');
+      assert.ok(cursor - previous <= 12.001, 'bounded catch-up');
+    }
+    if (ms === 6000) assert.ok(ms - cursor > 190);
+    if (ms === 12000) assert.ok(ms - cursor < 170);
+    previous = cursor;
+  }
+});
+
+test('late burst holds at the confirmed position, ignores stale ticks and recovers', () => {
+  const clock = createPlaybackClock(100);
+  clock.observe(20, 1050);
+  clock.observe(22, 1150);
+  for (let ms = 1150; ms <= 1650; ms += 10) clock.sample(ms);
+  assert.equal(clock.sample(1660), 1100);
+  for (let tick = 24; tick <= 34; tick += 2) clock.observe(tick, 1750);
+  assert.equal(clock.observe(34, 1751), false);
+  assert.equal(clock.observe(28, 1752), false);
+  const recovery = clock.sample(1752);
+  assert.ok(recovery >= 1400 && recovery < 1500);
+  assert.equal(clock.sample(1751), recovery, 'small clock adjustment cannot rewind');
+  assert.ok(clock.sample(1762) - recovery <= 12.001);
+  clock.observe(100, 5050);
+  assert.ok(clock.sample(5050) >= 4800, 'discard stale playback after tab suspension');
+});
+
+test('a future countdown tick does not inflate the delay or move a respawn backwards', () => {
+  const clock = createPlaybackClock(100);
+  const track = createTrack(0);
+  clock.observe(60, 0);
+  track.push(60, runner);
+  clock.observe(62, 3150);
+  track.push(62, { ...runner, x: 4 });
+  const mid = track.sample(clock.sample(3200)).x;
+  assert.ok(mid > 3.3 && mid < 3.6);
+  clock.observe(64, 3250);
+  track.push(64, { ...runner, resetId: 1, x: 20 });
+  assert.equal(track.sample(clock.sample(3250)).x, 20);
 });
