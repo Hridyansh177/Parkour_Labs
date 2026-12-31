@@ -216,7 +216,8 @@ export function openLobby(overlay, courses, ranks, inviteCode, back, game) {
     }
     const hero = document.createElement('section');
     hero.className = 'arenaHero';
-    hero.innerHTML = arena + '<div class="arenaCopy"><strong>PRIVATE RACE · 2–8 PLAYERS</strong></div><button type="button" id="seaMotion"></button>';
+    const label = local ? 'PRIVATE RACE' : 'PUBLIC BETA';
+    hero.innerHTML = arena + '<div class="arenaCopy"><strong>'+label+' · 2–8 PLAYERS</strong></div><button type="button" id="seaMotion"></button>';
     root.querySelector('.homeBar').after(hero);
     hero.querySelector('.arenaCopy').append(root.querySelector('#mpTitle'), root.querySelector('.mpIntro'));
     game.bindSceneMotion();

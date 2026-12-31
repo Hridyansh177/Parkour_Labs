@@ -1219,6 +1219,7 @@ load(PLAYTEST?CUSTOM[0]:COURSES[0]);
  G.camP.set(0,3,6);
  if(PLAYTEST){start(0);pause();return}
  if(ghostHash)return challengeGhost(ghostHash);
+ if(!inviteCode&&!shared&&QS.get('mode')==='multiplayer')return menu('multiplayer');
  if(offerIntro({seen:S.tutorialSeen,state:S.tutorialState,attempts:PR.attempts,invite:inviteCode,shared,playtest:PLAYTEST}))return welcome();
  menu(inviteCode?'multiplayer':MENU_TAB);
 }

@@ -95,7 +95,8 @@ export function mountLobby({local=true,root,send,leave,back,inviteCode,inviteURL
         <button class="pri" id="mpReady">Ready up</button>
       </footer>
     </section>
-    <p role="status" id="mpNotice"></p>`;
+    <p role="status" id="mpNotice"></p>
+    ${local ? '' : '<a class="mpFeedback" href="https://github.com/Hridyansh177/Parkour_Labs/issues/new?template=beta.yml" target="_blank" rel="noopener noreferrer">Report a beta issue ↗</a>'}`;
   const connectionError = local ? errors.CONNECTION_ERROR : 'Could not reach the race server. Check your connection and try Create or Join again.';
   if (!local) {
     root.querySelector('#mpRanked').hidden=true;

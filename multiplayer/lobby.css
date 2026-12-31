@@ -11,6 +11,7 @@
 .mpLobby h2:before{content:"";display:inline-block;width:7px;height:7px;background:var(--ac);box-shadow:9px -6px var(--ac),18px -12px var(--ac);margin-right:34px}
 .mpLobby .mpIntro,.mpLobby small{color:#c0d4ca;line-height:1.45}
 .mpLobby .mpIntro{margin:0 0 20px}
+.mpLobby .mpFeedback{display:block;text-align:center;color:var(--cy);font-size:14px;text-underline-offset:3px}
 .mpLobby small{display:block;margin-top:6px;font-size:13px}
 .mpLobby label{margin:0;font-weight:650}
 .mpLobby :is(select,input){display:block;border-radius:3px;border:1px solid #5e7b70;background:#0d1e19;color:var(--tx);padding:9px 10px;margin-top:5px;width:100%;box-sizing:border-box;font:500 15px/1.25 system-ui;min-height:40px}

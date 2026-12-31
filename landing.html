@@ -113,7 +113,7 @@ video{display:block;width:100%;max-height:75vh;background:#071719}
 <section class="hero">
 <div id="art" aria-hidden="true"></div>
 <div class="wrap">
-<div class="eyebrow" data-icon="flag">First-person parkour</div>
+<div class="eyebrow" data-icon="flag">Multiplayer public beta · 2–8 players</div>
 <h1><img src="wordmark.svg" alt="Parkour Lab" width="920" height="120"></h1>
 <p>Jump across rooftops, race your ghost and challenge friends in your browser.</p>
 <div class="actions"><a class="btn play" data-icon="play" href="index.html">Play free</a>
@@ -127,7 +127,7 @@ video{display:block;width:100%;max-height:75vh;background:#071719}
 <article><img width="768" height="432" src="landing/remix.jpg" alt="A runner clearing an icy gap in Remix"><h3 data-icon="remix">Remix</h3><p>Generate a course, share its seed and see who can find the fastest line.</p></article>
 <article><img width="768" height="432" src="landing/trials.jpg" alt="Hanging stone pillars on the Magic Crystals route"><h3 data-icon="trophy">Parkour Trials</h3><p>You have 15 minutes. Chase bonus medals or save time for the hardest ending.</p></article>
 </div>
-<div class="friends"><span data-icon="multiplayer"></span><div><h3>Race with friends</h3><p>Open Multiplayer to create a private room for up to eight players.</p></div><button id="copy" class="btn">Copy game link</button></div>
+<div class="friends"><span data-icon="multiplayer"></span><div><h3>Race with friends</h3><p><a href="index.html?mode=multiplayer" style="color:var(--mint);text-decoration:underline">Open the beta lobby →</a> Create a private room and send your friends the invite.</p></div><button id="copy" class="btn">Copy lobby link</button></div>
 <p id="status" role="status"></p>
 </section>
 <div class="guide"><section id="controls" class="wrap">
@@ -135,6 +135,7 @@ video{display:block;width:100%;max-height:75vh;background:#071719}
 <dl class="keys"><dt>Move</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dd><dt>Jump</dt><dd><kbd>Space</kbd></dd><dt>Toggle sprint</dt><dd><kbd>F</kbd></dd><dt>Sneak</dt><dd><kbd>Shift</kbd></dd></dl>
 </section></div>
 <section class="wrap" id="faq"><h2>FAQ</h2>
+<details><summary>How do I join the multiplayer beta?</summary><p>On desktop, choose Multiplayer and enter a guest name. Create a room or join with a six-character code. The first connection can take about a minute. Once everyone is ready, the host starts the race.</p><p><a href="https://github.com/Hridyansh177/Parkour_Labs/issues/new?template=beta.yml">Report a beta issue on GitHub ↗</a></p></details>
 <details><summary>Can I play on my phone?</summary><p>Parkour Lab uses a desktop keyboard and mouse. On your phone, choose Send to computer to share the game link with yourself.</p></details>
 <details><summary>Can I build my own course?</summary><p>Yes. Choose Course Builder in the game menu to place blocks, test your jumps and share a course.</p></details>
 <details><summary>Where is my progress saved?</summary><p>Your progress is saved in this browser. Use Help &amp; backups in the Campaign menu to export your save before changing browsers or clearing site data.</p></details>
@@ -184,8 +185,9 @@ dialog.querySelector('button').onclick=()=>dialog.close();
 dialog.onclose=()=>video.pause();
 document.querySelector('#copy').onclick=async()=>{
  const status=document.querySelector('#status');
- try{await navigator.clipboard.writeText(new URL('index.html',location.href).href);status.textContent='Game link copied.'}
- catch{status.textContent='Copy this link — '+new URL('index.html',location.href).href}
+ const lobby=new URL('index.html?mode=multiplayer',location.href).href;
+ try{await navigator.clipboard.writeText(lobby);status.textContent='Lobby link copied. Create a room to get a private invite.'}
+ catch{status.textContent='Copy this link — '+lobby}
 };
 </script>
 </body>

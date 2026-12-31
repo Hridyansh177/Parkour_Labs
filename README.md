@@ -1,5 +1,9 @@
 # Parkour Lab
 
+**Multiplayer public beta** · [Play free on desktop](https://hridyansh177.github.io/Parkour_Labs/index.html?mode=multiplayer) · [Report a beta issue](https://github.com/Hridyansh177/Parkour_Labs/issues/new?template=beta.yml)
+
+Race with 2–8 players. Enter a guest name, create a private room and share its invite with friends. Try Dockside Dash first, then race a Mixed Remix seed. The first connection can take about a minute.
+
 A first-person browser parkour game by [Hridyansh Sethi](https://github.com/Hridyansh177). Learn a route, race your best ghost, or share a seed and see who can clear it fastest.
 
 [Launch roadmap](docs/ROADMAP.md) · [Multiplayer plan](MULTIPLAYER.md) · [Player guide](docs/LAUNCH.md) · [Report a bug](https://github.com/Hridyansh177/Parkour_Labs/issues/new)

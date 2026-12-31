@@ -1,0 +1,25 @@
+name: Multiplayer beta feedback
+description: Report a problem or suggest an improvement to private races.
+title: "[Beta] "
+body:
+  - type: markdown
+    attributes:
+      value: Reports are public. Leave out room codes, invite links, personal details and save files.
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: Include what you expected and how to reproduce it, or describe your suggestion.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Mode, course or seed
+      placeholder: Campaign, Dockside Dash
+  - type: input
+    attributes:
+      label: Room size and connection
+      placeholder: 7 players, guest, Wi-Fi, 110 ms
+  - type: input
+    attributes:
+      label: Browser and device
+      placeholder: Chrome on a Windows laptop
