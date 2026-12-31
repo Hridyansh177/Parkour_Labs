@@ -2,14 +2,13 @@
 export function composite(){
   return {
     tiles:[],
-    query(bb){
-      const out=[];
+    query(bb,out=[]){
       for(const t of this.tiles)t.world.query(bb,out);
       return out;
     },
     columnPieces(x,z){
       const out=[];
-      for(const t of this.tiles)out.push(...t.world.columnPieces(x,z));
+      for(const t of this.tiles)t.world.columnPieces(x,z,out);
       return out;
     },
     raycast(o,d,max){

@@ -29,6 +29,32 @@ function transform(matrix,[x,y,z,w,h,d]){
  return matrix.makeScale(w,h,d).setPosition(x,y,z);
 }
 
+// Trials decodes 8-bit X and 16-bit Z coordinates. Leave one padding bit
+// per axis so checking a neighbour cannot wrap onto a different row.
+const strideZ=512,strideY=strideZ*131072;
+function unitKey([x,y,z,w,h,d]){
+ if(w!==1||h!==1||d!==1||!Number.isInteger(x-.5)||!Number.isInteger(y-.5)||!Number.isInteger(z-.5))return null;
+ return x+z*strideZ+y*strideY;
+}
+
+// Operate only on the temporary opaque render list, after expanding props.
+// Other tiles may stream out, so only neighbours in this same batch count.
+export function trimTrialInterior(boxes){
+ const cells=new Set();
+ for(const box of boxes){
+  const key=unitKey(box);
+  if(key!==null)cells.add(key);
+ }
+ let kept=0;
+ for(const box of boxes){
+  const k=unitKey(box);
+  if(k!==null&&cells.has(k-1)&&cells.has(k+1)&&cells.has(k-strideZ)&&cells.has(k+strideZ)
+    &&cells.has(k-strideY)&&cells.has(k+strideY))continue;
+  boxes[kept++]=box;
+ }
+ boxes.length=kept;
+}
+
 // Shared by streamed Trials tiles and the course-wide mechanism batch.
 // A hinge can move after construction, so include both poses in the bounds.
 export function blockBatch(THREE,boxes,material,textured=true,extraBounds=[]){

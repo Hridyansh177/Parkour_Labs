@@ -115,8 +115,8 @@ export class BoxWorld{
 
   // Pieces whose x/z half-open range contains (x,z). The point belongs to the cell on its
   // positive side, so a single column is enough; a piece clipped to a cell never leaves it.
-  columnPieces(x,z){
-    const out=[],col=this.cells.get(colKey(Math.floor(x),Math.floor(z)));
+  columnPieces(x,z,out=[]){
+    const col=this.cells.get(colKey(Math.floor(x),Math.floor(z)));
     if(col)for(const arr of col.values())for(const p of arr)
       if(x>=p.minX&&x<p.maxX&&z>=p.minZ&&z<p.maxZ)out.push(p);
     for(const p of this.oversized)

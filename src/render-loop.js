@@ -13,7 +13,7 @@ import {
 } from './game-state.js';
 import { followPitch } from './third-person.js';
 import { thirdPersonDistance } from './java-camera.js';
-import { hudSchedule, hudText, measureFrames, updateRunHud } from './run-hud.js';
+import { hudSchedule, hudText, measureFrames, resetFPS, updateRunHud } from './run-hud.js';
 import { formatClock, formatTier } from './obstacle-run.js';
 import { keyRows, overlayLines } from './practice-hud.js';
 import { fallTransition } from './world-effects.js';
@@ -53,6 +53,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d
   else if(before>60&&G.trial.remaining<=60)toast('One minute left');
  }
  const active=!G.paused&&!!G.course;
+ if(!active||!S.fps||G.online)resetFPS();
  if(!shouldPaint(active,now))return;
  if(active){if(G.online)acc=G.online.frame()*TICK;else{acc+=d;let n=0;while(acc>=TICK&&n++<10){tick();acc-=TICK}if(acc>=TICK)acc=0;}
   shadowClock+=d;if(shadowClock>=SHADOW_INTERVAL){shadowClock=0;R.shadowMap.needsUpdate=true}}
@@ -141,7 +142,7 @@ function frame(now){requestAnimationFrame(frame);const elapsed=(now-last)/1000,d
  R.render(scene,cam)}
 addEventListener('pagehide',()=>stopPlay(true));
 addEventListener('pageshow',trackPlay);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){trailView.clear();stopPlay(true);acc=0}else{trackPlay();last=performance.now();invalidateScene();acc=0;R.shadowMap.needsUpdate=true}});
+document.addEventListener('visibilitychange',()=>{resetFPS();if(document.hidden){trailView.clear();stopPlay(true);acc=0}else{trackPlay();last=performance.now();invalidateScene();acc=0;R.shadowMap.needsUpdate=true}});
 
 return { frame };
 }

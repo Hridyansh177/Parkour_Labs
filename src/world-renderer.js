@@ -42,7 +42,7 @@ import { needleScene } from './needle.js';
 import { freightScene } from './freight.js';
 import { craneScene } from './crane.js';
 import { vaultScene } from './vault.js';
-import { appendMapBlock, blockBatch, courseModels } from './block-library.js';
+import { appendMapBlock, blockBatch, courseModels, trimTrialInterior } from './block-library.js';
 import { createRuntime } from './mechanics.js';
 import { routePaint } from './route-guide.js';
 
@@ -881,6 +881,8 @@ function loadCircuit(shared){
   }
   const meshes=[];
   groups.forEach((boxes,k)=>{
+   // Never compact transparent tiles, glow, animation frames or the wave buffer.
+   if(k===0&&boxes.length>=128&&!map.millrace&&tile.key?.includes(','))trimTrialInterior(boxes);
    if(boxes.length)meshes.push(blockBatch(THREE,boxes,materials[k],k===0));
   });
   return meshes;

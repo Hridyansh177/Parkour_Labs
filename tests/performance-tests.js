@@ -179,3 +179,32 @@ import {skyTexture} from '../src/world-effects.js';
  }
  console.log('Atmosphere presets, panorama and scenery cleanup passed');
 }
+
+// Paused time must not enter the next active FPS window.
+{
+ const label={textContent:''},scope={findUI:()=>label};
+ const hud=browserSource('run-hud');
+ runInNewContext(hud.slice(hud.indexOf('let fpsStart='),hud.lastIndexOf('export {')),scope);
+ for(let i=0;i<=50;i++)scope.measureFrames(i*20);
+ assert.equal(label.textContent,'50 FPS');
+ scope.measureFrames(1020);
+ scope.resetFPS();
+ assert.equal(label.textContent,'');
+ for(let i=0;i<=40;i++)scope.measureFrames(12000+i*25);
+ assert.equal(label.textContent,'40 FPS');
+}
+
+// Composite queries append in tile order, even across overlapping cells.
+{
+ const {composite}=await import('../src/trial-tiles.js');
+ const {BoxWorld}=await import('../src/box-world.js');
+ const map=composite();
+ map.tiles=[0,1].map(y=>({world:BoxWorld.fromSolids([{x:0,y,z:0,w:1,d:1,th:1}])}));
+ const bb={minX:0,maxX:.2,minY:-1,maxY:1,minZ:0,maxZ:.2};
+ const out=[];
+ assert.equal(map.query(bb,out),out);
+ assert.equal(out.length,2);
+ assert.deepEqual(map.columnPieces(.1,.1),map.tiles.flatMap(t=>t.world.columnPieces(.1,.1)));
+ assert.deepEqual(map.columnPieces(1,1),[]);
+}
+console.log('Active FPS sampling and Trials query buffers passed');

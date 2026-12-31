@@ -36,9 +36,10 @@ import { createTimingTracker } from './practice-hud.js';
 
 const runRecorder=createRecorder();
 let createBuilder,BUILD;
-let trailer;
+let trailer,loadPrototype;
 // dev-only:start
 const DEV=new URLSearchParams(location.search).has('dev');
+if(DEV)loadPrototype=()=>import('./millrace.js');
 const DEV_COURSES=DEV?(await import('./dev-courses.js')).DEV_COURSES:[];
 if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('record')==='1'){
  trailer=await import('./trailer-recorder.js');
@@ -55,7 +56,7 @@ const modeImports={
   openLobby=lobby.openLobby;
  },
  trials:async()=>{
-  [{courses:trials,createRace:trialRun,createCourse,checkpoint,courseData,practiceRows,createPractice},{trialsHome},{createMillrace,millraceRows}]=await Promise.all([import('./mcc28.js'),import('./trials-menu.js'),import('./millrace.js')]);
+  [{courses:trials,createRace:trialRun,createCourse,checkpoint,courseData,practiceRows,createPractice},{trialsHome},{createMillrace,millraceRows}]=await Promise.all([import('./mcc28.js'),import('./trials-menu.js'),loadPrototype?.()??{}]);
  },
  remix:async()=>{
   [{generateClassic:generateRemix,classicId:remixId},{mixedId,obstacleLayout,compileMixed},{classicThemes,themeForSeed,mixedScenery},{remixHome,remixScenery}]=await Promise.all([

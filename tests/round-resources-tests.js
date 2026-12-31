@@ -286,3 +286,35 @@ const shader={vertexShader:'#include <uv_vertex>'};
 assert.match(shader.vertexShader,/attribute vec2 skinCell/);
 assert.match(shader.vertexShader,/vUv = .*skinCell/);
 console.log(atlasSlots.size,'skin cells used across Trials');
+
+// Static Trials rendering may discard only a full cube with six opaque neighbours.
+{
+ const cube=(x,y,z)=>[x+.5,y+.5,z+.5,1,1,1,0,0];
+ const shell=[cube(-1,0,0),cube(1,0,0),cube(0,-1,0),cube(0,1,0),cube(0,0,-1),cube(0,0,1)];
+ const center=cube(0,0,0),closed=[center,...shell];
+ library.trimTrialInterior(closed);
+ assert.deepEqual(closed,shell);
+ for(const neighbour of shell){
+  const open=[...shell.filter(b=>b!==neighbour),center];
+  const partial=neighbour.slice();partial[3]=.5;
+  open.push(partial);
+  const expected=open.slice();
+  library.trimTrialInterior(open);
+  assert.deepEqual(open,expected);
+ }
+ const tower=createCourse();
+ tower.near(checkpoint('e3h'));
+ let removed=0;
+ for(const tile of tower.draw){
+  if(!tile.key.includes(','))continue;
+  const groups=[[],[],[]],source=tile.blocks.slice();
+  for(const block of source)library.appendMapBlock(groups,block,skins.skinFor(block.name));
+  const opaque=groups[0],count=opaque.length;
+  if(count<128)continue;
+  library.trimTrialInterior(opaque);
+  removed+=count-opaque.length;
+  assert.deepEqual(tile.blocks,source);
+ }
+ assert.ok(removed>3000,'The tower should omit thousands of buried cubes');
+ console.log('Final Tower static window:',removed,'enclosed instances skipped');
+}

@@ -149,15 +149,20 @@ function markGround(){
  landingMarker.visible=!!hit;
  if(hit)landingMarker.position.set(PS.x,hit.point[1]+.012,PS.z);
 }
-let fpsStart=0,framesSeen=0;
+let fpsStart=null,framesSeen=0;
 function measureFrames(now){
+ if(fpsStart===null){fpsStart=now;return}
  framesSeen++;
  if(now-fpsStart<1000)return;
- if(fpsStart)findUI('fps').textContent=Math.round(framesSeen*1000/(now-fpsStart))+' FPS';
+ findUI('fps').textContent=Math.round(framesSeen*1000/(now-fpsStart))+' FPS';
  fpsStart=now;framesSeen=0;
 }
 
-function resetFPS(){fpsStart=framesSeen=0}
+function resetFPS(){
+ if(fpsStart===null)return;
+ fpsStart=null;framesSeen=0;
+ findUI('fps').textContent='';
+}
 
 export {
   hudSchedule, hudText, markGround, measureFrames, resetFPS, setupHud, updateRunHud
